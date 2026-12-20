@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="bn" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ইউনিয়ন নাগরিক তথ্য সিস্টেম | Union Citizen Information System</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="app.js" defer></script>
+</head>
+<body>
+
+    <div class="app-container">
+        
+        <!-- Sidebar Navigation -->
+        <aside class="sidebar">
+            <div>
+                <div class="sidebar-logo">
+                    <div class="logo-icon">ইউ</div>
+                    <div class="logo-text">
+                        <h2>ইউনিয়ন পরিষদ</h2>
+                        <p>নাগরিক তথ্য ডাটাবেস</p>
+                    </div>
+                </div>
+                
+                <nav class="sidebar-nav">
+                    <a href="dashboard.html" class="nav-item active">
+                        <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1"></rect><rect x="14" y="3" width="7" height="5" rx="1"></rect><rect x="14" y="12" width="7" height="9" rx="1"></rect><rect x="3" y="16" width="7" height="5" rx="1"></rect></svg>
+                        ড্যাশবোর্ড
+                    </a>
+                    <a href="citizen_list.html" class="nav-item">
+                        <svg viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
+                        নাগরিক তালিকা
+                    </a>
+                    <button class="nav-item" onclick="openAddModal()">
+                        <svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><line x1="19" y1="8" x2="19" y2="14"></line><line x1="22" y1="11" x2="16" y2="11"></line></svg>
+                        নতুন নিবন্ধন
+                    </button>
+                    <a href="send_sms.html" class="nav-item">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="stroke: currentColor;"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path><polyline points="22,6 12,13 2,6"></polyline></svg>
+                        শুভেচ্ছা বার্তা (SMS)
+                    </a>
+                    <a href="admin_profile.html" class="nav-item admin-only">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="stroke: currentColor;"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
+                        অ্যাডমিন প্রোফাইল
+                    </a>
+                    <div class="sidebar-dropdown">
+                        <button class="nav-item dropdown-toggle" onclick="this.parentElement.classList.toggle('open')">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="stroke: currentColor;"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path><polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline></svg>
+                            ডাটা ও রিপোর্ট
+                            <svg class="dropdown-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width: 14px; height: 14px; margin-left: auto; transition: transform 0.3s; stroke: currentColor;"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                        </button>
+                        <div class="sidebar-submenu">
+                            <a href="citizen_list.html?action=print" class="nav-item">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="stroke: currentColor;"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>
+                                তালিকা প্রিন্ট করুন
+                            </a>
+                            <button class="nav-item admin-only" onclick="exportCSV()">
+                                <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+                                CSV এক্সপোর্ট
+                            </button>
+                            <button class="nav-item admin-only" onclick="exportJSON()">
+                                <svg viewBox="0 0 24 24"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path><polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline><line x1="12" y1="22.08" x2="12" y2="12"></line></svg>
+                                JSON ব্যাকআপ
+                            </button>
+                            <button class="nav-item admin-only" onclick="triggerImport()">
+                                <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
+                                ব্যাকআপ রিস্টোর
+                            </button>
+                        </div>
+                    </div>
+                    <button class="nav-item" onclick="adminLogout()" style="margin-top: 2rem; border-top: 1px solid var(--card-border); padding-top: 1rem; color: var(--danger);">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="stroke: currentColor;"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>
+                        লগআউট
+                    </button>
+                </nav>
+            </div>
+            
+            <div class="sidebar-footer">
+                <div class="user-profile">
+                    <div class="user-avatar" id="current-user-avatar">ইউ</div>
+                    <div class="user-info">
+                        <h4 id="current-user-name">ইউনিয়ন সচিব</h4>
+                        <p id="current-user-role">অ্যাডমিন প্যানেল</p>
+                    </div>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Main Dashboard Content -->
+        <main class="main-content">
+            
+            <!-- Top Header -->
+            <header class="top-header">
+                <div class="header-title">
+                    <h1>নাগরিক তথ্য ও সেবা ড্যাশবোর্ড</h1>
+                    <p>স্মার্ট ইউনিয়ন তথ্য ব্যবস্থাপনা ও অনলাইন ডাটাবেস পোর্টাল</p>
+                </div>
+                <div class="header-actions">
+                    <button class="btn-icon" id="theme-toggle" title="থিম পরিবর্তন করুন">
+                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:20px;height:20px;"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path></svg>
+                    </button>
+                    <button class="btn-primary" onclick="openAddModal()">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:18px;height:18px;"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                        নতুন নাগরিক নিবন্ধন
+                    </button>
+                </div>
+            </header>
+
+            <!-- Stat Cards / KPIs -->
+            <section class="stats-grid">
+                
+                <div class="stat-card">
+                    <div class="stat-icon">
+                        <svg viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
+                    </div>
+                    <div class="stat-info">
+                        <span class="stat-label">মোট নিবন্ধিত নাগরিক</span>
+                        <span class="stat-value" id="stat-total">০</span>
+                    </div>
+                </div>
+
+                <div class="stat-card" style="--card-accent: #0284c7; --icon-color: #0284c7; --icon-bg: rgba(2, 132, 199, 0.15)">
+                    <div class="stat-icon">
+                        <svg viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
+                    </div>
+                    <div class="stat-info">
+                        <span class="stat-label">পুরুষ নাগরিক</span>
+                        <span class="stat-value" id="stat-male">০</span>
+                    </div>
+                </div>
+
+                <div class="stat-card" style="--card-accent: #db2777; --icon-color: #db2777; --icon-bg: rgba(219, 39, 119, 0.15)">
+                    <div class="stat-icon">
+                        <svg viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle></svg>
+                    </div>
+                    <div class="stat-info">
+                        <span class="stat-label">মহিলা নাগরিক</span>
+                        <span class="stat-value" id="stat-female">০</span>
+                    </div>
+                </div>
+
+                <div class="stat-card" style="--card-accent: #d97706; --icon-color: #d97706; --icon-bg: rgba(217, 119, 6, 0.15)">
+                    <div class="stat-icon">
+                        <svg viewBox="0 0 24 24"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"></rect><line x1="1" y1="10" x2="23" y2="10"></line></svg>
+                    </div>
+                    <div class="stat-info">
+                        <span class="stat-label">সামাজিক সুবিধাভোগী</span>
+                        <span class="stat-value" id="stat-pension">০</span>
+                    </div>
+                </div>
+
+            </section>
+
+            <!-- Charts / Demographics Analysis -->
+            <section class="charts-grid">
+                
+                <!-- Occupations distribution bar chart -->
+                <div class="chart-card">
+                    <div class="card-header">
+                        <h3 class="card-title">পেশা ভিত্তিক জনশক্তি বিশ্লেষণ</h3>
+                    </div>
+                    <div class="chart-container" id="profession-chart">
+                        <!-- Bars dynamically loaded from app.js -->
+                    </div>
+                </div>
+
+                <!-- Age and Blood Group cards -->
+                <div class="chart-card" style="display: flex; flex-direction: column; gap: 1.5rem;">
+                    <div>
+                        <h3 class="card-title" style="margin-bottom: 0.75rem;">তরুণ বয়সসীমা অনুপাত (১৮-৩৫ বছর)</h3>
+                        <div class="dist-meta" style="margin-bottom: 0.5rem;">
+                            <span class="dist-label">কর্মক্ষম যুবসমাজ</span>
+                            <span class="dist-value" id="age-progress-label">০% (০ জন)</span>
+                        </div>
+                        <div class="progress-bar-bg" style="height: 12px;">
+                            <div class="progress-bar-fill" id="age-progress-fill" style="width: 0%;"></div>
+                        </div>
+                    </div>
+
+                    <div style="border-top: 1px solid var(--card-border); padding-top: 1.25rem;">
+                        <h3 class="card-title" style="margin-bottom: 1rem;">রক্তের গ্রুপ ভিত্তিক অনুপাত</h3>
+                        <div class="distribution-list" id="blood-distribution">
+                            <!-- Blood list loaded from app.js -->
+                        </div>
+                    </div>
+                </div>
+
+            </section>
+
+            <!-- Table & Search Filter Panel -->
+            <section class="filter-panel">
+                <div class="filter-grid">
+                    <!-- Search Box -->
+                    <div class="search-wrapper" style="grid-column: span 2;">
+                        <span class="search-icon">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                        </span>
+                        <input type="text" id="search-box" class="search-input" placeholder="নাম, এনআইডি, মোবাইল বা জন্ম নিবন্ধন দিয়ে খুঁজুন...">
+                    </div>
+
+                    <!-- Ward filter -->
+                    <select id="filter-ward" class="filter-select">
+                        <option value="">সকল ওয়ার্ড</option>
+                        <option value="১">ওয়ার্ড নং ১</option>
+                        <option value="২">ওয়ার্ড নং ২</option>
+                        <option value="৩">ওয়ার্ড নং ৩</option>
+                        <option value="৪">ওয়ার্ড নং ৪</option>
+                        <option value="৫">ওয়ার্ড নং ৫</option>
+                        <option value="৬">ওয়ার্ড নং ৬</option>
+                        <option value="৭">ওয়ার্ড নং ৭</option>
+                        <option value="৮">ওয়ার্ড নং ৮</option>
+                        <option value="৯">ওয়ার্ড নং ৯</option>
+                    </select>
+
+                    <!-- Village filter (Populated dynamically) -->
+                    <select id="filter-village" class="filter-select">
+                        <option value="">সকল গ্রাম</option>
+                    </select>
+
+                    <!-- Blood Group filter -->
+                    <select id="filter-blood" class="filter-select">
+                        <option value="">সকল রক্তের গ্রুপ</option>
+                        <option value="A+">A+</option>
+                        <option value="A-">A-</option>
+                        <option value="B+">B+</option>
+                        <option value="B-">B-</option>
+                        <option value="AB+">AB+</option>
+                        <option value="AB-">AB-</option>
+                        <option value="O+">O+</option>
+                        <option value="O-">O-</option>
+                    </select>
+
+                    <!-- Occupation filter -->
+                    <select id="filter-occupation" class="filter-select">
+                        <option value="">সকল পেশা</option>
+                        <option value="কৃষিজীবী">কৃষিজীবী</option>
+                        <option value="ব্যবসায়ী">ব্যবসায়ী</option>
+                        <option value="চাকুরীজীবী">চাকুরীজীবী</option>
+                        <option value="ছাত্র/ছাত্রী">ছাত্র/ছাত্রী</option>
+                        <option value="গৃহিণী">গৃহিণী</option>
+                        <option value="দিনমজুর">দিনমজুর</option>
+                        <option value="প্রবাসী">প্রবাসী</option>
+                        <option value="অন্যান্য">অন্যান্য</option>
+                    </select>
+                </div>
+            </section>
+
+            <!-- Pending Notifications Banner Container -->
+            <div id="pending-alert-banner" class="pending-alert-banner" style="display: none;">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:20px;height:20px;flex-shrink:0;"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
+                <span id="pending-alert-text">অনুমোদনের জন্য নাগরিক তথ্য অপেক্ষমাণ রয়েছে।</span>
+            </div>
+
+            <!-- Table Card Container -->
+            <section class="data-table-container">
+                <div class="table-header-row">
+                    <h3 class="card-title">নাগরিক তালিকা</h3>
+                    <span class="badge badge-primary" id="table-count-info">০ জন নাগরিক</span>
+                </div>
+                
+                <div class="table-responsive">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th style="width: 60px;">ক্রমিক</th>
+                                <th>নাম</th>
+                                <th>এনআইডি (NID)</th>
+                                <th>মোবাইল নম্বর</th>
+                                <th>ঠিকানা (ওয়ার্ড, গ্রাম)</th>
+                                <th>রক্তের গ্রুপ</th>
+                                <th>পেশা</th>
+                                <th>স্থিতি (Status)</th>
+                                <th style="width: 160px; text-align: center;">অ্যাকশন</th>
+                            </tr>
+                        </thead>
+                        <tbody id="citizen-table-body">
+                            <!-- Citizens Rows loaded from app.js -->
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="table-footer">
+                    <div>১ পৃষ্ঠার মধ্যে ১ পৃষ্ঠা</div>
+                    <div class="pagination" id="table-pagination">
+                        <!-- Pagination pages loaded from app.js -->
+                    </div>
+                </div>
+            </section>
+
+        </main>
+
+    </div>
+
+    <!-- Hidden Input for backup upload -->
+    <input type="file" id="import-file-input" style="display: none;" onchange="handleImport(event)" accept=".json">
+
+    <!-- 1. Form Modal (Create/Edit) -->
+    <div class="modal" id="form-modal">
+        <form id="citizen-form" class="modal-content">
+            <div class="modal-header">
+                <h3 class="modal-title" id="modal-form-title">নতুন নাগরিক নিবন্ধন</h3>
+                <button type="button" class="modal-close">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="form-grid">
+                    
+                    <!-- Name BN -->
+                    <div class="form-group">
+                        <label class="form-label" for="c-nameBn">নাম (বাংলা) <span>*</span></label>
+                        <input type="text" id="c-nameBn" class="form-control" placeholder="উদাঃ মোঃ আব্দুর রহমান" required>
+                    </div>
+
+                    <!-- Name EN -->
+                    <div class="form-group">
+                        <label class="form-label" for="c-nameEn">নাম (ইংরেজি)</label>
+                        <input type="text" id="c-nameEn" class="form-control" placeholder="Ex: Md. Abdur Rahman">
+                    </div>
+
+                    <!-- Father's Name -->
+                    <div class="form-group">
+                        <label class="form-label" for="c-fatherName">পিতার নাম <span>*</span></label>
+                        <input type="text" id="c-fatherName" class="form-control" placeholder="পিতার নাম লিখুন" required>
+                    </div>
+
+                    <!-- Mother's Name -->
+                    <div class="form-group">
+                        <label class="form-label" for="c-motherName">মাতার নাম <span>*</span></label>
+                        <input type="text" id="c-motherName" class="form-control" placeholder="মাতার নাম লিখুন" required>
+                    </div>
+
+                    <!-- NID -->
+                    <div class="form-group">
+                        <label class="form-label" for="c-nid">এনআইডি নম্বর (NID)</label>
+                        <input type="text" id="c-nid" class="form-control" placeholder="১০ অথবা ১৭ ডিজিট" maxlength="17">
+                    </div>
+
+                    <!-- Birth Registration -->
+                    <div class="form-group">
+                        <label class="form-label" for="c-birthReg">জন্ম নিবন্ধন নম্বর</label>
+                        <input type="text" id="c-birthReg" class="form-control" placeholder="১৭ ডিজিট" maxlength="17">
+                    </div>
+
+                    <!-- Mobile -->
+                    <div class="form-group">
+                        <label class="form-label" for="c-mobile">মোবাইল নম্বর <span>*</span></label>
+                        <input type="text" id="c-mobile" class="form-control" placeholder="উদাঃ 017XXXXXXXX" maxlength="11" required>
+                    </div>
+
+                    <!-- Date of birth -->
+                    <div class="form-group">
+                        <label class="form-label" for="c-dob">জন্ম তারিখ <span>*</span></label>
+                        <input type="date" id="c-dob" class="form-control" required>
+                    </div>
+
+                    <!-- Gender -->
+                    <div class="form-group">
+                        <label class="form-label" for="c-gender">লিঙ্গ <span>*</span></label>
+                        <select id="c-gender" class="form-control" required>
+                            <option value="পুরুষ">পুরুষ</option>
+                            <option value="মহিলা">মহিলা</option>
+                            <option value="অন্যান্য">অন্যান্য</option>
+                        </select>
+                    </div>
+
+                    <!-- Blood Group -->
+                    <div class="form-group">
+                        <label class="form-label" for="c-blood">রক্তের গ্রুপ <span>*</span></label>
+                        <select id="c-blood" class="form-control" required>
+                            <option value="A+">A+</option>
+                            <option value="A-">A-</option>
+                            <option value="B+">B+</option>
+                            <option value="B-">B-</option>
+                            <option value="AB+">AB+</option>
+                            <option value="AB-">AB-</option>
+                            <option value="O+">O+</option>
+                            <option value="O-">O-</option>
+                        </select>
+                    </div>
+
+                    <!-- Ward No -->
+                    <div class="form-group">
+                        <label class="form-label" for="c-ward">ওয়ার্ড নম্বর <span>*</span></label>
+                        <select id="c-ward" class="form-control" required>
+                            <option value="১">ওয়ার্ড নং ১</option>
+                            <option value="২">ওয়ার্ড নং ২</option>
+                            <option value="৩">ওয়ার্ড নং ৩</option>
+                            <option value="৪">ওয়ার্ড নং ৪</option>
+                            <option value="৫">ওয়ার্ড নং ৫</option>
+                            <option value="৬">ওয়ার্ড নং ৬</option>
+                            <option value="৭">ওয়ার্ড নং ৭</option>
+                            <option value="৮">ওয়ার্ড নং ৮</option>
+                            <option value="৯">ওয়ার্ড নং ৯</option>
+                        </select>
+                    </div>
+
+                    <!-- Village -->
+                    <div class="form-group">
+                        <label class="form-label" for="c-village">গ্রাম/এলাকা <span>*</span></label>
+                        <input type="text" id="c-village" class="form-control" placeholder="উদাঃ উত্তরপাড়া" required>
+                    </div>
+
+                    <!-- Holding -->
+                    <div class="form-group">
+                        <label class="form-label" for="c-holding">হোল্ডিং নম্বর</label>
+                        <input type="text" id="c-holding" class="form-control" placeholder="উদাঃ ৪২/ক">
+                    </div>
+
+                    <!-- Occupation -->
+                    <div class="form-group">
+                        <label class="form-label" for="c-occupation">পেশা <span>*</span></label>
+                        <select id="c-occupation" class="form-control" required>
+                            <option value="কৃষিজীবী">কৃষিজীবী</option>
+                            <option value="ব্যবসায়ী">ব্যবসায়ী</option>
+                            <option value="চাকুরীজীবী">চাকুরীজীবী</option>
+                            <option value="ছাত্র/ছাত্রী">ছাত্র/ছাত্রী</option>
+                            <option value="গৃহিণী">গৃহিণী</option>
+                            <option value="দিনমজুর">দিনমজুর</option>
+                            <option value="প্রবাসী">প্রবাসী</option>
+                            <option value="অন্যান্য">অন্যান্য</option>
+                        </select>
+                    </div>
+
+                    <!-- Marital status -->
+                    <div class="form-group">
+                        <label class="form-label" for="c-marital">বৈবাহিক অবস্থা</label>
+                        <select id="c-marital" class="form-control">
+                            <option value="বিবাহিত">বিবাহিত</option>
+                            <option value="অবিবাহিত">অবিবাহিত</option>
+                            <option value="বিধবা/বিপত্নীক">বিধবা/বিপত্নীক</option>
+                            <option value="ডিভোর্সড">ডিভোর্সড</option>
+                        </select>
+                    </div>
+
+                    <!-- Family Head Name -->
+                    <div class="form-group">
+                        <label class="form-label" for="c-familyHead">পরিবার প্রধানের নাম</label>
+                        <input type="text" id="c-familyHead" class="form-control" placeholder="পিতার/স্বামীর নাম">
+                    </div>
+
+                    <!-- Welfare/Old age allowance card -->
+                    <div class="form-group full-width">
+                        <label class="form-label" for="c-welfare">সামাজিক সুবিধা বা সাহায্য কার্ডের বিবরণ (যদি থাকে)</label>
+                        <select id="c-welfare" class="form-control">
+                            <option value="None">কোনো সুবিধা পান না</option>
+                            <option value="বয়স্ক ভাতা">বয়স্ক ভাতা</option>
+                            <option value="বিধবা ভাতা">বিধবা ভাতা</option>
+                            <option value="প্রতিবন্ধী ভাতা">প্রতিবন্ধী ভাতা</option>
+                            <option value="ভিজিডি (VGD)">ভিজিডি (VGD)</option>
+                            <option value="ভিজিএফ (VGF)">ভিজিএফ (VGF)</option>
+                            <option value="অন্যান্য সরকারি সাহায্য">অন্যান্য সরকারি সাহায্য</option>
+                        </select>
+                    </div>
+
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn-secondary btn-modal-close">বাতিল</button>
+                <button type="submit" class="btn-primary">সংরক্ষণ করুন</button>
+            </div>
+        </form>
+    </div>
+
+    <!-- 2. Profile Details Modal -->
+    <div class="modal" id="profile-modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 class="modal-title">নাগরিক প্রোফাইল বিস্তারিত</h3>
+                <button class="modal-close">&times;</button>
+            </div>
+            <div class="modal-body" id="profile-detail-body">
+                <!-- Loaded Dynamically from app.js -->
+            </div>
+            <div class="modal-footer">
+                <button class="btn-secondary btn-modal-close">বন্ধ করুন</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notification Container -->
+    <div class="toast-container" id="toast-container"></div>
+
+</body>
+</html>

@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="bn" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>অ্যাডমিন লগইন | Union Citizen Information System</title>
+    <link rel="stylesheet" href="style.css">
+    <style>
+        .login-body {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            background: radial-gradient(circle at top right, var(--primary-glow), transparent 40%),
+                        radial-gradient(circle at bottom left, rgba(79, 70, 229, 0.05), transparent 40%);
+            background-color: var(--bg-color);
+            padding: 1.5rem;
+        }
+
+        .login-card {
+            background-color: var(--card-bg);
+            border: 1px solid var(--card-border);
+            border-radius: var(--radius-lg);
+            box-shadow: var(--shadow-lg);
+            width: 100%;
+            max-width: 420px;
+            padding: 2.5rem;
+            position: relative;
+        }
+
+        .login-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 5px;
+            background: linear-gradient(90deg, var(--secondary), var(--secondary-light));
+            border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+        }
+
+        .login-header {
+            text-align: center;
+            margin-bottom: 2rem;
+        }
+
+        .login-logo {
+            width: 55px;
+            height: 55px;
+            background-color: rgba(79, 70, 229, 0.1);
+            color: var(--secondary);
+            font-size: 1.6rem;
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: var(--radius-full);
+            margin: 0 auto 1rem;
+            border: 2px solid var(--secondary);
+        }
+
+        .login-header h2 {
+            font-size: 1.4rem;
+            color: var(--text-primary);
+            font-weight: 700;
+            margin-bottom: 0.35rem;
+        }
+
+        .login-header p {
+            font-size: 0.85rem;
+            color: var(--text-muted);
+        }
+
+        .form-group {
+            margin-bottom: 1.25rem;
+        }
+
+        .form-label {
+            font-size: 0.85rem;
+            font-weight: 600;
+            color: var(--text-primary);
+            margin-bottom: 0.5rem;
+            display: block;
+        }
+
+        .form-control {
+            width: 100%;
+            padding: 0.75rem 1rem;
+            border: 1px solid var(--card-border);
+            border-radius: var(--radius-md);
+            background-color: var(--card-bg);
+            color: var(--text-primary);
+            font-size: 0.95rem;
+            transition: var(--transition);
+        }
+
+        .form-control:focus {
+            outline: none;
+            border-color: var(--secondary);
+            box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.15);
+        }
+
+        .btn-login {
+            width: 100%;
+            padding: 0.85rem;
+            font-size: 1rem;
+            font-weight: 600;
+            background-color: var(--secondary);
+            color: #ffffff;
+            border: none;
+            border-radius: var(--radius-md);
+            cursor: pointer;
+            transition: var(--transition);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+            margin-top: 1.5rem;
+        }
+
+        .btn-login:hover {
+            background-color: var(--secondary-light);
+            transform: translateY(-2px);
+        }
+
+        .error-message {
+            background-color: rgba(239, 68, 68, 0.1);
+            border: 1px solid var(--danger);
+            color: var(--danger);
+            padding: 0.75rem 1rem;
+            border-radius: var(--radius-md);
+            font-size: 0.85rem;
+            font-weight: 500;
+            margin-bottom: 1.25rem;
+            display: none;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .login-footer-links {
+            text-align: center;
+            margin-top: 1.5rem;
+            font-size: 0.85rem;
+        }
+
+        .login-footer-links a {
+            color: var(--primary);
+            text-decoration: none;
+            font-weight: 500;
+        }
+
+        .login-footer-links a:hover {
+            text-decoration: underline;
+        }
+
+        .theme-toggle-container {
+            position: absolute;
+            top: 1rem;
+            right: 1rem;
+        }
+    </style>
+    <script>
+        document.addEventListener("DOMContentLoaded", () => {
+            // Apply current theme
+            const currentTheme = localStorage.getItem("theme") || "light";
+            document.documentElement.setAttribute("data-theme", currentTheme);
+            updateThemeIcon(currentTheme);
+
+            // Theme toggle listener
+            document.getElementById("theme-toggle").addEventListener("click", () => {
+                const activeTheme = document.documentElement.getAttribute("data-theme");
+                const newTheme = activeTheme === "dark" ? "light" : "dark";
+                document.documentElement.setAttribute("data-theme", newTheme);
+                localStorage.setItem("theme", newTheme);
+                updateThemeIcon(newTheme);
+            });
+
+            // Login submission handler
+            const loginForm = document.getElementById("admin-login-form");
+            loginForm.addEventListener("submit", handleAdminLogin);
+        });
+
+        function updateThemeIcon(theme) {
+            const btn = document.getElementById("theme-toggle");
+            if (!btn) return;
+            if (theme === "dark") {
+                btn.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:20px;height:20px;"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2"></path><path d="M12 20v2"></path><path d="m4.93 4.93 1.41 1.41"></path><path d="m17.66 17.66 1.41 1.41"></path><path d="M2 12h2"></path><path d="M20 12h2"></path><path d="m6.34 17.66-1.41 1.41"></path><path d="m19.07 4.93-1.41 1.41"></path></svg>`;
+            } else {
+                btn.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:20px;height:20px;"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path></svg>`;
+            }
+        }
+
+        async function handleAdminLogin(e) {
+            e.preventDefault();
+            
+            const username = document.getElementById("admin-username").value.trim();
+            const password = document.getElementById("admin-password").value.trim();
+            const errorBox = document.getElementById("error-box");
+            
+            errorBox.style.display = "none";
+
+            try {
+                const response = await fetch("/api/admin/login", {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ username, password }),
+                    credentials: 'same-origin'
+                });
+
+                const data = await response.json();
+                if (response.ok && data.success) {
+                    sessionStorage.setItem("admin_logged_in", "true");
+                    sessionStorage.setItem("admin_role", data.role);
+                    sessionStorage.setItem("admin_username", username);
+                    sessionStorage.setItem("admin_name", data.name);
+                    window.location.href = "/dashboard.html";
+                } else {
+                    showErrorMessage(data.error || "ভুল ইউজারনেম অথবা পাসওয়ার্ড!");
+                }
+            } catch (err) {
+                showErrorMessage("সার্ভার সংযোগে ব্যর্থ হয়েছে! অনুগ্রহ করে নিশ্চিত করুন যে সার্ভারটি চালু আছে।");
+            }
+        }
+
+        function showErrorMessage(msg) {
+            const errorBox = document.getElementById("error-box");
+            errorBox.innerHTML = `
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:16px;height:16px;"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
+                <span>${msg}</span>
+            `;
+            errorBox.style.display = "flex";
+        }
+    </script>
+</head>
+<body class="login-body">
+
+    <!-- Floating Theme Toggle -->
+    <div class="theme-toggle-container">
+        <button class="btn-icon" id="theme-toggle" title="থিম পরিবর্তন করুন">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:20px;height:20px;"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path></svg>
+        </button>
+    </div>
+
+    <!-- Login Card -->
+    <div class="login-card">
+        <div class="login-header">
+            <div class="login-logo">ইউ</div>
+            <h2>অ্যাডমিন ও সচিব প্যানেল</h2>
+            <p>অ্যাডমিন ইউজারনেম ও পাসওয়ার্ড দিয়ে প্রবেশ করুন</p>
+        </div>
+
+        <!-- Error Alert box -->
+        <div class="error-message" id="error-box"></div>
+
+        <!-- Form -->
+        <form id="admin-login-form">
+            <div class="form-group">
+                <label class="form-label" for="admin-username">ইউজারনেম</label>
+                <input type="text" id="admin-username" class="form-control" placeholder="username" required autocomplete="username">
+            </div>
+
+            <div class="form-group">
+                <label class="form-label" for="admin-password">পাসওয়ার্ড</label>
+                <input type="password" id="admin-password" class="form-control" placeholder="••••••••" required autocomplete="current-password">
+            </div>
+
+            <button type="submit" class="btn-login">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:18px;height:18px;"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+                লগইন করুন
+            </button>
+        </form>
+
+        <div class="login-footer-links">
+            <p>নাগরিক হিসাবে লগইন করতে চান? <a href="login.html">এখানে ক্লিক করুন</a></p>
+            <p style="margin-top: 0.5rem;"><a href="../index.html">প্রধান পাতায় ফিরে যান</a></p>
+        </div>
+    </div>
+
+</body>
+</html>

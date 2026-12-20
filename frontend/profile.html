@@ -1,0 +1,1159 @@
+<!DOCTYPE html>
+<html lang="bn" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>নাগরিক প্রোফাইল | Union Citizen Information System</title>
+    <link rel="stylesheet" href="style.css">
+    <style>
+        /* Main Container */
+        .profile-container {
+            max-width: 1200px;
+            margin: 3rem auto;
+            padding: 0 1.5rem;
+            animation: fadeIn 0.6s ease-out;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(15px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Premium Profile Card Container */
+        .profile-card {
+            position: relative;
+            transition: var(--transition);
+        }
+
+        /* Certificate-like Header (Hidden on Screen, Visible on Print) */
+        .profile-cert-header {
+            display: none;
+            text-align: center;
+            border-bottom: 2px dashed var(--card-border);
+            padding-bottom: 2.25rem;
+            margin-bottom: 3rem;
+            flex-direction: column;
+            align-items: center;
+            gap: 0.5rem;
+            position: relative;
+        }
+
+        .cert-emblem {
+            width: 75px;
+            height: 75px;
+            background: linear-gradient(135deg, var(--primary), var(--primary-light));
+            color: #ffffff;
+            font-size: 2.2rem;
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: var(--radius-full);
+            margin-bottom: 0.5rem;
+            border: 4px solid var(--card-bg);
+            box-shadow: var(--shadow-md), var(--shadow-glow);
+        }
+
+        .profile-cert-header h2 {
+            font-size: 1.8rem;
+            color: var(--text-primary);
+            font-weight: 800;
+            letter-spacing: 0.5px;
+        }
+
+        .profile-cert-header p {
+            font-size: 1rem;
+            color: var(--primary-light);
+            font-weight: 600;
+            letter-spacing: 1px;
+        }
+
+        /* Profile Layout Grid */
+        .profile-main-grid {
+            display: grid;
+            grid-template-columns: 320px 1fr;
+            gap: 2rem;
+            margin-bottom: 3rem;
+            align-items: start;
+        }
+
+        /* Sidebar Section (Styled exactly like Screenshot_101.png) */
+        .profile-photo-wrapper {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            background: var(--card-bg);
+            padding: 2.5rem 1.75rem;
+            border-radius: 20px;
+            border: 1px solid var(--card-border);
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.02);
+            position: relative;
+            transition: var(--transition);
+        }
+
+        .profile-photo-wrapper:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 15px 35px rgba(15, 118, 110, 0.05);
+            border-color: var(--primary-light);
+        }
+
+        .profile-large-avatar {
+            width: 110px;
+            height: 110px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, var(--primary-light) 0%, var(--primary) 100%);
+            color: #ffffff;
+            font-size: 3.5rem;
+            font-weight: 800;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border: 4px solid var(--card-bg);
+            box-shadow: 0 8px 24px rgba(15, 118, 110, 0.25);
+            margin-bottom: 1.5rem;
+            transition: var(--transition);
+        }
+
+        .profile-photo-wrapper:hover .profile-large-avatar {
+            transform: scale(1.05);
+            box-shadow: 0 10px 28px rgba(15, 118, 110, 0.35);
+        }
+
+        .profile-photo-info {
+            text-align: center;
+            width: 100%;
+        }
+
+        .profile-photo-info h3 {
+            font-size: 1.4rem;
+            font-weight: 800;
+            color: var(--text-primary);
+            margin-bottom: 0.5rem;
+            line-height: 1.3;
+        }
+
+        .profile-sidebar-phone {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+            color: var(--primary);
+            font-weight: 700;
+            font-size: 1rem;
+            margin-bottom: 1.5rem;
+            font-family: var(--font-english);
+        }
+
+        /* Sidebar Attributes List */
+        .sidebar-attributes {
+            width: 100%;
+            border-top: 1px dashed var(--card-border);
+            padding-top: 1.25rem;
+            margin-bottom: 1.75rem;
+            display: flex;
+            flex-direction: column;
+            gap: 0.85rem;
+        }
+
+        .sidebar-attr-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 0.9rem;
+            padding-bottom: 0.6rem;
+            border-bottom: 1px solid var(--card-border);
+        }
+
+        .sidebar-attr-item:last-child {
+            border-bottom: none;
+        }
+
+        .sidebar-attr-label {
+            color: var(--text-muted);
+            font-weight: 600;
+        }
+
+        .sidebar-attr-value {
+            color: var(--text-primary);
+            font-weight: 700;
+        }
+
+        /* Print Button in Sidebar */
+        .btn-sidebar-print {
+            width: 100%;
+            background-color: var(--primary);
+            color: #ffffff;
+            border: none;
+            padding: 0.85rem 1rem;
+            border-radius: 12px;
+            font-weight: 700;
+            font-size: 0.95rem;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.6rem;
+            transition: var(--transition);
+            box-shadow: 0 4px 12px var(--primary-glow);
+        }
+
+        .btn-sidebar-print:hover {
+            background-color: var(--primary-light);
+            transform: translateY(-2px);
+            box-shadow: 0 6px 16px var(--primary-glow);
+        }
+
+        /* Right Column wrapper */
+        .profile-content-column {
+            display: flex;
+            flex-direction: column;
+            gap: 1.5rem;
+        }
+
+        /* Highlights row (top cards) */
+        .profile-highlights-row {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 1rem;
+        }
+
+        .highlight-card {
+            background: var(--card-bg);
+            border: 1px solid var(--card-border);
+            border-radius: 16px;
+            padding: 1.25rem;
+            display: flex;
+            flex-direction: column;
+            gap: 0.35rem;
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.01);
+            transition: var(--transition);
+        }
+
+        .highlight-card:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 10px 25px rgba(15, 118, 110, 0.04);
+            border-color: var(--primary-light);
+        }
+
+        .highlight-label {
+            font-size: 0.8rem;
+            color: var(--text-muted);
+            font-weight: 600;
+        }
+
+        .highlight-value {
+            font-size: 1.15rem;
+            color: var(--text-primary);
+            font-weight: 800;
+        }
+
+        /* Main Details Card */
+        .profile-details-card {
+            background: var(--card-bg);
+            border: 1px solid var(--card-border);
+            border-radius: 20px;
+            padding: 2.25rem;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.02);
+            transition: var(--transition);
+        }
+
+        .profile-details-card:hover {
+            border-color: var(--primary-light);
+            box-shadow: 0 12px 35px rgba(15, 118, 110, 0.03);
+        }
+
+        .details-card-header {
+            border-bottom: 1px solid var(--card-border);
+            padding-bottom: 1.25rem;
+            margin-bottom: 1.75rem;
+        }
+
+        .details-card-title {
+            font-size: 1.25rem;
+            font-weight: 800;
+            color: var(--text-primary);
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+        }
+
+        .details-list-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 1.5rem;
+        }
+
+        .detail-item {
+            border-bottom: 1px solid rgba(0, 0, 0, 0.02);
+            padding-bottom: 0.85rem;
+            display: flex;
+            flex-direction: column;
+            gap: 0.35rem;
+            transition: var(--transition);
+        }
+
+        .detail-item:hover {
+            border-color: var(--primary-light);
+        }
+
+        .detail-label {
+            font-size: 0.82rem;
+            color: var(--text-muted);
+            font-weight: 600;
+        }
+
+        .detail-value {
+            font-size: 1.05rem;
+            color: var(--text-primary);
+            font-weight: 700;
+        }
+
+        /* Official Signatures Section */
+        .cert-signatures {
+            margin-top: 4.5rem;
+            display: flex;
+            justify-content: space-between;
+            gap: 3rem;
+            border-top: 2px solid var(--card-border);
+            padding-top: 2.5rem;
+        }
+
+        .sig-block {
+            text-align: center;
+            width: 220px;
+            position: relative;
+        }
+
+        /* Mock APPROVED stamp */
+        .profile-stamp {
+            position: absolute;
+            top: -40px;
+            right: 15px;
+            font-size: 0.85rem;
+            font-weight: 800;
+            padding: 3px 10px;
+            border-radius: 6px;
+            transform: rotate(-12deg);
+            letter-spacing: 1px;
+            pointer-events: none;
+            user-select: none;
+        }
+
+        .stamp-verified {
+            border: 3px double var(--success);
+            color: var(--success);
+            opacity: 0.35;
+        }
+
+        .stamp-pending {
+            border: 3px double var(--warning);
+            color: var(--warning);
+            opacity: 0.65;
+        }
+
+        .pending-warning-banner {
+            background-color: rgba(202, 138, 4, 0.15);
+            border: 1px solid var(--warning);
+            color: var(--warning);
+            border-radius: 12px;
+            padding: 1rem 1.25rem;
+            margin-bottom: 1.5rem;
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            font-weight: 600;
+            font-size: 0.9rem;
+            animation: fadeIn 0.4s ease-out;
+        }
+
+        /* Hide warning banner during print */
+        @media print {
+            .pending-warning-banner {
+                display: none !important;
+            }
+            .stamp-pending {
+                opacity: 0.4 !important;
+            }
+        }
+
+        .sig-line {
+            border-top: 1.5px dashed var(--text-muted);
+            margin-bottom: 0.75rem;
+            opacity: 0.5;
+        }
+
+        .sig-block p {
+            font-size: 0.85rem;
+            color: var(--text-muted);
+            font-weight: 500;
+        }
+
+        .sig-block h4 {
+            font-size: 1rem;
+            color: var(--text-primary);
+            font-weight: 700;
+            margin-bottom: 0.25rem;
+        }
+
+        /* Actions Bar */
+        .profile-actions-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1.75rem;
+        }
+
+        /* Landing Header styles for Profile Page */
+        .landing-header {
+            background-color: var(--card-bg);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 1.25rem 2rem;
+            border-bottom: 1px solid var(--card-border);
+            transition: var(--transition);
+        }
+
+        .landing-logo {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+        }
+
+        .landing-logo .logo-text h2 {
+            color: var(--text-primary) !important;
+            font-size: 1.25rem;
+            font-weight: 800;
+            line-height: 1.2;
+        }
+
+        .landing-logo .logo-text p {
+            font-size: 0.8rem;
+            color: var(--primary);
+            font-weight: 600;
+        }
+
+        .nav-links {
+            display: flex;
+            align-items: center;
+            gap: 1.75rem;
+        }
+
+        .nav-link {
+            color: var(--text-secondary);
+            text-decoration: none;
+            font-weight: 600;
+            font-size: 0.95rem;
+            transition: var(--transition);
+            padding: 0.35rem 0.75rem;
+            border-radius: var(--radius-sm);
+        }
+
+        .nav-link:hover {
+            color: var(--primary);
+            background-color: var(--bg-color);
+        }
+
+        /* Responsive Layouts */
+        @media (max-width: 800px) {
+            .profile-main-grid {
+                grid-template-columns: 1fr;
+                gap: 2.5rem;
+            }
+            
+            .profile-photo-wrapper {
+                width: 100%;
+                max-width: 320px;
+                margin: 0 auto;
+            }
+            
+            .info-sections-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+
+        @media (max-width: 600px) {
+            .profile-card {
+                padding: 2rem 1.5rem;
+            }
+            
+            .info-sections-grid {
+                grid-template-columns: 1fr;
+            }
+            
+            .info-group.full-width {
+                grid-column: span 1;
+            }
+            
+            .cert-signatures {
+                flex-direction: column;
+                gap: 3rem;
+                align-items: center;
+                margin-top: 3.5rem;
+            }
+            
+            .sig-block {
+                width: 100%;
+                max-width: 250px;
+            }
+        }
+
+        /* Print Override */
+        @media print {
+            body {
+                background: #ffffff !important;
+                color: #000000 !important;
+            }
+            .profile-container {
+                margin: 0 !important;
+                padding: 0 !important;
+                max-width: 100% !important;
+            }
+            .profile-card {
+                box-shadow: none !important;
+                border: none !important;
+                padding: 0 !important;
+                background: transparent !important;
+            }
+            .profile-actions-bar,
+            .btn-sidebar-print,
+            .profile-highlights-row,
+            .sidebar-attributes,
+            .profile-sidebar-phone,
+            .details-card-header,
+            .landing-header,
+            .sidebar {
+                display: none !important;
+            }
+            .profile-cert-header {
+                display: flex !important;
+                flex-direction: column !important;
+                align-items: center !important;
+                text-align: center !important;
+                border-bottom: 2px dashed #000000 !important;
+                padding-bottom: 1.5rem !important;
+                margin-bottom: 2rem !important;
+            }
+            .profile-main-grid {
+                display: grid !important;
+                grid-template-columns: 180px 1fr !important;
+                gap: 2rem !important;
+            }
+            .profile-photo-wrapper {
+                background: transparent !important;
+                border: none !important;
+                padding: 0 !important;
+                box-shadow: none !important;
+            }
+            .profile-large-avatar {
+                border-color: #000000 !important;
+                background: #f2f2f2 !important;
+                color: #000000 !important;
+                width: 120px !important;
+                height: 120px !important;
+            }
+            .profile-details-card {
+                border: none !important;
+                padding: 0 !important;
+                box-shadow: none !important;
+                background: transparent !important;
+            }
+            .details-list-grid {
+                display: grid !important;
+                grid-template-columns: repeat(2, 1fr) !important;
+                gap: 1rem !important;
+            }
+            .detail-item {
+                border: none !important;
+                border-bottom: 1px solid #e2e8f0 !important;
+                border-radius: 0 !important;
+                padding: 0.5rem 0 !important;
+            }
+            .detail-label {
+                color: #555555 !important;
+            }
+            .detail-value {
+                color: #000000 !important;
+            }
+            .cert-signatures {
+                margin-top: 5rem !important;
+            }
+            .sig-block:last-child::after {
+                opacity: 0.1 !important;
+            }
+        }
+
+        /* Admin layout changes inside profile */
+        body.admin-mode {
+            background-color: var(--bg-color);
+        }
+
+        body.admin-mode .landing-header {
+            display: none !important;
+        }
+
+        body.admin-mode .app-container {
+            display: flex;
+            min-height: 100vh;
+            width: 100%;
+        }
+
+        body.admin-mode .profile-container {
+            margin: 0 !important;
+            padding: 2.5rem !important;
+            max-width: 100% !important;
+            flex: 1;
+            min-width: 0;
+            background-color: var(--bg-color);
+        }
+
+        /* Responsive admin mode */
+        @media (max-width: 1024px) {
+            body.admin-mode .app-container {
+                flex-direction: column;
+            }
+            body.admin-mode .sidebar {
+                width: 100% !important;
+                height: auto !important;
+                padding: 1.5rem !important;
+            }
+        }
+    </style>
+    <script>
+        // Inline script to load citizen details immediately and handle theme
+        document.addEventListener("DOMContentLoaded", async () => {
+            // Apply current theme
+            const currentTheme = localStorage.getItem("theme") || "light";
+            document.documentElement.setAttribute("data-theme", currentTheme);
+            updateThemeIcon(currentTheme);
+
+            // Theme toggle listener for all theme toggles
+            const themeToggles = document.querySelectorAll(".theme-toggle-btn");
+            themeToggles.forEach(btn => {
+                btn.addEventListener("click", () => {
+                    const activeTheme = document.documentElement.getAttribute("data-theme");
+                    const newTheme = activeTheme === "dark" ? "light" : "dark";
+                    document.documentElement.setAttribute("data-theme", newTheme);
+                    localStorage.setItem("theme", newTheme);
+                    updateThemeIcon(newTheme);
+                });
+            });
+
+            // Admin/Staff check
+            const isAdminLoggedIn = sessionStorage.getItem("admin_logged_in") === "true";
+            if (isAdminLoggedIn) {
+                document.body.classList.add("admin-mode");
+                const sidebar = document.getElementById("admin-sidebar");
+                if (sidebar) {
+                    sidebar.style.display = "flex";
+                }
+                
+                // Populate Admin user profile details in sidebar
+                const role = sessionStorage.getItem("admin_role");
+                const name = sessionStorage.getItem("admin_name") || (role === "staff" ? "ইউনিয়ন সহকারী" : "ইউনিয়ন সচিব");
+                const adminNameEl = document.getElementById("sidebar-user-name");
+                const adminRoleEl = document.getElementById("sidebar-user-role");
+                const adminAvatarEl = document.getElementById("sidebar-user-avatar");
+                
+                if (role === "staff") {
+                    if (adminNameEl) adminNameEl.innerText = name;
+                    if (adminRoleEl) adminRoleEl.innerText = "তথ্য অপারেটর (ডাটা এন্ট্রি)";
+                    if (adminAvatarEl) adminAvatarEl.innerText = name.substring(0, 2);
+                    
+                    // Hide all admin-only elements
+                    const adminElements = document.querySelectorAll(".admin-only");
+                    adminElements.forEach(el => {
+                        el.style.display = "none";
+                    });
+                } else {
+                    if (adminNameEl) adminNameEl.innerText = name;
+                    if (adminRoleEl) adminRoleEl.innerText = "অ্যাডমিন প্যানেল";
+                    if (adminAvatarEl) adminAvatarEl.innerText = name.substring(0, 2);
+                }
+            }
+
+            // Get Citizen ID from URL parameters
+            const urlParams = new URLSearchParams(window.location.search);
+            const citizenId = urlParams.get('id');
+
+            if (!citizenId) {
+                showError("কোনো নাগরিকের আইডি পাওয়া যায়নি!");
+                return;
+            }
+
+            let citizen = null;
+
+            // Load data from API or fallback to localStorage
+            try {
+                const response = await fetch(`/api/citizen/profile?id=${encodeURIComponent(citizenId)}`, {
+                    method: 'GET',
+                    credentials: 'same-origin'
+                });
+                if (response.ok) {
+                    citizen = await response.json();
+                }
+            } catch (e) {
+                console.warn("Server API not reachable, falling back to LocalStorage:", e.message);
+            }
+
+            // LocalStorage Fallback if empty or failed
+            if (!citizen) {
+                const stored = localStorage.getItem("union_citizens");
+                if (stored) {
+                    const citizens = JSON.parse(stored);
+                    citizen = citizens.find(c => c.id === citizenId);
+                }
+            }
+
+            if (!citizen) {
+                showError("উল্লেখিত আইডি সম্পন্ন নাগরিকের তথ্য পাওয়া যায়নি!");
+                return;
+            }
+
+            // Populate citizen details
+            populateProfile(citizen);
+
+            // Check if logged in as a citizen
+            const loggedInId = sessionStorage.getItem("citizen_logged_in");
+            if (loggedInId && loggedInId === citizenId) {
+                // Citizen view mode
+                // Show logout button in header and hide login button
+                const logoutBtn = document.getElementById("header-logout-btn");
+                const loginBtn = document.getElementById("header-login-btn");
+                if (logoutBtn) logoutBtn.style.display = "flex";
+                if (loginBtn) loginBtn.style.display = "none";
+                
+                const logoutHandler = async (e) => {
+                    if (e) e.preventDefault();
+                    sessionStorage.removeItem("citizen_logged_in");
+                    try {
+                        await fetch("/api/citizen/logout", { method: 'POST', credentials: 'same-origin' });
+                    } catch(e) {}
+                    window.location.href = "../index.html";
+                };
+
+                if (logoutBtn) logoutBtn.onclick = logoutHandler;
+
+                // Hide actions bar completely for citizens
+                const actionsBar = document.querySelector(".profile-actions-bar");
+                if (actionsBar) {
+                    actionsBar.style.display = "none";
+                }
+            } else {
+                const logoutBtn = document.getElementById("header-logout-btn");
+                const loginBtn = document.getElementById("header-login-btn");
+                if (logoutBtn) logoutBtn.style.display = "none";
+                if (loginBtn) loginBtn.style.display = "flex";
+            }
+        });
+
+        async function adminLogout() {
+            sessionStorage.removeItem("admin_logged_in");
+            sessionStorage.removeItem("admin_role");
+            try {
+                await fetch("/api/admin/logout", { method: 'POST', credentials: 'same-origin' });
+            } catch(e) {}
+            window.location.href = "/frontend/admin_login.html";
+        }
+
+        function updateThemeIcon(theme) {
+            const btns = document.querySelectorAll(".theme-toggle-btn");
+            btns.forEach(btn => {
+                if (theme === "dark") {
+                    btn.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:20px;height:20px;"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2"></path><path d="M12 20v2"></path><path d="m4.93 4.93 1.41 1.41"></path><path d="m17.66 17.66 1.41 1.41"></path><path d="M2 12h2"></path><path d="M20 12h2"></path><path d="m6.34 17.66-1.41 1.41"></path><path d="m19.07 4.93-1.41 1.41"></path></svg>`;
+                } else {
+                    btn.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:20px;height:20px;"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path></svg>`;
+                }
+            });
+        }
+
+        function calculateAge(dobString) {
+            if (!dobString) return 0;
+            const today = new Date();
+            const birthDate = new Date(dobString);
+            let age = today.getFullYear() - birthDate.getFullYear();
+            const m = today.getMonth() - birthDate.getMonth();
+            if (m < 0 || (m === 0 && today.getDate() < birthDate.getDate())) {
+                age--;
+            }
+            return age;
+        }
+
+        function toBanglaNums(num) {
+            if (num === undefined || num === null) return "";
+            const banglaDigits = ["০", "১", "২", "৩", "৪", "৫", "৬", "৭", "৮", "৯"];
+            return num.toString().replace(/\d/g, d => banglaDigits[d]);
+        }
+
+        function showError(msg) {
+            document.getElementById("profile-card-content").innerHTML = `
+                <div class="no-data-state" style="padding: 4rem 1rem; text-align: center;">
+                    <div class="no-data-icon" style="margin: 0 auto 1.5rem; width: 64px; height: 64px; color: var(--danger);">
+                        <svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" fill="none"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
+                    </div>
+                    <h3 style="margin-bottom: 0.5rem; color: var(--text-primary);">${msg}</h3>
+                    <p style="color: var(--text-muted); margin-bottom: 1.5rem;">অনুগ্রহ করে সঠিক আইডি দিয়ে চেষ্টা করুন।</p>
+                    <button class="btn-primary" onclick="history.back()">ফিরে যান</button>
+                </div>
+            `;
+        }
+
+        function populateProfile(c) {
+            const age = calculateAge(c.dob);
+            const nameInitial = c.nameBn ? c.nameBn.trim().split(" ").pop().charAt(0) : "না";
+
+            // Avatar initial
+            document.getElementById("p-avatar").innerText = nameInitial;
+
+            // Name BN Header
+            document.getElementById("p-header-name").innerText = c.nameBn;
+
+            // Sidebar and Highlights Info
+            const sidebarMobile = document.getElementById("p-sidebar-mobile");
+            if (sidebarMobile) sidebarMobile.innerText = toBanglaNums(c.mobile || "N/A");
+
+            const sidebarNid = document.getElementById("p-sidebar-nid");
+            if (sidebarNid) sidebarNid.innerText = toBanglaNums(c.nid || "N/A");
+
+            const sidebarBirth = document.getElementById("p-sidebar-birthreg");
+            if (sidebarBirth) sidebarBirth.innerText = toBanglaNums(c.birthReg || "N/A");
+
+            const sidebarBlood = document.getElementById("p-sidebar-blood");
+            if (sidebarBlood) sidebarBlood.innerText = c.bloodGroup || "N/A";
+
+            const hiWard = document.getElementById("p-highlight-ward");
+            if (hiWard) hiWard.innerText = `${toBanglaNums(c.ward)} নং ওয়ার্ড`;
+
+            const hiVillage = document.getElementById("p-highlight-village");
+            if (hiVillage) hiVillage.innerText = c.village || "N/A";
+
+            const hiHolding = document.getElementById("p-highlight-holding");
+            if (hiHolding) hiHolding.innerText = toBanglaNums(c.holding || "N/A");
+
+            const hiAge = document.getElementById("p-highlight-age");
+            if (hiAge) hiAge.innerText = `${toBanglaNums(age)} বছর`;
+
+            // Details
+            document.getElementById("p-nameBn").innerText = c.nameBn || "N/A";
+            document.getElementById("p-nameEn").innerText = c.nameEn || "N/A";
+            document.getElementById("p-fatherName").innerText = c.fatherName || "N/A";
+            document.getElementById("p-motherName").innerText = c.motherName || "N/A";
+            document.getElementById("p-mobile").innerText = toBanglaNums(c.mobile || "N/A");
+            document.getElementById("p-dob").innerText = `${toBanglaNums(c.dob)} (${toBanglaNums(age)} বছর)`;
+            document.getElementById("p-gender").innerText = c.gender || "N/A";
+            document.getElementById("p-blood").innerText = c.bloodGroup || "N/A";
+            document.getElementById("p-occupation").innerText = c.occupation || "N/A";
+            document.getElementById("p-marital").innerText = c.maritalStatus || "N/A";
+            document.getElementById("p-familyHead").innerText = c.familyHead || "N/A";
+            
+            const welfareVal = c.socialWelfare === "None" ? "কোনো সুবিধা পান না" : c.socialWelfare;
+            document.getElementById("p-welfare").innerText = welfareVal || "N/A";
+
+            // Approval check and banner/stamp update
+            const isApproved = c.approved !== false;
+            const stampEl = document.getElementById("p-stamp");
+            const pendingBanner = document.getElementById("pending-banner");
+            const sidebarStatus = document.getElementById("p-sidebar-status");
+            
+            if (sidebarStatus) {
+                sidebarStatus.innerText = isApproved ? "যাচাইকৃত" : "অপেক্ষমাণ";
+                sidebarStatus.style.color = isApproved ? "var(--success)" : "var(--warning)";
+            }
+
+            if (isApproved) {
+                if (stampEl) {
+                    stampEl.innerText = "যাচাইকৃত";
+                    stampEl.className = "profile-stamp stamp-verified";
+                }
+                if (pendingBanner) {
+                    pendingBanner.style.display = "none";
+                }
+            } else {
+                if (stampEl) {
+                    stampEl.innerText = "অপেক্ষমাণ";
+                    stampEl.className = "profile-stamp stamp-pending";
+                }
+                if (pendingBanner) {
+                    pendingBanner.style.display = "flex";
+                }
+            }
+        }
+    </script>
+</head>
+<body>
+
+    <div class="app-container">
+        
+        <!-- Sidebar Navigation (Hidden by default, shown for admin) -->
+        <aside class="sidebar" id="admin-sidebar" style="display: none;">
+            <div>
+                <div class="sidebar-logo">
+                    <div class="logo-icon">ইউ</div>
+                    <div class="logo-text">
+                        <h2>ইউনিয়ন পরিষদ</h2>
+                        <p>নাগরিক তথ্য ডাটাবেস</p>
+                    </div>
+                </div>
+                
+                <nav class="sidebar-nav">
+                    <a href="/dashboard.html" class="nav-item">
+                        <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1"></rect><rect x="14" y="3" width="7" height="5" rx="1"></rect><rect x="14" y="12" width="7" height="9" rx="1"></rect><rect x="3" y="16" width="7" height="5" rx="1"></rect></svg>
+                        ড্যাশবোর্ড
+                    </a>
+                    <a href="/citizen_list.html" class="nav-item active">
+                        <svg viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
+                        নাগরিক তালিকা
+                    </a>
+                    <a href="/citizen_list.html?action=new" class="nav-item">
+                        <svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><line x1="19" y1="8" x2="19" y2="14"></line><line x1="22" y1="11" x2="16" y2="11"></line></svg>
+                        নতুন নিবন্ধন
+                    </a>
+                    <a href="/admin_profile.html" class="nav-item admin-only">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="stroke: currentColor; width: 20px; height: 20px; margin-right: 12px; vertical-align: middle;"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
+                        অ্যাডমিন প্রোফাইল
+                    </a>
+                    <div class="sidebar-dropdown">
+                        <button class="nav-item dropdown-toggle" onclick="this.parentElement.classList.toggle('open')">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="stroke: currentColor; width: 20px; height: 20px; margin-right: 12px; vertical-align: middle;"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path><polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline></svg>
+                            ডাটা ও রিপোর্ট
+                            <svg class="dropdown-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width: 14px; height: 14px; margin-left: auto; transition: transform 0.3s; stroke: currentColor;"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                        </button>
+                        <div class="sidebar-submenu">
+                            <a href="/citizen_list.html?action=print" class="nav-item">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="stroke: currentColor; width: 16px; height: 16px; margin-right: 8px; vertical-align: middle;"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>
+                                তালিকা প্রিন্ট করুন
+                            </a>
+                            <a href="/citizen_list.html?action=exportCSV" class="nav-item admin-only">
+                                <svg viewBox="0 0 24 24" style="width: 16px; height: 16px; margin-right: 8px; vertical-align: middle;"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+                                CSV এক্সপোর্ট
+                            </a>
+                            <a href="/citizen_list.html?action=exportJSON" class="nav-item admin-only">
+                                <svg viewBox="0 0 24 24" style="width: 16px; height: 16px; margin-right: 8px; vertical-align: middle;"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path><polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline><line x1="12" y1="22.08" x2="12" y2="12"></line></svg>
+                                JSON ব্যাকআপ
+                            </a>
+                            <a href="/citizen_list.html?action=import" class="nav-item admin-only">
+                                <svg viewBox="0 0 24 24" style="width: 16px; height: 16px; margin-right: 8px; vertical-align: middle;"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
+                                ব্যাকআপ রিস্টোর
+                            </a>
+                        </div>
+                    </div>
+                    <button class="nav-item" onclick="adminLogout()" style="margin-top: 2rem; border-top: 1px solid var(--card-border); padding-top: 1rem; color: var(--danger); background: none; border-left: none; border-right: none; border-bottom: none; width: 100%; text-align: left; cursor: pointer; font-family: inherit; font-size: inherit;">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="stroke: currentColor; width: 20px; height: 20px; margin-right: 12px; vertical-align: middle;"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>
+                        লগআউট
+                    </button>
+                </nav>
+            </div>
+            
+            <div class="sidebar-footer">
+                <div class="user-profile">
+                    <div class="user-avatar" id="sidebar-user-avatar">ইউ</div>
+                    <div class="user-info">
+                        <h4 id="sidebar-user-name">ইউনিয়ন সচিব</h4>
+                        <p id="sidebar-user-role">অ্যাডমিন প্যানেল</p>
+                    </div>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Main Content Viewport -->
+        <div class="profile-main-viewport">
+            
+            <!-- Header Navbar -->
+            <header class="landing-header">
+                <div class="landing-logo">
+                    <div class="logo-icon">ইউ</div>
+                    <div class="logo-text">
+                        <h2>ইউনিয়ন পরিষদ</h2>
+                        <p>স্মার্ট সিটিজেন পোর্টাল</p>
+                    </div>
+                </div>
+                <nav class="nav-links">
+                    <a href="../index.html" class="nav-link">হোম</a>
+                    <a href="../index.html#services" class="nav-link">সেবাসমূহ</a>
+                    <a href="../index.html#chairman" class="nav-link">চেয়ারম্যানের বাণী</a>
+                    <button class="btn-icon theme-toggle-btn" title="থিম পরিবর্তন করুন" style="margin-left: 1rem;">
+                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:20px;height:20px;"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path></svg>
+                    </button>
+                    <a href="#" class="btn-primary" id="header-logout-btn" style="text-decoration: none; display: none; align-items: center; gap: 0.5rem;">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:18px;height:18px;"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"></path><polyline points="10 17 15 12 10 7"></polyline><line x1="15" y1="12" x2="3" y2="12"></line></svg>
+                        লগআউট
+                    </a>
+                    <a href="login.html" class="btn-primary" id="header-login-btn" style="text-decoration: none; display: flex; align-items: center; gap: 0.5rem;">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:18px;height:18px;"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"></path><polyline points="10 17 15 12 10 7"></polyline><line x1="15" y1="12" x2="3" y2="12"></line></svg>
+                        নাগরিক লগইন
+                    </a>
+                </nav>
+            </header>
+
+            <div class="profile-container">
+        
+        <!-- Actions Bar -->
+        <div class="profile-actions-bar">
+            <button class="btn-secondary" onclick="history.back()">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:16px;height:16px;margin-right:4px;"><polyline points="15 18 9 12 15 6"></polyline></svg>
+                ফিরে যান
+            </button>
+        </div>
+
+        <!-- Pending Banner -->
+        <div id="pending-banner" class="pending-warning-banner" style="display: none;">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:20px;height:20px;flex-shrink:0;"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
+            <span>আপনার নিবন্ধনটি অনুমোদনের জন্য অপেক্ষমাণ রয়েছে। ইউনিয়ন সচিব অনুমোদন করার পর এটি সম্পূর্ণ যাচাইকৃত হবে।</span>
+        </div>
+
+        <!-- Official Profile Card -->
+        <div class="profile-card" id="profile-card-content">
+            
+            <!-- Header Emblem (Hidden on screen, shown only when printing) -->
+            <div class="profile-cert-header">
+                <div class="cert-emblem">ইউ</div>
+                <h2>ইউনিয়ন পরিষদ নাগরিক তথ্য বিবরণী</h2>
+                <p>গণপ্রজাতন্ত্রী বাংলাদেশ সরকার অনুমোদিত নাগরিক তথ্য ডাটাবেস</p>
+            </div>
+
+            <!-- Profile Content layout -->
+            <div class="profile-main-grid">
+                
+                <!-- Left Sidebar Column -->
+                <div class="profile-photo-wrapper">
+                    <div class="profile-large-avatar" id="p-avatar">-</div>
+                    <div class="profile-photo-info">
+                        <h3 id="p-header-name">লোড হচ্ছে...</h3>
+                        <div class="profile-sidebar-phone">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:16px;height:16px;"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path></svg>
+                            <span id="p-sidebar-mobile">-</span>
+                        </div>
+                    </div>
+                    <div class="sidebar-attributes">
+                        <div class="sidebar-attr-item">
+                            <span class="sidebar-attr-label">এনআইডি (NID):</span>
+                            <span class="sidebar-attr-value" id="p-sidebar-nid">-</span>
+                        </div>
+                        <div class="sidebar-attr-item">
+                            <span class="sidebar-attr-label">জন্ম নিবন্ধন:</span>
+                            <span class="sidebar-attr-value" id="p-sidebar-birthreg">-</span>
+                        </div>
+                        <div class="sidebar-attr-item">
+                            <span class="sidebar-attr-label">রক্তের গ্রুপ:</span>
+                            <span class="sidebar-attr-value" id="p-sidebar-blood">-</span>
+                        </div>
+                        <div class="sidebar-attr-item">
+                            <span class="sidebar-attr-label">স্থিতি:</span>
+                            <span class="sidebar-attr-value" id="p-sidebar-status">-</span>
+                        </div>
+                    </div>
+                    <button class="btn-sidebar-print" onclick="window.print()">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" style="width:18px;height:18px;"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>
+                        সনদপত্র প্রিন্ট করুন
+                    </button>
+                </div>
+
+                <!-- Right Content Column -->
+                <div class="profile-content-column">
+                    <!-- Highlights Row (Top widgets) -->
+                    <div class="profile-highlights-row">
+                        <div class="highlight-card">
+                            <span class="highlight-label">ওয়ার্ড নম্বর</span>
+                            <span class="highlight-value" id="p-highlight-ward">-</span>
+                        </div>
+                        <div class="highlight-card">
+                            <span class="highlight-label">গ্রাম</span>
+                            <span class="highlight-value" id="p-highlight-village">-</span>
+                        </div>
+                        <div class="highlight-card">
+                            <span class="highlight-label">হোল্ডিং নম্বর</span>
+                            <span class="highlight-value" id="p-highlight-holding">-</span>
+                        </div>
+                        <div class="highlight-card">
+                            <span class="highlight-label">নাগরিকের বয়স</span>
+                            <span class="highlight-value" id="p-highlight-age">-</span>
+                        </div>
+                    </div>
+
+                    <!-- Detailed Info Card -->
+                    <div class="profile-details-card">
+                        <div class="details-card-header">
+                            <h3 class="details-card-title">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" style="width:20px;height:20px;color:var(--primary);"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
+                                নাগরিকের বিস্তারিত বিবরণ
+                            </h3>
+                        </div>
+                        
+                        <div class="details-list-grid">
+                            <div class="detail-item">
+                                <span class="detail-label">নাম (বাংলা)</span>
+                                <span class="detail-value" id="p-nameBn">-</span>
+                            </div>
+                            <div class="detail-item">
+                                <span class="detail-label">Name (English)</span>
+                                <span class="detail-value" id="p-nameEn" style="font-family: var(--font-english);">-</span>
+                            </div>
+                            <div class="detail-item">
+                                <span class="detail-label">পিতার নাম</span>
+                                <span class="detail-value" id="p-fatherName">-</span>
+                            </div>
+                            <div class="detail-item">
+                                <span class="detail-label">মাতার নাম</span>
+                                <span class="detail-value" id="p-motherName">-</span>
+                            </div>
+                            <div class="detail-item">
+                                <span class="detail-label">মোবাইল নম্বর</span>
+                                <span class="detail-value" id="p-mobile" style="font-family: var(--font-english);">-</span>
+                            </div>
+                            <div class="detail-item">
+                                <span class="detail-label">জন্ম তারিখ ও বয়স</span>
+                                <span class="detail-value" id="p-dob">-</span>
+                            </div>
+                            <div class="detail-item">
+                                <span class="detail-label">লিঙ্গ</span>
+                                <span class="detail-value" id="p-gender">-</span>
+                            </div>
+                            <div class="detail-item">
+                                <span class="detail-label">রক্তের গ্রুপ</span>
+                                <span class="detail-value" id="p-blood">-</span>
+                            </div>
+                            <div class="detail-item">
+                                <span class="detail-label">পেশা</span>
+                                <span class="detail-value" id="p-occupation">-</span>
+                            </div>
+                            <div class="detail-item">
+                                <span class="detail-label">বৈবাহিক অবস্থা</span>
+                                <span class="detail-value" id="p-marital">-</span>
+                            </div>
+                            <div class="detail-item">
+                                <span class="detail-label">পরিবার প্রধানের নাম</span>
+                                <span class="detail-value" id="p-familyHead">-</span>
+                            </div>
+                            <div class="detail-item">
+                                <span class="detail-label">সামাজিক সুবিধা বিবরণ</span>
+                                <span class="detail-value" id="p-welfare">-</span>
+                            </div>
+                        </div>
+
+                        <!-- Signatures for official printout -->
+                        <div class="cert-signatures">
+                            <div class="sig-block">
+                                <div class="sig-line"></div>
+                                <p>নাগরিকের স্বাক্ষর</p>
+                            </div>
+                            <div class="sig-block" style="position: relative;">
+                                <div id="p-stamp" class="profile-stamp">যাচাইকৃত</div>
+                                <div class="sig-line"></div>
+                                <h4>ইউনিয়ন পরিষদ চেয়ারম্যান/সচিব</h4>
+                                <p>স্বাক্ষর ও অফিশিয়াল সিল</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+        </div> <!-- closes profile-container -->
+        </div> <!-- closes profile-main-viewport -->
+    </div> <!-- closes app-container -->
+
+</body>
+</html>

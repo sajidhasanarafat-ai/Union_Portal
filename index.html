@@ -1,0 +1,712 @@
+<!DOCTYPE html>
+<html lang="bn" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ইউনিয়ন ডিজিটাল পোর্টাল | Union Citizen Portal</title>
+    <link rel="stylesheet" href="frontend/style.css">
+    <style>
+        /* Hero Section Styling */
+        .hero-section {
+            padding: 5rem 2rem;
+            background: radial-gradient(circle at 80% 20%, var(--primary-glow) 0%, transparent 50%),
+                        radial-gradient(circle at 10% 80%, rgba(79, 70, 229, 0.08) 0%, transparent 50%);
+            border-bottom: 1px solid var(--card-border);
+            position: relative;
+            overflow: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            min-height: 70vh;
+        }
+
+        .hero-content {
+            max-width: 800px;
+            z-index: 2;
+        }
+
+        .hero-badge {
+            background-color: var(--primary-glow);
+            color: var(--primary);
+            padding: 0.5rem 1.25rem;
+            border-radius: var(--radius-full);
+            font-size: 0.9rem;
+            font-weight: 600;
+            display: inline-block;
+            margin-bottom: 1.5rem;
+            border: 1px solid rgba(13, 148, 136, 0.2);
+            animation: pulse 2.5s infinite;
+        }
+
+        .hero-title {
+            font-size: 3rem;
+            font-weight: 800;
+            color: var(--text-primary);
+            line-height: 1.3;
+            margin-bottom: 1.5rem;
+        }
+
+        .hero-title span {
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .hero-description {
+            font-size: 1.15rem;
+            color: var(--text-secondary);
+            margin-bottom: 2.5rem;
+            line-height: 1.8;
+        }
+
+        .hero-actions {
+            display: flex;
+            gap: 1.25rem;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+
+        /* Stats Row */
+        .landing-stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 1.5rem;
+            padding: 3rem 2rem;
+            max-width: 1200px;
+            margin: -4rem auto 0;
+            position: relative;
+            z-index: 10;
+        }
+
+        .landing-stat-card {
+            background-color: var(--card-bg);
+            border: 1px solid var(--card-border);
+            border-radius: var(--radius-lg);
+            padding: 2rem 1.5rem;
+            text-align: center;
+            box-shadow: var(--shadow-lg);
+            transition: var(--transition);
+        }
+
+        .landing-stat-card:hover {
+            transform: translateY(-5px);
+            box-shadow: var(--shadow-glow);
+        }
+
+        .landing-stat-num {
+            font-size: 2.5rem;
+            font-weight: 800;
+            color: var(--primary);
+            margin-bottom: 0.5rem;
+            font-family: var(--font-english);
+        }
+
+        .landing-stat-label {
+            font-size: 1rem;
+            font-weight: 600;
+            color: var(--text-secondary);
+        }
+
+        /* Chairman's Desk Section */
+        .chairman-section {
+            padding: 5rem 2rem;
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        .chairman-card {
+            background-color: var(--card-bg);
+            border: 1px solid var(--card-border);
+            border-radius: var(--radius-lg);
+            padding: 3.5rem;
+            box-shadow: var(--shadow-md);
+            display: grid;
+            grid-template-columns: 1fr 2fr;
+            gap: 3.5rem;
+            align-items: center;
+        }
+
+        @media (max-width: 768px) {
+            .chairman-card {
+                grid-template-columns: 1fr;
+                gap: 2rem;
+                padding: 2rem;
+                text-align: center;
+            }
+        }
+
+        .chairman-image-container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 1rem;
+        }
+
+        .chairman-avatar-frame {
+            width: 200px;
+            height: 200px;
+            border-radius: var(--radius-full);
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            padding: 5px;
+            box-shadow: var(--shadow-lg);
+            transition: var(--transition);
+        }
+
+        .chairman-avatar-frame:hover {
+            transform: scale(1.05);
+        }
+
+        .chairman-avatar-inner {
+            width: 100%;
+            height: 100%;
+            border-radius: var(--radius-full);
+            background-color: var(--card-bg);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            color: var(--primary);
+        }
+
+        .chairman-name {
+            font-size: 1.25rem;
+            font-weight: 700;
+            color: var(--text-primary);
+        }
+
+        .chairman-title {
+            font-size: 0.9rem;
+            color: var(--text-muted);
+            font-weight: 500;
+        }
+
+        .chairman-saying {
+            display: flex;
+            flex-direction: column;
+            gap: 1.5rem;
+        }
+
+        .chairman-saying h3 {
+            font-size: 1.8rem;
+            font-weight: 700;
+            color: var(--text-primary);
+            position: relative;
+        }
+
+        .chairman-saying h3::after {
+            content: '';
+            display: block;
+            width: 60px;
+            height: 4px;
+            background-color: var(--primary);
+            margin-top: 0.5rem;
+            border-radius: var(--radius-full);
+        }
+
+        @media (max-width: 768px) {
+            .chairman-saying h3::after {
+                margin: 0.5rem auto 0;
+            }
+        }
+
+        .chairman-text {
+            font-size: 1.1rem;
+            color: var(--text-secondary);
+            line-height: 1.8;
+            font-style: italic;
+        }
+
+        /* Services Grid */
+        .services-section {
+            background-color: rgba(0, 0, 0, 0.01);
+            border-top: 1px solid var(--card-border);
+            border-bottom: 1px solid var(--card-border);
+            padding: 5rem 2rem;
+        }
+
+        [data-theme="dark"] .services-section {
+            background-color: rgba(255, 255, 255, 0.01);
+        }
+
+        .services-container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        .section-header {
+            text-align: center;
+            margin-bottom: 3.5rem;
+        }
+
+        .section-title {
+            font-size: 2.2rem;
+            font-weight: 800;
+            color: var(--text-primary);
+            margin-bottom: 0.75rem;
+        }
+
+        .section-desc {
+            font-size: 1.05rem;
+            color: var(--text-secondary);
+        }
+
+        .services-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+            gap: 2rem;
+        }
+
+        .service-card {
+            background-color: var(--card-bg);
+            border: 1px solid var(--card-border);
+            border-radius: var(--radius-lg);
+            padding: 2.5rem 2rem;
+            box-shadow: var(--shadow-sm);
+            transition: var(--transition);
+            display: flex;
+            flex-direction: column;
+            gap: 1.25rem;
+        }
+
+        .service-card:hover {
+            transform: translateY(-5px);
+            box-shadow: var(--shadow-md);
+            border-color: var(--primary);
+        }
+
+        .service-icon {
+            width: 55px;
+            height: 55px;
+            background-color: var(--primary-glow);
+            color: var(--primary);
+            border-radius: var(--radius-md);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: var(--shadow-sm);
+        }
+
+        .service-icon svg {
+            width: 26px;
+            height: 26px;
+            stroke: currentColor;
+            stroke-width: 2;
+            fill: none;
+        }
+
+        .service-title {
+            font-size: 1.3rem;
+            font-weight: 700;
+            color: var(--text-primary);
+        }
+
+        .service-desc {
+            font-size: 0.95rem;
+            color: var(--text-secondary);
+            line-height: 1.7;
+        }
+
+        /* Navbar Layout */
+        .landing-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 1.5rem 2rem;
+            max-width: 1200px;
+            margin: 0 auto;
+            border-bottom: 1px solid var(--card-border);
+        }
+
+        .landing-logo {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+        }
+
+        .nav-links {
+            display: flex;
+            align-items: center;
+            gap: 2rem;
+        }
+
+        .nav-link {
+            color: var(--text-secondary);
+            text-decoration: none;
+            font-weight: 600;
+            font-size: 1rem;
+            transition: var(--transition);
+        }
+
+        .nav-link:hover {
+            color: var(--primary);
+        }
+
+        /* Footer */
+        .landing-footer {
+            padding: 4rem 2rem;
+            background-color: var(--sidebar-bg);
+            color: var(--sidebar-text);
+            border-top: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .footer-container {
+            max-width: 1200px;
+            margin: 0 auto;
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 3rem;
+        }
+
+        .footer-logo {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .footer-logo-text h2 {
+            font-size: 1.25rem;
+            font-weight: 700;
+            color: #ffffff;
+            line-height: 1.2;
+        }
+
+        .footer-logo-text p {
+            font-size: 0.8rem;
+            color: var(--text-muted);
+        }
+
+        .footer-text {
+            font-size: 0.9rem;
+            color: rgba(243, 244, 246, 0.7);
+            line-height: 1.8;
+        }
+
+        .footer-title {
+            font-size: 1.1rem;
+            font-weight: 700;
+            color: #ffffff;
+            margin-bottom: 1.5rem;
+            position: relative;
+        }
+
+        .footer-title::after {
+            content: '';
+            display: block;
+            width: 40px;
+            height: 3px;
+            background-color: var(--primary);
+            margin-top: 0.5rem;
+            border-radius: var(--radius-full);
+        }
+
+        .footer-links {
+            display: flex;
+            flex-direction: column;
+            gap: 0.85rem;
+            list-style: none;
+        }
+
+        .footer-links a {
+            color: rgba(243, 244, 246, 0.7);
+            text-decoration: none;
+            transition: var(--transition);
+            font-size: 0.95rem;
+        }
+
+        .footer-links a:hover {
+            color: var(--primary-light);
+            padding-left: 5px;
+        }
+
+        .footer-bottom {
+            max-width: 1200px;
+            margin: 3rem auto 0;
+            padding-top: 1.5rem;
+            border-top: 1px solid rgba(255, 255, 255, 0.08);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 1rem;
+            font-size: 0.85rem;
+            color: var(--text-muted);
+        }
+
+        @keyframes pulse {
+            0% {
+                transform: scale(1);
+                opacity: 1;
+            }
+            50% {
+                transform: scale(1.03);
+                opacity: 0.9;
+            }
+            100% {
+                transform: scale(1);
+                opacity: 1;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Header Navbar -->
+    <header class="landing-header">
+        <div class="landing-logo">
+            <div class="logo-icon">ইউ</div>
+            <div class="logo-text">
+                <h2>ইউনিয়ন পরিষদ</h2>
+                <p>স্মার্ট সিটিজেন পোর্টাল</p>
+            </div>
+        </div>
+        <nav class="nav-links">
+            <a href="#" class="nav-link">হোম</a>
+            <a href="#services" class="nav-link">সেবাসমূহ</a>
+            <a href="#chairman" class="nav-link">চেয়ারম্যানের বাণী</a>
+            <button class="btn-icon" id="theme-toggle" title="থিম পরিবর্তন করুন" style="margin-left: 1rem;">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:20px;height:20px;"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path></svg>
+            </button>
+            <a href="frontend/login.html" class="btn-primary" style="text-decoration: none;">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:18px;height:18px;"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"></path><polyline points="10 17 15 12 10 7"></polyline><line x1="15" y1="12" x2="3" y2="12"></line></svg>
+                নাগরিক লগইন
+            </a>
+        </nav>
+    </header>
+
+    <!-- Hero Section -->
+    <section class="hero-section">
+        <div class="hero-content">
+            <span class="hero-badge">স্মার্ট গভর্নেন্স ও ডিজিটাল ইউনিয়ন পরিষদ</span>
+            <h1 class="hero-title">ইউনিয়ন পরিষদ <span>নাগরিক তথ্য</span> ও সেবা পোর্টালে স্বাগতম</h1>
+            <p class="hero-description">সহজে ও দ্রুততার সাথে ঘরে বসেই গ্রহণ করুন আপনার প্রয়োজনীয় নাগরিক সুবিধা। আপনার তথ্যের সম্পূর্ণ নিরাপত্তা ও নির্ভরযোগ্য সেবাদানে আমরা সর্বদা প্রতিশ্রুতিবদ্ধ।</p>
+            <div class="hero-actions">
+                <a href="frontend/login.html" class="btn-primary" style="padding: 0.9rem 2rem; font-size: 1.05rem; text-decoration: none;">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:20px;height:20px;"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
+                    নাগরিক লগইন করুন
+                </a>
+                <a href="#services" class="btn-secondary" style="padding: 0.9rem 2rem; font-size: 1.05rem; text-decoration: none;">
+                    ডিজিটাল সেবাসমূহ দেখুন
+                </a>
+            </div>
+        </div>
+    </section>
+
+    <!-- Stats Summary Row (Fetched Dynamically) -->
+    <section class="landing-stats-grid">
+        <div class="landing-stat-card">
+            <div class="landing-stat-num" id="live-citizen-count">১০+</div>
+            <div class="landing-stat-label">নিবন্ধিত নাগরিক</div>
+        </div>
+        <div class="landing-stat-card">
+            <div class="landing-stat-num">১২</div>
+            <div class="landing-stat-label">গ্রাম / এলাকা</div>
+        </div>
+        <div class="landing-stat-card">
+            <div class="landing-stat-num">০৯</div>
+            <div class="landing-stat-label">ওয়ার্ড সংখ্যা</div>
+        </div>
+        <div class="landing-stat-card">
+            <div class="landing-stat-num">১০+</div>
+            <div class="landing-stat-label">অনলাইন সেবাসমূহ</div>
+        </div>
+    </section>
+
+    <!-- Chairman Message Section -->
+    <section class="chairman-section" id="chairman">
+        <div class="chairman-card">
+            <div class="chairman-image-container">
+                <div class="chairman-avatar-frame">
+                    <div class="chairman-avatar-inner">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="width: 100px; height: 100px; opacity: 0.85;">
+                            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+                            <circle cx="12" cy="7" r="4"></circle>
+                        </svg>
+                    </div>
+                </div>
+                <div class="chairman-name">মোঃ ইসমাইল হোসেন</div>
+                <div class="chairman-title">চেয়ারম্যান, ইউনিয়ন পরিষদ</div>
+            </div>
+            <div class="chairman-saying">
+                <h3>চেয়ারম্যানের বাণী</h3>
+                <p class="chairman-text">"স্মার্ট ইউনিয়ন বিনির্মাণে ইউনিয়ন পরিষদের সকল নাগরিকের তথ্য একীভূত ও সম্পূর্ণ ডিজিটাল করার লক্ষ্যে এই তথ্য পোর্টাল চালু করা হয়েছে। এখানে প্রতিটি নাগরিক তাদের মোবাইল নম্বর এবং এনআইডি বা জন্ম নিবন্ধন ব্যবহার করে নিজেদের প্রোফাইল দেখতে এবং সংরক্ষণ করতে পারবেন। এই প্ল্যাটফর্মটি আমাদের কাজে স্বচ্ছতা বাড়াবে এবং নাগরিক সেবাকে সাধারণ মানুষের আরও কাছাকাছি নিয়ে আসবে। স্মার্ট প্রযুক্তির সাহায্যে একটি উন্নত ইউনিয়ন গঠনে আপনাদের সকলের অংশগ্রহণ একান্ত কাম্য।"</p>
+            </div>
+        </div>
+    </section>
+
+    <!-- Services Grid Section -->
+    <section class="services-section" id="services">
+        <div class="services-container">
+            <div class="section-header">
+                <h2 class="section-title">ডিজিটাল নাগরিক সেবাসমূহ</h2>
+                <p class="section-desc">নাগরিকদের জন্য ইউনিয়ন পরিষদ কর্তৃক অনলাইনভিত্তিক সকল সরকারি সনদ ও সেবা সুবিধা</p>
+            </div>
+            <div class="services-grid">
+                
+                <!-- Service 1 -->
+                <div class="service-card">
+                    <div class="service-icon">
+                        <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
+                    </div>
+                    <h3 class="service-title">নাগরিকত্ব সনদপত্র</h3>
+                    <p class="service-desc">জাতীয় পরিচয়পত্র অথবা জন্ম নিবন্ধন ডাটার ভিত্তিতে স্থায়ী নাগরিক সনদপত্র প্রাপ্তি ও যাচাইয়ের সুবিধা।</p>
+                </div>
+
+                <!-- Service 2 -->
+                <div class="service-card">
+                    <div class="service-icon">
+                        <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
+                    </div>
+                    <h3 class="service-title">জন্ম ও মৃত্যু নিবন্ধন</h3>
+                    <p class="service-desc">নতুন জন্ম এবং মৃত্যুর অনলাইন বিবরণ দাখিল, রেজিস্ট্রি ভ্যালিডেশন এবং ডিজিটাল প্রত্যয়নপত্র সংগ্রহ।</p>
+                </div>
+
+                <!-- Service 3 -->
+                <div class="service-card">
+                    <div class="service-icon">
+                        <svg viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
+                    </div>
+                    <h3 class="service-title">উত্তরাধিকারী সনদপত্র</h3>
+                    <p class="service-desc">পারিবারিক উত্তরাধিকার সূত্রে সম্পত্তি বন্টন ও মালিকানা প্রমাণের আবেদন এবং অনলাইন যাচাই পদ্ধতি।</p>
+                </div>
+
+                <!-- Service 4 -->
+                <div class="service-card">
+                    <div class="service-icon">
+                        <svg viewBox="0 0 24 24"><line x1="12" y1="1" x2="12" y2="23"></line><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>
+                    </div>
+                    <h3 class="service-title">ট্যাক্স ও হোল্ডিং নম্বর</h3>
+                    <p class="service-desc">নাগরিকদের বাৎসরিক গৃহ ট্যাক্স বা হোল্ডিং কর গণনা, অনলাইন রসিদ সংগ্রহ এবং হোল্ডিং তথ্য হালনাগাদ।</p>
+                </div>
+
+                <!-- Service 5 -->
+                <div class="service-card">
+                    <div class="service-icon">
+                        <svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
+                    </div>
+                    <h3 class="service-title">অভিযোগ ও পরামর্শ</h3>
+                    <p class="service-desc">ইউনিয়ন পরিষদের সেবামূলক উন্নয়ন ও যেকোনো অনিয়মে সরাসরি অনলাইনে অভিযোগ ও গুরুত্বপূর্ণ পরামর্শ দাখিল।</p>
+                </div>
+
+                <!-- Service 6 -->
+                <div class="service-card">
+                    <div class="service-icon">
+                        <svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
+                    </div>
+                    <h3 class="service-title">সামাজিক নিরাপত্তা তথ্য</h3>
+                    <p class="service-desc">বয়স্ক ভাতা, বিধবা ভাতা এবং প্রতিবন্ধী ও ভিজিডি সহ সরকারি সকল কার্ড ও ভাতার আবেদন সংক্রান্ত সাধারণ গাইডলাইন।</p>
+                </div>
+
+            </div>
+        </div>
+    </section>
+
+    <!-- Landing Footer -->
+    <footer class="landing-footer">
+        <div class="footer-container">
+            <div>
+                <div class="footer-logo">
+                    <div class="logo-icon">ইউ</div>
+                    <div class="footer-logo-text">
+                        <h2>ইউনিয়ন পরিষদ</h2>
+                        <p>ডিজিটাল তথ্য সেবা পোর্টাল</p>
+                    </div>
+                </div>
+                <p class="footer-text">স্মার্ট বাংলাদেশ এবং ডিজিটাল গভর্ন্যান্সের অংশ হিসেবে আমরা ইউনিয়নের নাগরিকদের হাতের মুঠোয় সরকারি সকল সেবা ও তথ্যাদি পৌঁছে দিতে নিরলস কাজ করে যাচ্ছি।</p>
+            </div>
+            <div>
+                <h4 class="footer-title">জরুরি লিঙ্কসমূহ</h4>
+                <ul class="footer-links">
+                    <li><a href="#">প্রধান পাতা (Home)</a></li>
+                    <li><a href="#services">সেবাসমূহ</a></li>
+                    <li><a href="frontend/login.html">নাগরিক সেশন লগইন</a></li>
+                    <li><a href="frontend/admin_login.html">ইউনিয়ন সচিব অ্যাডমিন লগইন</a></li>
+                </ul>
+            </div>
+            <div>
+                <h4 class="footer-title">যোগাযোগ</h4>
+                <p class="footer-text" style="margin-bottom: 0.5rem;"><strong>ঠিকানা:</strong> ইউনিয়ন পরিষদ কার্যালয়, বাংলাদেশ</p>
+                <p class="footer-text" style="margin-bottom: 0.5rem;"><strong>মোবাইল:</strong> +৮৮০ ১৭xxxxxxxx</p>
+                <p class="footer-text" style="margin-bottom: 0.5rem;"><strong>ইমেইল:</strong> info@unioncouncil.gov.bd</p>
+                <p class="footer-text"><strong>কার্যদিবস:</strong> রবিবার - বৃহস্পতিবার (সকাল ৯:০০ - বিকেল ৫:০০)</p>
+            </div>
+        </div>
+        <div class="footer-bottom">
+            <p>&copy; ২০২৬ ইউনিয়ন পরিষদ ডিজিটাল সেবা পোর্টাল। সর্বস্বত্ব সংরক্ষিত।</p>
+            <p style="font-family: var(--font-english);">Smart Union Citizen Information System</p>
+        </div>
+    </footer>
+
+    <!-- Theme Control & Live Counters script -->
+    <script>
+        document.addEventListener("DOMContentLoaded", () => {
+            initTheme();
+            fetchLiveStats();
+            
+            document.getElementById("theme-toggle").addEventListener("click", toggleTheme);
+        });
+
+        // Initialize Theme settings
+        function initTheme() {
+            const currentTheme = localStorage.getItem("theme") || "light";
+            document.documentElement.setAttribute("data-theme", currentTheme);
+            updateThemeIcon(currentTheme);
+        }
+
+        // Toggle Dark/Light Theme
+        function toggleTheme() {
+            const activeTheme = document.documentElement.getAttribute("data-theme");
+            const newTheme = activeTheme === "dark" ? "light" : "dark";
+            document.documentElement.setAttribute("data-theme", newTheme);
+            localStorage.setItem("theme", newTheme);
+            updateThemeIcon(newTheme);
+        }
+
+        function updateThemeIcon(theme) {
+            const btn = document.getElementById("theme-toggle");
+            if (!btn) return;
+            if (theme === "dark") {
+                btn.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:20px;height:20px;"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2"></path><path d="M12 20v2"></path><path d="m4.93 4.93 1.41 1.41"></path><path d="m17.66 17.66 1.41 1.41"></path><path d="M2 12h2"></path><path d="M20 12h2"></path><path d="m6.34 17.66-1.41 1.41"></path><path d="m19.07 4.93-1.41 1.41"></path></svg>`;
+            } else {
+                btn.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:20px;height:20px;"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path></svg>`;
+            }
+        }
+
+        // Fetch Live Stats for counter
+        async function fetchLiveStats() {
+            const elCounter = document.getElementById("live-citizen-count");
+            if (!elCounter) return;
+
+            const toBanglaNums = (num) => {
+                if (num === undefined || num === null) return "";
+                const banglaDigits = ["০", "১", "২", "৩", "৪", "৫", "৬", "৭", "৮", "৯"];
+                return num.toString().replace(/\d/g, d => banglaDigits[d]);
+            };
+
+            let citizenCount = 10; // Default Mock Count
+
+            try {
+                const response = await fetch("/api/stats", { method: 'GET' });
+                if (response.ok) {
+                    const data = await response.json();
+                    if (data && typeof data.count === 'number') {
+                        citizenCount = data.count;
+                    }
+                }
+            } catch (e) {
+                // fallback to LocalStorage if API fails
+                const stored = localStorage.getItem("union_citizens");
+                if (stored) {
+                    const parsed = JSON.parse(stored);
+                    if (Array.isArray(parsed)) {
+                        citizenCount = parsed.length;
+                    }
+                }
+            }
+
+            elCounter.innerText = toBanglaNums(citizenCount) + " জন";
+        }
+    </script>
+</body>
+</html>

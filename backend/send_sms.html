@@ -1,0 +1,600 @@
+<!DOCTYPE html>
+<html lang="bn" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>শুভেচ্ছা বার্তা (SMS) পোর্টাল | Union Citizen Information System</title>
+    <link rel="stylesheet" href="style.css">
+    <style>
+        .sms-grid {
+            display: grid;
+            grid-template-columns: 1.5fr 1fr;
+            gap: 1.5rem;
+            margin-top: 1.5rem;
+        }
+        @media (max-width: 900px) {
+            .sms-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+        .composer-card, .preview-card {
+            background: var(--card-bg);
+            border: 1px solid var(--card-border);
+            border-radius: 12px;
+            padding: 1.5rem;
+        }
+        .preview-card {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            background: var(--card-bg);
+        }
+        /* Mobile phone preview styling */
+        .phone-mockup {
+            width: 260px;
+            height: 480px;
+            border: 12px solid #222f3e;
+            border-radius: 36px;
+            background: #0f172a;
+            position: relative;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.3);
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+        .phone-header {
+            height: 40px;
+            background: #1e293b;
+            color: #94a3b8;
+            font-size: 0.75rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-bottom: 1px solid rgba(255,255,255,0.05);
+            font-weight: 600;
+        }
+        .phone-screen {
+            flex: 1;
+            padding: 10px;
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-end;
+            background: #0b1329;
+            overflow-y: auto;
+        }
+        .sms-bubble {
+            background: #0284c7;
+            color: white;
+            padding: 10px 12px;
+            border-radius: 14px 14px 2px 14px;
+            font-size: 0.8rem;
+            line-height: 1.4;
+            max-width: 85%;
+            align-self: flex-end;
+            margin-bottom: 10px;
+            word-wrap: break-word;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+            text-align: left;
+        }
+        .phone-footer {
+            height: 35px;
+            background: #1e293b;
+            border-top: 1px solid rgba(255,255,255,0.05);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .phone-home-button {
+            width: 45px;
+            height: 4px;
+            background: #94a3b8;
+            border-radius: 10px;
+        }
+        .tag-btn {
+            background: rgba(2, 132, 199, 0.1);
+            color: #0284c7;
+            border: 1px solid rgba(2, 132, 199, 0.2);
+            padding: 0.35rem 0.7rem;
+            border-radius: 6px;
+            font-size: 0.85rem;
+            cursor: pointer;
+            font-weight: 600;
+            margin-right: 0.5rem;
+            margin-top: 0.5rem;
+            transition: all 0.2s;
+        }
+        .tag-btn:hover {
+            background: #0284c7;
+            color: white;
+        }
+        .char-counter {
+            text-align: right;
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+            margin-top: 0.35rem;
+        }
+        .sending-log-container {
+            max-height: 150px;
+            overflow-y: auto;
+            background: #0f172a;
+            color: #38bdf8;
+            font-family: monospace;
+            padding: 10px;
+            border-radius: 8px;
+            margin-top: 1rem;
+            font-size: 0.75rem;
+            border: 1px solid #1e293b;
+        }
+        .log-line {
+            margin-bottom: 4px;
+        }
+        .progress-container {
+            margin-top: 1rem;
+            display: none;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="app-container">
+        
+        <!-- Sidebar Navigation -->
+        <aside class="sidebar">
+            <div>
+                <div class="sidebar-logo">
+                    <div class="logo-icon">ইউ</div>
+                    <div class="logo-text">
+                        <h2>ইউনিয়ন পরিষদ</h2>
+                        <p>নাগরিক তথ্য ডাটাবেস</p>
+                    </div>
+                </div>
+                
+                <nav class="sidebar-nav">
+                    <a href="dashboard.html" class="nav-item">
+                        <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1"></rect><rect x="14" y="3" width="7" height="5" rx="1"></rect><rect x="14" y="12" width="7" height="9" rx="1"></rect><rect x="3" y="16" width="7" height="5" rx="1"></rect></svg>
+                        ড্যাশবোর্ড
+                    </a>
+                    <a href="citizen_list.html" class="nav-item">
+                        <svg viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
+                        নাগরিক তালিকা
+                    </a>
+                    <a href="dashboard.html?action=new" class="nav-item">
+                        <svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><line x1="19" y1="8" x2="19" y2="14"></line><line x1="22" y1="11" x2="16" y2="11"></line></svg>
+                        নতুন নিবন্ধন
+                    </a>
+                    <a href="send_sms.html" class="nav-item active">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="stroke: currentColor;"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path><polyline points="22,6 12,13 2,6"></polyline></svg>
+                        শুভেচ্ছা বার্তা (SMS)
+                    </a>
+                    <a href="admin_profile.html" class="nav-item admin-only">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="stroke: currentColor;"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
+                        অ্যাডমিন প্রোফাইল
+                    </a>
+                    <button class="nav-item" onclick="adminLogout()" style="margin-top: 2rem; border-top: 1px solid var(--card-border); padding-top: 1rem; color: var(--danger);">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="stroke: currentColor;"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>
+                        লগআউট
+                    </button>
+                </nav>
+            </div>
+            
+            <div class="sidebar-footer">
+                <div class="user-profile">
+                    <div class="user-avatar" id="current-user-avatar">ইউ</div>
+                    <div class="user-info">
+                        <h4 id="current-user-name">ইউনিয়ন সচিব</h4>
+                        <p id="current-user-role">অ্যাডমিন প্যানেল</p>
+                    </div>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <header class="top-header">
+                <div class="header-title">
+                    <h1>শুভেচ্ছা বার্তা (Bulk SMS) পোর্টাল</h1>
+                    <p>সকল বা নির্দিষ্ট ওয়ার্ডের নাগরিকদের এক ক্লিকে শুভেচ্ছা বার্তা পাঠান</p>
+                </div>
+                <div class="header-actions">
+                    <button class="btn-icon" id="theme-toggle" title="থিম পরিবর্তন করুন">
+                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:20px;height:20px;"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path></svg>
+                    </button>
+                </div>
+            </header>
+
+            <div class="sms-grid">
+                
+                <!-- SMS Composer Card -->
+                <div class="composer-card">
+                    <h3 class="card-title" style="margin-bottom: 1rem;">বার্তা তৈরি করুন</h3>
+                    
+                    <!-- Filters -->
+                    <div class="form-grid" style="grid-template-columns: 1fr 1fr; margin-bottom: 1rem;">
+                        <div class="form-group">
+                            <label class="form-label">প্রাপক ফিল্টার (ওয়ার্ড)</label>
+                            <select id="filter-ward" class="form-control" onchange="updateRecipientCount()">
+                                <option value="">সকল ওয়ার্ড</option>
+                                <option value="১">ওয়ার্ড নং ১</option>
+                                <option value="২">ওয়ার্ড নং ২</option>
+                                <option value="৩">ওয়ার্ড নং ৩</option>
+                                <option value="৪">ওয়ার্ড নং ৪</option>
+                                <option value="৫">ওয়ার্ড নং ৫</option>
+                                <option value="৬">ওয়ার্ড নং ৬</option>
+                                <option value="৭">ওয়ার্ড নং ৭</option>
+                                <option value="৮">ওয়ার্ড নং ৮</option>
+                                <option value="৯">ওয়ার্ড নং ৯</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">মোট প্রাপক সংখ্যা</label>
+                            <div class="form-control" style="background: var(--input-bg); font-weight: bold; color: #0284c7;" id="recipient-count">
+                                ০ জন নাগরিক
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Dynamic placeholders -->
+                    <div style="margin-bottom: 1rem;">
+                        <label class="form-label" style="margin-bottom: 0.25rem;">ডাইনামিক ভেরিয়েবল যুক্ত করুন (ক্লিক করুন)</label>
+                        <div>
+                            <button type="button" class="tag-btn" onclick="insertPlaceholder('{name}')">{নাম}</button>
+                            <button type="button" class="tag-btn" onclick="insertPlaceholder('{fatherName}')">{পিতার নাম}</button>
+                            <button type="button" class="tag-btn" onclick="insertPlaceholder('{village}')">{গ্রাম}</button>
+                        </div>
+                    </div>
+
+                    <!-- Text Area -->
+                    <div class="form-group">
+                        <label class="form-label" for="sms-message">বার্তার বিষয়বস্তু <span>*</span></label>
+                        <textarea id="sms-message" class="form-control" rows="6" style="resize: none;" placeholder="শ্রদ্ধেয় {name}, ইউনিয়ন পরিষদের পক্ষ থেকে আপনাকে শুভেচ্ছা..." required oninput="handleMessageInput()"></textarea>
+                        <div class="char-counter" id="char-counter-text">০ অক্ষর | ১ টি এসএমএস (বাংলা)</div>
+                    </div>
+
+                    <button type="button" class="btn-primary" style="width: 100%; margin-top: 1rem;" onclick="sendBulkSMS()">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:18px;height:18px;margin-right:8px;stroke:currentColor;"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>
+                        বার্তা পাঠান
+                    </button>
+
+                    <!-- Progress Bar -->
+                    <div class="progress-container" id="progress-container">
+                        <div class="dist-meta" style="margin-bottom: 0.5rem;">
+                            <span class="dist-label" id="progress-label">বার্তা পাঠানো হচ্ছে...</span>
+                            <span class="dist-value" id="progress-percent">০%</span>
+                        </div>
+                        <div class="progress-bar-bg" style="height: 10px;">
+                            <div class="progress-bar-fill" id="progress-fill" style="width: 0%;"></div>
+                        </div>
+                        
+                        <div class="sending-log-container" id="sending-log-container">
+                            <!-- Logs go here -->
+                        </div>
+                    </div>
+
+                </div>
+
+                <!-- Preview Mockup Card -->
+                <div class="preview-card">
+                    <h3 class="card-title" style="margin-bottom: 1.5rem; align-self: flex-start;">লাইভ প্রিভিউ (মোবাইল ভিউ)</h3>
+                    
+                    <div class="phone-mockup">
+                        <div class="phone-header">Union Parishad</div>
+                        <div class="phone-screen" id="phone-screen">
+                            <div class="sms-bubble" id="phone-preview-bubble">
+                                শ্রদ্ধেয় মোঃ আব্দুর রহমান, ইউনিয়ন পরিষদের পক্ষ থেকে আপনাকে শুভেচ্ছা।
+                            </div>
+                        </div>
+                        <div class="phone-footer">
+                            <div class="phone-home-button"></div>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- SMS Logs Section -->
+            <section class="data-table-container" style="margin-top: 2rem;">
+                <h3 class="card-title" style="margin-bottom: 1rem;">বার্তা পাঠানোর ইতিহাস (SMS Campaign History)</h3>
+                <div class="table-responsive">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th style="width: 60px;">ক্রমিক</th>
+                                <th>প্রাপক</th>
+                                <th>মোবাইল নম্বর</th>
+                                <th>বার্তার বিবরণ</th>
+                                <th>স্থিতি (Status)</th>
+                                <th>তারিখ ও সময়</th>
+                            </tr>
+                        </thead>
+                        <tbody id="sms-log-table-body">
+                            <tr>
+                                <td colspan="6" style="text-align: center; color: var(--text-secondary); padding: 2rem;">কোনো ইতিহাস পাওয়া যায়নি</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+        </main>
+    </div>
+
+    <!-- Toast Notification Container -->
+    <div class="toast-container" id="toast-container"></div>
+
+    <script>
+        // Check session
+        if (sessionStorage.getItem("admin_logged_in") !== "true") {
+            window.location.href = "admin_login.html";
+        }
+
+        let citizensList = [];
+        const role = sessionStorage.getItem("admin_role");
+
+        document.addEventListener("DOMContentLoaded", async () => {
+            initTheme();
+            setupRolePermissions();
+            await loadCitizens();
+            updateRecipientCount();
+            await loadSMSLogs();
+            
+            // Set default template
+            document.getElementById("sms-message").value = "শ্রদ্ধেয় {name}, ইউনিয়ন পরিষদের পক্ষ থেকে আপনাকে আন্তরিক শুভেচ্ছা ও অভিনন্দন।";
+            handleMessageInput();
+        });
+
+        function initTheme() {
+            const currentTheme = localStorage.getItem("theme") || "light";
+            document.documentElement.setAttribute("data-theme", currentTheme);
+            updateThemeIcon(currentTheme);
+            const themeBtn = document.getElementById("theme-toggle");
+            if (themeBtn) {
+                themeBtn.onclick = () => {
+                    const activeTheme = document.documentElement.getAttribute("data-theme");
+                    const newTheme = activeTheme === "dark" ? "light" : "dark";
+                    document.documentElement.setAttribute("data-theme", newTheme);
+                    localStorage.setItem("theme", newTheme);
+                    updateThemeIcon(newTheme);
+                    showToast(`থিম পরিবর্তন করা হয়েছে: ${newTheme === "dark" ? "ডার্ক মোড" : "লাইট মোড"}`, "info");
+                };
+            }
+        }
+
+        function updateThemeIcon(theme) {
+            const btn = document.getElementById("theme-toggle");
+            if (!btn) return;
+            if (theme === "dark") {
+                btn.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:20px;height:20px;"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2"></path><path d="M12 20v2"></path><path d="m4.93 4.93 1.41 1.41"></path><path d="m17.66 17.66 1.41 1.41"></path><path d="M2 12h2"></path><path d="M20 12h2"></path><path d="m6.34 17.66-1.41 1.41"></path><path d="m19.07 4.93-1.41 1.41"></path></svg>`;
+            } else {
+                btn.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:20px;height:20px;"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path></svg>`;
+            }
+        }
+
+        function setupRolePermissions() {
+            const name = sessionStorage.getItem("admin_name") || (role === "staff" ? "ইউনিয়ন সহকারী" : "ইউনিয়ন সচিব");
+            const nameEl = document.getElementById("current-user-name");
+            const roleEl = document.getElementById("current-user-role");
+            const avatarEl = document.getElementById("current-user-avatar");
+            
+            if (role === "staff") {
+                if (nameEl) nameEl.innerText = name;
+                if (roleEl) roleEl.innerText = "তথ্য অপারেটর (ডাটা এন্ট্রি)";
+                if (avatarEl) avatarEl.innerText = name.substring(0, 2);
+                
+                const adminElements = document.querySelectorAll(".admin-only");
+                adminElements.forEach(el => el.style.display = "none");
+            } else {
+                if (nameEl) nameEl.innerText = name;
+                if (roleEl) roleEl.innerText = "অ্যাডমিন প্যানেল";
+                if (avatarEl) avatarEl.innerText = name.substring(0, 2);
+            }
+        }
+
+        async function loadCitizens() {
+            try {
+                const response = await fetch("/api/citizens");
+                if (response.ok) {
+                    const data = await response.json();
+                    citizensList = data.map(c => {
+                        if (c.approved === undefined) c.approved = true;
+                        return c;
+                    });
+                }
+            } catch (e) {
+                console.error("Error loading citizens for SMS:", e);
+                // Fallback local storage
+                const stored = localStorage.getItem("union_citizens");
+                if (stored) {
+                    citizensList = JSON.parse(stored);
+                }
+            }
+        }
+
+        function getFilteredCitizens() {
+            const ward = document.getElementById("filter-ward").value;
+            // Only send to approved citizens with mobile numbers
+            return citizensList.filter(c => c.mobile && c.approved !== false && (!ward || c.ward === ward));
+        }
+
+        function toBanglaNums(num) {
+            const banglaDigits = ["০", "১", "২", "৩", "৪", "৫", "৬", "৭", "৮", "৯"];
+            return num.toString().replace(/\d/g, d => banglaDigits[d]);
+        }
+
+        function updateRecipientCount() {
+            const count = getFilteredCitizens().length;
+            document.getElementById("recipient-count").innerText = `${toBanglaNums(count)} জন নাগরিক`;
+        }
+
+        function insertPlaceholder(placeholder) {
+            const txtArea = document.getElementById("sms-message");
+            const startPos = txtArea.selectionStart;
+            const endPos = txtArea.selectionEnd;
+            const text = txtArea.value;
+            
+            txtArea.value = text.substring(0, startPos) + placeholder + text.substring(endPos);
+            txtArea.focus();
+            txtArea.selectionStart = startPos + placeholder.length;
+            txtArea.selectionEnd = startPos + placeholder.length;
+            
+            handleMessageInput();
+        }
+
+        function handleMessageInput() {
+            const message = document.getElementById("sms-message").value;
+            
+            // Calculate segments
+            const charCount = message.length;
+            const maxCharsSingle = 70; // Unicode (Bangla)
+            const maxCharsMulti = 67;
+            
+            let segments = 1;
+            if (charCount > maxCharsSingle) {
+                segments = Math.ceil(charCount / maxCharsMulti);
+            }
+            
+            document.getElementById("char-counter-text").innerText = `${toBanglaNums(charCount)} অক্ষর | ${toBanglaNums(segments)} টি এসএমএস (বাংলা)`;
+            
+            // Render Live Preview (simulate variables)
+            const previewText = message
+                .replace(/{name}/g, "মোঃ আব্দুর রহমান")
+                .replace(/{fatherName}/g, "মৃত আবুল কাশেম")
+                .replace(/{village}/g, "উত্তরপাড়া");
+                
+            document.getElementById("phone-preview-bubble").innerText = previewText || "(খালি বার্তা)";
+        }
+
+        async function loadSMSLogs() {
+            try {
+                const response = await fetch("/api/sms-logs");
+                if (response.ok) {
+                    const logs = await response.json();
+                    renderSMSLogs(logs);
+                }
+            } catch (e) {
+                console.error("Error loading logs:", e);
+            }
+        }
+
+        function renderSMSLogs(logs) {
+            const tbody = document.getElementById("sms-log-table-body");
+            if (!tbody) return;
+            
+            if (logs.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="6" style="text-align: center; color: var(--text-secondary); padding: 2rem;">কোনো ইতিহাস পাওয়া যায়নি</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = "";
+            logs.forEach((log, index) => {
+                const tr = document.createElement("tr");
+                const date = new Date(log.timestamp).toLocaleString("bn-BD");
+                
+                tr.innerHTML = `
+                    <td style="font-family: var(--font-english);">${toBanglaNums(index + 1)}</td>
+                    <td>${log.recipientName}</td>
+                    <td style="font-family: var(--font-english);">${toBanglaNums(log.mobile)}</td>
+                    <td style="max-width: 250px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" title="${log.message}">${log.message}</td>
+                    <td><span class="badge badge-success">সফল</span></td>
+                    <td>${date}</td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        async function sendBulkSMS() {
+            const message = document.getElementById("sms-message").value.trim();
+            if (!message) {
+                showToast("অনুগ্রহ করে বার্তার বিবরণ লিখুন!", "error");
+                return;
+            }
+
+            const recipients = getFilteredCitizens();
+            if (recipients.length === 0) {
+                showToast("কোনো প্রাপক খুঁজে পাওয়া যায়নি!", "error");
+                return;
+            }
+
+            if (!confirm(`আপনি কি ${toBanglaNums(recipients.length)} জন নাগরিককে শুভেচ্ছা বার্তা পাঠাতে চান?`)) {
+                return;
+            }
+
+            const progressContainer = document.getElementById("progress-container");
+            const progressFill = document.getElementById("progress-fill");
+            const progressPercent = document.getElementById("progress-percent");
+            const progressLabel = document.getElementById("progress-label");
+            const logContainer = document.getElementById("sending-log-container");
+
+            progressContainer.style.display = "block";
+            logContainer.innerHTML = "";
+            progressFill.style.width = "0%";
+            progressPercent.innerText = "০%";
+
+            try {
+                // Post to API (registers the campaign and logs)
+                const response = await fetch("/api/send-sms", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ messageTemplate: message })
+                });
+
+                if (response.ok) {
+                    // Premium simulated progress for cool visual feedback
+                    for (let i = 0; i < recipients.length; i++) {
+                        const citizen = recipients[i];
+                        const progress = Math.round(((i + 1) / recipients.length) * 100);
+                        
+                        progressLabel.innerText = `বার্তা পাঠানো হচ্ছে: ${toBanglaNums(i + 1)} / ${toBanglaNums(recipients.length)}`;
+                        progressPercent.innerText = `${toBanglaNums(progress)}%`;
+                        progressFill.style.width = `${progress}%`;
+                        
+                        // Append dynamic log
+                        const logLine = document.createElement("div");
+                        logLine.className = "log-line";
+                        logLine.innerText = `[${new Date().toLocaleTimeString("bn-BD")}] 📤 ${citizen.nameBn} (${toBanglaNums(citizen.mobile)}) - সফলভাবে পাঠানো হয়েছে।`;
+                        logContainer.appendChild(logLine);
+                        logContainer.scrollTop = logContainer.scrollHeight;
+                        
+                        // 150ms delay for visualization
+                        await new Promise(resolve => setTimeout(resolve, 150));
+                    }
+
+                    progressLabel.innerText = "সব বার্তা সফলভাবে পাঠানো সম্পন্ন!";
+                    showToast("সকল বার্তা সফলভাবে পাঠানো হয়েছে!", "success");
+                    await loadSMSLogs();
+                } else {
+                    showToast("সার্ভার ত্রুটি! বার্তা পাঠানো যায়নি।", "error");
+                }
+            } catch (e) {
+                console.error("SMS sending failed:", e);
+                showToast("সংযোগ ব্যর্থ হয়েছে! সার্ভারটি চেক করুন।", "error");
+            }
+        }
+
+        function showToast(message, type = "info") {
+            const container = document.getElementById("toast-container");
+            if (!container) return;
+            
+            const toast = document.createElement("div");
+            toast.className = `toast ${type}`;
+            toast.innerText = message;
+            
+            container.appendChild(toast);
+            
+            setTimeout(() => {
+                toast.classList.add("show");
+            }, 50);
+
+            setTimeout(() => {
+                toast.classList.remove("show");
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+
+        function adminLogout() {
+            sessionStorage.clear();
+            window.location.href = "admin_login.html";
+        }
+    </script>
+</body>
+</html>

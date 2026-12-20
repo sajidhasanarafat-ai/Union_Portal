@@ -1,0 +1,16 @@
+[
+    {
+        "id": "user-1",
+        "username": "admin",
+        "password": "admin123",
+        "name": "ইউনিয়ন সচিব",
+        "role": "admin"
+    },
+    {
+        "id": "user-2",
+        "username": "staff",
+        "password": "staff123",
+        "name": "ইউনিয়ন সহকারী",
+        "role": "staff"
+    }
+]
