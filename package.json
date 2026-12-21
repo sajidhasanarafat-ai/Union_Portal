@@ -6,10 +6,15 @@
   "scripts": {
     "dev": "node backend/server.js",
     "start": "node backend/server.js",
-    "build": "node --check backend/server.js && node --check frontend/app.js",
-    "lint": "node --check backend/server.js && node --check frontend/app.js"
+    "build:css": "tailwindcss -i frontend/input.css -o frontend/tailwind.css --minify",
+    "build": "npm run build:css && node --check backend/server.js && node --check frontend/app.js && node --check frontend/ui.js",
+    "lint": "node --check backend/server.js && node --check frontend/app.js && node --check frontend/ui.js"
   },
   "engines": {
     "node": ">=18"
+  },
+  "devDependencies": {
+    "@tailwindcss/cli": "^4.3.5",
+    "tailwindcss": "^4.3.5"
   }
 }

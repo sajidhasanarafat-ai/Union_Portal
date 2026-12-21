@@ -3,14 +3,18 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>নাগরিক লগইন | Union Citizen Information System</title>
-    <link rel="stylesheet" href="style.css">
+    <title>নাগরিক লগইন | ইউনিয়ন পোর্টাল</title>
+    <link rel="stylesheet" href="/tailwind.css">
+    <link rel="stylesheet" href="/style.css">
     <style>
         .login-body {
             display: flex;
+            flex-direction: column;
             align-items: center;
             justify-content: center;
             min-height: 100vh;
+            background: radial-gradient(circle at top right, var(--primary-glow), transparent 45%),
+                        radial-gradient(circle at bottom left, var(--secondary-glow), transparent 45%);
             background-color: var(--bg-color);
             padding: 1.5rem;
         }
@@ -19,131 +23,148 @@
             background-color: var(--card-bg);
             border: 1px solid var(--card-border);
             border-radius: var(--radius-lg);
-            box-shadow: var(--shadow-lg);
+            box-shadow: var(--shadow-md);
             width: 100%;
             max-width: 420px;
-            padding: 2.5rem;
-            position: relative;
-        }
-
-        .login-card::before {
-            content: '';
-            position: absolute;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 5px;
-            background: linear-gradient(90deg, var(--primary), var(--primary-hover));
-            border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+            padding: 2.25rem;
         }
 
         .login-header {
             text-align: center;
-            margin-bottom: 2rem;
+            margin-bottom: 1.75rem;
         }
 
-        .login-logo {
-            width: 55px;
-            height: 55px;
-            background-color: var(--primary-light);
-            color: var(--primary);
-            font-size: 1.6rem;
-            font-weight: bold;
-            display: flex;
+        .login-logo-badge {
+            display: inline-flex;
             align-items: center;
             justify-content: center;
-            border-radius: var(--radius-full);
-            margin: 0 auto 1rem;
-            border: 2px solid var(--primary);
+            min-width: 68px;
+            height: 48px;
+            padding: 0 1rem;
+            background: linear-gradient(135deg, #0f766e, #4338ca);
+            color: #ffffff;
+            font-family: var(--font-english);
+            font-size: 1.05rem;
+            font-weight: 800;
+            letter-spacing: 0.06em;
+            border-radius: var(--radius-md);
+            margin-bottom: 0.9rem;
         }
 
         .login-header h2 {
-            font-size: 1.4rem;
+            font-size: 1.35rem;
             color: var(--text-primary);
             font-weight: 700;
-            margin-bottom: 0.35rem;
+            margin-bottom: 0.25rem;
         }
 
         .login-header p {
-            font-size: 0.85rem;
-            color: var(--text-muted);
+            font-size: 0.9rem;
+            color: var(--text-secondary);
         }
 
-        .form-group {
-            margin-bottom: 1.25rem;
-        }
-
-        .form-label {
-            font-size: 0.85rem;
-            font-weight: 600;
-            color: var(--text-primary);
-            margin-bottom: 0.5rem;
-            display: block;
-        }
-
-        .form-control {
-            width: 100%;
-            padding: 0.75rem 1rem;
-            border: 1px solid var(--card-border);
-            border-radius: var(--radius-md);
-            background-color: var(--card-bg);
-            color: var(--text-primary);
-            font-size: 0.95rem;
-            transition: var(--transition);
-        }
-
-        .form-control:focus {
-            outline: none;
-            border-color: var(--primary);
-            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+        .login-form .form-group {
+            margin-bottom: 1.15rem;
         }
 
         .btn-login {
             width: 100%;
-            padding: 0.85rem;
-            font-size: 1rem;
-            font-weight: 600;
-            background-color: var(--primary);
-            color: #ffffff;
-            border: none;
-            border-radius: var(--radius-md);
-            cursor: pointer;
-            transition: var(--transition);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            gap: 0.5rem;
-            margin-top: 1.5rem;
-        }
-
-        .btn-login:hover {
-            background-color: var(--primary-hover);
+            padding: 0.78rem 1rem;
+            font-size: 0.98rem;
+            margin-top: 0.5rem;
         }
 
         .error-message {
-            background-color: rgba(239, 68, 68, 0.1);
-            border: 1px solid var(--danger);
+            background-color: var(--danger-bg);
+            border: 1px solid rgba(185, 28, 28, 0.35);
             color: var(--danger);
-            padding: 0.75rem 1rem;
+            padding: 0.75rem 0.95rem;
             border-radius: var(--radius-md);
-            font-size: 0.85rem;
+            font-size: 0.88rem;
             font-weight: 500;
-            margin-bottom: 1.25rem;
+            margin-bottom: 1.15rem;
             display: none;
             align-items: center;
-            gap: 0.5rem;
+            gap: 0.55rem;
+        }
+
+        .login-divider {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            margin: 1.25rem 0;
+            color: var(--text-muted);
+            font-size: 0.84rem;
+            font-weight: 600;
+        }
+
+        .login-divider::before,
+        .login-divider::after {
+            content: "";
+            flex: 1;
+            height: 1px;
+            background-color: var(--divider-color);
+        }
+
+        .btn-google {
+            width: 100%;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.65rem;
+            padding: 0.76rem 1rem;
+            border-radius: var(--radius-md);
+            border: 1px solid var(--card-border);
+            background-color: var(--card-bg);
+            color: var(--text-primary);
+            font-family: var(--font-bangla);
+            font-size: 0.96rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: var(--transition);
+        }
+
+        .btn-google:hover {
+            background-color: var(--bg-subtle);
+            border-color: var(--primary);
+        }
+
+        .btn-google:disabled {
+            opacity: 0.65;
+            cursor: not-allowed;
+        }
+
+        .setup-email-note {
+            background-color: var(--bg-subtle);
+            border: 1px solid var(--card-border);
+            border-radius: var(--radius-md);
+            padding: 0.7rem 0.9rem;
+            font-size: 0.86rem;
+            color: var(--text-secondary);
+        }
+
+        .setup-email-note strong {
+            color: var(--primary);
+            font-family: var(--font-english);
+            word-break: break-all;
         }
 
         .login-footer-links {
             text-align: center;
             margin-top: 1.5rem;
-            font-size: 0.85rem;
+            padding-top: 1.25rem;
+            border-top: 1px solid var(--divider-color);
+            font-size: 0.88rem;
+            color: var(--text-secondary);
+            display: flex;
+            flex-direction: column;
+            gap: 0.45rem;
         }
 
         .login-footer-links a {
             color: var(--primary);
             text-decoration: none;
-            font-weight: 500;
+            font-weight: 600;
         }
 
         .login-footer-links a:hover {
@@ -151,19 +172,17 @@
         }
 
         .theme-toggle-container {
-            position: absolute;
-            top: 1rem;
-            right: 1rem;
+            position: fixed;
+            top: 1.15rem;
+            right: 1.15rem;
         }
     </style>
     <script>
-        document.addEventListener("DOMContentLoaded", () => {
-            // Apply current theme
+        document.addEventListener("DOMContentLoaded", async () => {
             const currentTheme = localStorage.getItem("theme") || "light";
             document.documentElement.setAttribute("data-theme", currentTheme);
             updateThemeIcon(currentTheme);
 
-            // Theme toggle listener
             document.getElementById("theme-toggle").addEventListener("click", () => {
                 const activeTheme = document.documentElement.getAttribute("data-theme");
                 const newTheme = activeTheme === "dark" ? "light" : "dark";
@@ -172,129 +191,306 @@
                 updateThemeIcon(newTheme);
             });
 
-            // Login submission handler
-            const loginForm = document.getElementById("login-form");
-            loginForm.addEventListener("submit", handleLogin);
+            document.getElementById("login-form").addEventListener("submit", handleLogin);
+            document.getElementById("setup-form").addEventListener("submit", handleSetupComplete);
+
+            // Auto-redirect if already logged in with a valid persistent cookie
+            try {
+                const meRes = await fetch("/api/me", { credentials: "same-origin" });
+                if (meRes.ok) {
+                    const me = await meRes.json();
+                    if (me && me.authenticated) {
+                        if (me.role === "admin" || me.role === "co_admin") {
+                            localStorage.setItem("admin_logged_in", "true");
+                            localStorage.setItem("admin_role", me.role);
+                            if (me.name) localStorage.setItem("admin_name", me.name);
+                            if (me.username) localStorage.setItem("admin_username", me.username);
+                            if (me.citizenId) localStorage.setItem("citizen_logged_in", me.citizenId);
+                            window.location.href = "/dashboard";
+                            return;
+                        } else if (me.citizenId) {
+                            localStorage.setItem("citizen_logged_in", me.citizenId);
+                            window.location.href = `/profile?id=${encodeURIComponent(me.citizenId)}`;
+                            return;
+                        }
+                    }
+                }
+            } catch (e) {}
         });
 
         function updateThemeIcon(theme) {
             const btn = document.getElementById("theme-toggle");
             if (!btn) return;
             if (theme === "dark") {
-                btn.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:20px;height:20px;"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2"></path><path d="M12 20v2"></path><path d="m4.93 4.93 1.41 1.41"></path><path d="m17.66 17.66 1.41 1.41"></path><path d="M2 12h2"></path><path d="M20 12h2"></path><path d="m6.34 17.66-1.41 1.41"></path><path d="m19.07 4.93-1.41 1.41"></path></svg>`;
+                btn.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:19px;height:19px;"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2"></path><path d="M12 20v2"></path><path d="m4.93 4.93 1.41 1.41"></path><path d="m17.66 17.66 1.41 1.41"></path><path d="M2 12h2"></path><path d="M20 12h2"></path><path d="m6.34 17.66-1.41 1.41"></path><path d="m19.07 4.93-1.41 1.41"></path></svg>`;
             } else {
-                btn.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:20px;height:20px;"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path></svg>`;
+                btn.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:19px;height:19px;"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path></svg>`;
+            }
+        }
+
+        function persistAndRedirect(data, fallbackIdentifier) {
+            ["admin_logged_in", "admin_role", "admin_username", "admin_name", "citizen_logged_in"].forEach(k => {
+                localStorage.removeItem(k);
+                sessionStorage.removeItem(k);
+            });
+            if (data.role === "admin" || data.role === "co_admin") {
+                localStorage.setItem("admin_logged_in", "true");
+                localStorage.setItem("admin_role", data.role);
+                localStorage.setItem("admin_username", data.username || fallbackIdentifier || "");
+                localStorage.setItem("admin_name", data.name || fallbackIdentifier || "");
+                if (data.citizenId) {
+                    localStorage.setItem("citizen_logged_in", data.citizenId);
+                }
+                window.location.href = data.redirect || "/dashboard";
+            } else {
+                localStorage.setItem("citizen_logged_in", data.citizenId);
+                window.location.href = `/profile?id=${encodeURIComponent(data.citizenId)}`;
             }
         }
 
         async function handleLogin(e) {
             e.preventDefault();
-            
-            const mobile = document.getElementById("login-mobile").value.trim();
+            const identifier = document.getElementById("login-identifier").value.trim();
             const credential = document.getElementById("login-credential").value.trim();
             const errorBox = document.getElementById("error-box");
-            
             errorBox.style.display = "none";
 
-            if (mobile.length !== 11 || !mobile.startsWith("01")) {
-                showErrorMessage("সঠিক মোবাইল নম্বর (১১ ডিজিট) প্রদান করুন!");
+            if (!identifier) {
+                showErrorMessage("ইমেইল, মোবাইল নম্বর, ভোটার নম্বর, এনআইডি অথবা ইউজারনেম প্রদান করুন।");
                 return;
             }
-
             if (!credential) {
-                showErrorMessage("এনআইডি অথবা জন্ম নিবন্ধন নম্বর প্রদান করুন!");
+                showErrorMessage("পাসওয়ার্ড, এনআইডি, জন্ম নিবন্ধন অথবা জন্ম তারিখ প্রদান করুন।");
                 return;
             }
 
             try {
-                const response = await fetch("/api/citizen/login", {
+                const response = await fetch("/api/login", {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ mobile, credential }),
+                    body: JSON.stringify({ identifier, credential }),
                     credentials: 'same-origin'
                 });
 
                 const data = await response.json();
                 if (response.ok && data.success) {
-                    sessionStorage.setItem("citizen_logged_in", data.citizenId);
-                    window.location.href = `profile.html?id=${data.citizenId}`;
+                    persistAndRedirect(data, identifier);
                 } else {
-                    showErrorMessage(data.error || "প্রদত্ত মোবাইল নম্বর অথবা এনআইডি/জন্ম নিবন্ধন নম্বর সঠিক নয়।");
+                    showErrorMessage(data.error || "প্রদত্ত তথ্য অথবা পাসওয়ার্ড সঠিক নয়।");
                 }
             } catch (err) {
-                console.warn("API not reachable, falling back to LocalStorage:", err.message);
-                let citizens = [];
-                const stored = localStorage.getItem("union_citizens");
-                if (stored) {
-                    citizens = JSON.parse(stored);
-                }
+                showErrorMessage("সার্ভার সংযোগে সমস্যা হয়েছে। অনুগ্রহ করে পরে আবার চেষ্টা করুন।");
+            }
+        }
 
-                const citizen = citizens.find(c => 
-                    c.mobile === mobile && 
-                    ((c.nid && c.nid === credential) || (c.birthReg && c.birthReg === credential))
-                );
+        function openSetupModal(info) {
+            document.getElementById("setup-email-display").textContent = info.email || "";
+            document.getElementById("setup-role-display").textContent = info.role === "admin" ? "অ্যাডমিন (Admin)" : "কো-অ্যাডমিন (Co-Admin)";
+            document.getElementById("setup-name").value = info.name || "";
+            document.getElementById("setup-mobile").value = info.mobile || "";
+            document.getElementById("setup-password").value = "";
+            document.getElementById("setup-error-box").style.display = "none";
+            document.getElementById("setup-modal").classList.add("show");
+            setTimeout(() => document.getElementById("setup-name").focus(), 100);
+        }
 
-                if (citizen) {
-                    sessionStorage.setItem("citizen_logged_in", citizen.id);
-                    window.location.href = `profile.html?id=${citizen.id}`;
+        async function handleSetupComplete(e) {
+            e.preventDefault();
+            const name = document.getElementById("setup-name").value.trim();
+            const mobile = document.getElementById("setup-mobile").value.trim();
+            const password = document.getElementById("setup-password").value;
+            const errBox = document.getElementById("setup-error-box");
+            const errText = document.getElementById("setup-error-text");
+            const submitBtn = document.getElementById("setup-submit-btn");
+            errBox.style.display = "none";
+
+            if (!name) {
+                errText.textContent = "অনুগ্রহ করে আপনার নাম লিখুন।";
+                errBox.style.display = "flex";
+                return;
+            }
+            if (password.length < 6) {
+                errText.textContent = "পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।";
+                errBox.style.display = "flex";
+                return;
+            }
+
+            submitBtn.disabled = true;
+            submitBtn.textContent = "আপডেট হচ্ছে...";
+            try {
+                const res = await fetch("/api/auth/complete-setup", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    credentials: "same-origin",
+                    body: JSON.stringify({ name, mobile, password })
+                });
+                const data = await res.json();
+                if (res.ok && data.success) {
+                    persistAndRedirect(data, data.username);
                 } else {
-                    showErrorMessage("প্রদত্ত মোবাইল নম্বর অথবা এনআইডি/জন্ম নিবন্ধন নম্বর সঠিক নয়।");
+                    errText.textContent = data.error || "প্রোফাইল আপডেট করা যায়নি।";
+                    errBox.style.display = "flex";
                 }
+            } catch (err) {
+                errText.textContent = "সার্ভার সংযোগে সমস্যা হয়েছে।";
+                errBox.style.display = "flex";
+            } finally {
+                submitBtn.disabled = false;
+                submitBtn.textContent = "আপডেট করুন";
             }
         }
 
         function showErrorMessage(msg) {
             const errorBox = document.getElementById("error-box");
-            errorBox.innerHTML = `
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:16px;height:16px;"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
-                <span>${msg}</span>
-            `;
+            const errorText = document.getElementById("error-text");
+            if (errorText) errorText.textContent = msg;
             errorBox.style.display = "flex";
         }
     </script>
 </head>
 <body class="login-body">
 
-    <!-- Floating Theme Toggle -->
     <div class="theme-toggle-container">
-        <button class="btn-icon" id="theme-toggle" title="থিম পরিবর্তন করুন">
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:20px;height:20px;"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path></svg>
+        <button class="btn-icon" id="theme-toggle" title="থিম পরিবর্তন করুন" aria-label="থিম পরিবর্তন করুন">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:19px;height:19px;"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path></svg>
         </button>
     </div>
 
-    <!-- Login Container -->
     <div class="login-card">
         <div class="login-header">
-            <div class="login-logo">ইউ</div>
-            <h2>নাগরিক সেবা পোর্টাল</h2>
-            <p>আপনার মোবাইল ও এনআইডি/জন্ম নিবন্ধন দিয়ে লগইন করুন</p>
+            <div class="login-logo-badge">AUP</div>
+            <h2>ইউনিয়ন পোর্টাল</h2>
+            <p>সকল নাগরিক, কো-অ্যাডমিন ও অ্যাডমিনের একক লগইন</p>
         </div>
 
-        <!-- Error Alert box -->
-        <div class="error-message" id="error-box"></div>
+        <div class="error-message" id="error-box" role="alert">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:17px;height:17px;flex-shrink:0;"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
+            <span id="error-text"></span>
+        </div>
 
-        <!-- Form -->
-        <form id="login-form">
+        <form id="login-form" class="login-form">
             <div class="form-group">
-                <label class="form-label" for="login-mobile">মোবাইল নম্বর</label>
-                <input type="text" id="login-mobile" class="form-control" placeholder="উদাঃ 017XXXXXXXX" maxlength="11" required>
+                <label class="form-label" for="login-identifier">ইমেইল / মোবাইল / ভোটার নং / ইউজারনেম</label>
+                <input type="text" id="login-identifier" class="form-control tabular-nums" placeholder="email@gmail.com অথবা ইউজারনেম" required autocomplete="username">
             </div>
 
             <div class="form-group">
-                <label class="form-label" for="login-credential">এনআইডি অথবা জন্ম নিবন্ধন নম্বর</label>
-                <input type="password" id="login-credential" class="form-control" placeholder="১০ বা ১৭ ডিজিটের নম্বরটি লিখুন" required>
+                <label class="form-label" for="login-credential">পাসওয়ার্ড / NID / জন্ম নিবন্ধন / জন্ম তারিখ</label>
+                <input type="password" id="login-credential" class="form-control tabular-nums" placeholder="আপনার পাসওয়ার্ড বা পরিচয় নম্বর লিখুন" required autocomplete="current-password">
             </div>
 
-            <button type="submit" class="btn-login">
+            <button type="submit" class="btn-primary btn-login">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:18px;height:18px;"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"></path><polyline points="10 17 15 12 10 7"></polyline><line x1="15" y1="12" x2="3" y2="12"></line></svg>
                 লগইন করুন
             </button>
         </form>
 
+        <div class="login-divider">অথবা</div>
+
+        <button type="button" class="btn-google" id="google-login-btn">
+            <svg viewBox="0 0 24 24" style="width:19px;height:19px;flex-shrink:0;" aria-hidden="true">
+                <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17z"/>
+                <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24z"/>
+                <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14z"/>
+                <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96z"/>
+            </svg>
+            <span id="google-login-label">Continue with Google</span>
+        </button>
+
         <div class="login-footer-links">
-            <p>অ্যাডমিন প্যানেলে যেতে চান? <a href="admin_login.html">এখানে ক্লিক করুন</a></p>
+            <p style="font-size: 0.82rem; color: var(--text-muted);">শুধুমাত্র অ্যাডমিন কর্তৃক অনুমোদিত Google ইমেইল দিয়েই অ্যাডমিন/কো-অ্যাডমিন লগইন করা যাবে।</p>
+            <p><a href="/voters">ভোটার তালিকা দেখুন</a> &bull; <a href="/">প্রধান পাতায় ফিরে যান</a></p>
         </div>
     </div>
 
+    <!-- First-Time Google Invite Setup Popup Modal -->
+    <div class="modal" id="setup-modal" role="dialog" aria-modal="true" aria-labelledby="setup-modal-title">
+        <form id="setup-form" class="modal-content" style="max-width: 440px;">
+            <div class="modal-header">
+                <h3 class="modal-title" id="setup-modal-title">প্রোফাইল সেটআপ সম্পন্ন করুন</h3>
+            </div>
+            <div class="modal-body" style="display: flex; flex-direction: column; gap: 1rem;">
+                <div class="setup-email-note">
+                    যাচাইকৃত ইমেইল: <strong id="setup-email-display"></strong><br>
+                    অনুমোদিত রোল: <strong id="setup-role-display"></strong>
+                </div>
+
+                <div class="error-message" id="setup-error-box" style="margin-bottom: 0;" role="alert">
+                    <span id="setup-error-text"></span>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label" for="setup-name">নাম <span>*</span></label>
+                    <input type="text" id="setup-name" class="form-control" placeholder="আপনার পূর্ণ নাম লিখুন" required>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label" for="setup-mobile">ফোন নাম্বার (ঐচ্ছিক)</label>
+                    <input type="tel" id="setup-mobile" class="form-control tabular-nums" placeholder="017XXXXXXXX" maxlength="15">
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label" for="setup-password">পাসওয়ার্ড <span>*</span></label>
+                    <input type="password" id="setup-password" class="form-control" placeholder="কমপক্ষে ৬ অক্ষরের পাসওয়ার্ড দিন" minlength="6" required autocomplete="new-password">
+                </div>
+            </div>
+            <div class="modal-footer">
+                <div class="modal-footer-actions" style="width: 100%; justify-content: flex-end;">
+                    <button type="submit" class="btn-primary" id="setup-submit-btn" style="width: 100%;">আপডেট করুন</button>
+                </div>
+            </div>
+        </form>
+    </div>
+
+    <script type="module">
+        import { signInWithGooglePopup, firebaseSignOut } from "/firebase-client.js";
+
+        const googleBtn = document.getElementById("google-login-btn");
+        const googleLabel = document.getElementById("google-login-label");
+
+        if (googleBtn) {
+            googleBtn.addEventListener("click", async () => {
+                const errorBox = document.getElementById("error-box");
+                errorBox.style.display = "none";
+                googleBtn.disabled = true;
+                googleLabel.textContent = "যাচাই হচ্ছে...";
+
+                try {
+                    const { idToken } = await signInWithGooglePopup();
+                    const res = await fetch("/api/auth/google", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        credentials: "same-origin",
+                        body: JSON.stringify({ idToken })
+                    });
+                    const data = await res.json();
+
+                    if (res.ok && data.success) {
+                        if (data.needsSetup) {
+                            openSetupModal(data);
+                        } else {
+                            persistAndRedirect(data, data.username);
+                        }
+                    } else {
+                        await firebaseSignOut();
+                        showErrorMessage(data.error || "এই গুগল অ্যাকাউন্টটি অনুমোদিত নয়।");
+                    }
+                } catch (err) {
+                    const code = err && err.code ? err.code : "";
+                    if (code === "auth/popup-closed-by-user") {
+                        // user closed popup, keep quiet
+                    } else if (code === "auth/popup-blocked") {
+                        showErrorMessage("ব্রাউজার পপআপ ব্লক করেছে। পপআপ অনুমতি দিয়ে আবার চেষ্টা করুন।");
+                    } else {
+                        showErrorMessage("গুগল দিয়ে লগইন করা যায়নি। অনুগ্রহ করে আবার চেষ্টা করুন।");
+                    }
+                } finally {
+                    googleBtn.disabled = false;
+                    googleLabel.textContent = "Continue with Google";
+                }
+            });
+        }
+    </script>
 </body>
 </html>
+

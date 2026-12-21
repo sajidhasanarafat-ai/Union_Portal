@@ -1,0 +1,711 @@
+<!DOCTYPE html>
+<html lang="bn" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ভোটার তালিকা ও সিরিয়াল নং | ইউনিয়ন পোর্টাল</title>
+    <link rel="stylesheet" href="/tailwind.css">
+    <link rel="stylesheet" href="/style.css">
+    <script src="/ui.js" defer></script>
+    <style>
+        .public-nav-wrap {
+            position: sticky;
+            top: 0;
+            z-index: 50;
+            background-color: var(--card-bg);
+            border-bottom: 1px solid var(--card-border);
+        }
+        .public-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 1.25rem;
+            padding: 0.85rem 1.5rem;
+            max-width: 1240px;
+            margin: 0 auto;
+        }
+        .public-logo {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            text-decoration: none;
+            color: inherit;
+            flex-shrink: 0;
+        }
+        .public-nav-links {
+            display: flex;
+            align-items: center;
+            gap: 1.35rem;
+        }
+        .public-nav-link {
+            color: var(--text-secondary);
+            text-decoration: none;
+            font-weight: 600;
+            font-size: 0.95rem;
+            white-space: nowrap;
+            transition: var(--transition);
+        }
+        .public-nav-link:hover,
+        .public-nav-link.active {
+            color: var(--primary);
+        }
+        .public-nav-actions {
+            display: flex;
+            align-items: center;
+            gap: 0.65rem;
+            flex-shrink: 0;
+        }
+        .voters-page-container {
+            max-width: 1240px;
+            margin: 0 auto;
+            padding: 2rem 1.5rem 3.5rem;
+            display: flex;
+            flex-direction: column;
+            gap: 1.5rem;
+        }
+        .voters-page-head {
+            display: flex;
+            align-items: flex-end;
+            justify-content: space-between;
+            gap: 1rem;
+            flex-wrap: wrap;
+        }
+        .voters-page-head h1 {
+            font-size: 1.75rem;
+            font-weight: 700;
+            color: var(--text-primary);
+            margin-bottom: 0.25rem;
+        }
+        .voters-page-head p {
+            font-size: 0.95rem;
+            color: var(--text-secondary);
+        }
+        @media (max-width: 768px) {
+            .public-header {
+                padding: 0.8rem 1rem;
+                gap: 0.6rem;
+            }
+            .public-nav-links {
+                display: none;
+            }
+            .voters-page-container {
+                padding: 1.25rem 1rem 2.5rem;
+            }
+        }
+        @media print {
+            .public-nav-wrap,
+            .voter-search-panel,
+            .area-detail-controls,
+            .filter-panel,
+            .table-footer,
+            .btn-back-areas {
+                display: none !important;
+            }
+            .voters-page-container {
+                max-width: 100%;
+                padding: 0;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Clean Public Top Navbar (No Left Sidebar) -->
+    <div class="public-nav-wrap">
+        <header class="public-header">
+            <a href="/" class="public-logo">
+                <div class="logo-icon">AUP</div>
+                <div class="logo-text">
+                    <h2>ইউনিয়ন পোর্টাল</h2>
+                    <p>স্মার্ট নাগরিক তথ্য সেবা</p>
+                </div>
+            </a>
+
+            <nav class="public-nav-links" aria-label="প্রধান নেভিগেশন">
+                <a href="/" class="public-nav-link">হোম</a>
+                <a href="/voters" class="public-nav-link active">ভোটার তালিকা</a>
+                <a href="/profile" class="public-nav-link" data-auth-only data-profile-link style="display: none;">প্রোফাইল</a>
+            </nav>
+
+            <div class="public-nav-actions">
+                <button type="button" class="btn-icon" id="theme-toggle" data-toggle-theme title="থিম পরিবর্তন করুন" aria-label="থিম পরিবর্তন করুন">
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:19px;height:19px;"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path></svg>
+                </button>
+                <a href="/login" class="btn-primary" data-guest-only>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:17px;height:17px;"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"></path><polyline points="10 17 15 12 10 7"></polyline><line x1="15" y1="12" x2="3" y2="12"></line></svg>
+                    লগইন করুন
+                </a>
+                <div class="profile-menu-wrap" data-auth-only style="display: none;">
+                    <button type="button" class="profile-menu-trigger" data-profile-menu-trigger aria-haspopup="true" aria-expanded="false" aria-label="প্রোফাইল মেনু">
+                        <span class="profile-menu-avatar" data-user-avatar>ইউ</span>
+                    </button>
+                    <div class="profile-dropdown-menu" role="menu">
+                        <div class="profile-dropdown-header">
+                            <h4 data-user-name>ব্যবহারকারী</h4>
+                            <p data-user-role>নাগরিক</p>
+                        </div>
+                        <a href="/dashboard" class="profile-dropdown-item" data-panel-only role="menuitem" style="display: none;">
+                            <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1"></rect><rect x="14" y="3" width="7" height="5" rx="1"></rect><rect x="14" y="12" width="7" height="9" rx="1"></rect><rect x="3" y="16" width="7" height="5" rx="1"></rect></svg>
+                            ড্যাশবোর্ড
+                        </a>
+                        <a href="/profile" class="profile-dropdown-item" data-profile-link role="menuitem">
+                            <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"></circle><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"></path></svg>
+                            আমার প্রোফাইল
+                        </a>
+                        <button type="button" class="profile-dropdown-item" data-toggle-theme data-keep-label role="menuitem">
+                            <span data-theme-icon></span>
+                            <span data-theme-label>ডার্ক মোড</span>
+                        </button>
+                        <a href="/admin" class="profile-dropdown-item" data-admin-only role="menuitem" style="display: none;">
+                            <svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
+                            অ্যাডমিন ও রোল
+                        </a>
+                        <div class="profile-dropdown-divider"></div>
+                        <button type="button" class="profile-dropdown-item danger" onclick="window.UnionUI.portalLogout()" role="menuitem">
+                            <svg viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>
+                            লগআউট
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </header>
+    </div>
+
+    <!-- Centered Main Content -->
+    <main class="voters-page-container">
+        <div class="voters-page-head">
+            <div>
+                <h1>ভোটার সিরিয়াল নং ও এলাকা তালিকা</h1>
+                <p>ওয়ার্ড ও লিঙ্গ নির্বাচন করে নাম অথবা জন্ম তারিখ দিয়ে দ্রুত আপনার সিরিয়াল নম্বর ও ভোটার নম্বর খুঁজে নিন।</p>
+            </div>
+            <span class="table-meta-text" id="public-total-voters">মোট ০ জন ভোটার</span>
+        </div>
+
+        <!-- Dedicated Ward + Gender + Name + Date of Birth Voter Search -->
+        <section class="voter-search-panel">
+            <div class="voter-search-header">
+                <div>
+                    <h3>ভোটার অনুসন্ধান (ওয়ার্ড, লিঙ্গ, নাম ও জন্ম তারিখ দিয়ে)</h3>
+                    <p>একবার ওয়ার্ড বা পুরুষ/মহিলা নির্বাচন করলে তা সংরক্ষিত থাকবে—সার্চ বা রিসেট করলেও বদলাবে না।</p>
+                </div>
+                <span class="voter-search-lock-note" id="active-filter-indicator" style="display: none;"></span>
+            </div>
+            <form id="voter-quick-search-form" class="voter-search-grid" onsubmit="handleVoterSearch(event)">
+                <div class="form-group">
+                    <label class="form-label" for="voter-search-ward">ওয়ার্ড নম্বর</label>
+                    <select id="voter-search-ward" class="form-control">
+                        <option value="">সকল ওয়ার্ড</option>
+                        <option value="১">ওয়ার্ড নং ১</option>
+                        <option value="২">ওয়ার্ড নং ২</option>
+                        <option value="৩">ওয়ার্ড নং ৩</option>
+                        <option value="৪">ওয়ার্ড নং ৪</option>
+                        <option value="৫">ওয়ার্ড নং ৫</option>
+                        <option value="৬">ওয়ার্ড নং ৬</option>
+                        <option value="৭">ওয়ার্ড নং ৭</option>
+                        <option value="৮">ওয়ার্ড নং ৮</option>
+                        <option value="৯">ওয়ার্ড নং ৯</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="voter-search-gender">পুরুষ / মহিলা</label>
+                    <select id="voter-search-gender" class="form-control">
+                        <option value="">সকল</option>
+                        <option value="পুরুষ">পুরুষ</option>
+                        <option value="মহিলা">মহিলা</option>
+                        <option value="অন্যান্য">অন্যান্য</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="voter-search-name">ভোটারের নাম</label>
+                    <input type="text" id="voter-search-name" class="form-control" placeholder="নাম লিখুন (যেমন: মোঃ আব্দুর রহমান)">
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="voter-search-dob">জন্ম তারিখ</label>
+                    <input type="date" id="voter-search-dob" class="form-control">
+                </div>
+                <div class="voter-search-actions">
+                    <button type="submit" class="btn-primary">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:16px;height:16px;"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                        খুঁজুন
+                    </button>
+                    <button type="button" class="btn-secondary" onclick="resetVoterSearch()" title="শুধু নাম ও জন্ম তারিখ পরিষ্কার হবে; ওয়ার্ড ও লিঙ্গ অপরিবর্তিত থাকবে">রিসেট</button>
+                </div>
+            </form>
+            <div class="voter-search-results-wrap" id="voter-search-results-wrap" style="display: none;">
+                <div class="search-results-meta">
+                    <span id="voter-search-count">০ টি ফলাফল</span>
+                </div>
+                <div class="search-results-grid" id="voter-search-results"></div>
+            </div>
+        </section>
+
+        <!-- Level 1: Voter Area Cards Section -->
+        <section id="voter-areas-section">
+            <div class="area-section-header">
+                <div>
+                    <h3>ভোটার এলাকা কার্ডসমূহ</h3>
+                    <p class="form-hint">যেকোনো এলাকার কার্ডে ক্লিক করলে সেই এলাকার ভোটার তালিকা টেবিল অথবা গ্রিড ফরম্যাটে খুলবে।</p>
+                </div>
+                <span class="table-meta-text" id="area-cards-count">০ টি এলাকা</span>
+            </div>
+            <div class="area-cards-grid" id="voter-area-cards-grid"></div>
+        </section>
+
+        <!-- Level 2: Selected Area Voter List (Table & Grid Dual View) -->
+        <section id="area-detail-section" style="display: none;">
+            <div class="area-detail-header">
+                <div class="area-detail-info">
+                    <button type="button" class="btn-secondary btn-small btn-back-areas" onclick="closeAreaDetail()">← সব এলাকা</button>
+                    <div>
+                        <h3 id="selected-area-title">ভোটার এলাকা</h3>
+                        <p id="selected-area-meta">—</p>
+                    </div>
+                </div>
+                <div class="area-detail-controls">
+                    <div class="view-toggle" role="group" aria-label="ভিউ পরিবর্তন">
+                        <button type="button" class="view-btn active" id="btn-view-table" onclick="setAreaViewMode('table')">
+                            <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"></rect><line x1="3" y1="9" x2="21" y2="9"></line><line x1="3" y1="15" x2="21" y2="15"></line><line x1="9" y1="3" x2="9" y2="21"></line></svg>
+                            টেবিল ভিউ
+                        </button>
+                        <button type="button" class="view-btn" id="btn-view-grid" onclick="setAreaViewMode('grid')">
+                            <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>
+                            গ্রিড ভিউ
+                        </button>
+                    </div>
+                    <button type="button" class="btn-secondary btn-small" onclick="window.print()">প্রিন্ট করুন</button>
+                </div>
+            </div>
+
+            <div class="filter-panel" style="margin-bottom: 1rem;">
+                <div class="filter-top-row">
+                    <span class="table-meta-text" id="table-count-info">০ জন ভোটার</span>
+                </div>
+                <div class="filter-grid" style="grid-template-columns: 2fr 1fr;">
+                    <div class="search-wrapper">
+                        <span class="search-icon">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                        </span>
+                        <input type="text" id="search-box" class="search-input" placeholder="এই এলাকার মধ্যে ক্রমিক নং, ভোটার নং, নাম, পিতা/মাতা বা ঠিকানা খুঁজুন...">
+                    </div>
+                    <select id="filter-occupation" class="filter-select" aria-label="পেশা নির্বাচন করুন">
+                        <option value="">সকল পেশা</option>
+                        <option value="কৃষিজীবী">কৃষিজীবী</option>
+                        <option value="কৃষক">কৃষক</option>
+                        <option value="ব্যবসায়ী">ব্যবসায়ী</option>
+                        <option value="চাকুরীজীবী">চাকুরীজীবী</option>
+                        <option value="ছাত্র/ছাত্রী">ছাত্র/ছাত্রী</option>
+                        <option value="গৃহিণী">গৃহিণী</option>
+                        <option value="দিনমজুর">দিনমজুর</option>
+                        <option value="প্রবাসী">প্রবাসী</option>
+                        <option value="শ্রমিক">শ্রমিক</option>
+                        <option value="অন্যান্য">অন্যান্য</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="data-table-container">
+                <div class="table-responsive" id="area-table-wrap">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th style="width: 78px;">ক্রমিক নং</th>
+                                <th>ভোটার নম্বর</th>
+                                <th>নাম</th>
+                                <th>পিতার নাম</th>
+                                <th>মাতার নাম</th>
+                                <th>পেশা</th>
+                                <th>জন্ম তারিখ</th>
+                                <th>ঠিকানা</th>
+                            </tr>
+                        </thead>
+                        <tbody id="citizen-table-body"></tbody>
+                    </table>
+                </div>
+
+                <div class="voter-grid" id="voter-grid-container" style="display: none;"></div>
+
+                <div class="table-footer">
+                    <div id="table-page-summary">পৃষ্ঠা ১ / ১</div>
+                    <div class="pagination" id="table-pagination"></div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <script>
+        const PREF_WARD_KEY = "union_voter_search_ward";
+        const PREF_GENDER_KEY = "union_voter_search_gender";
+
+        const state = {
+            voters: [],
+            selectedAreaKey: null,
+            viewMode: "table",
+            currentPage: 1,
+            pageSize: 15,
+            searchQuery: "",
+            occupationFilter: "",
+            wardFilter: "",
+            genderFilter: ""
+        };
+
+        const toBn = (val) => {
+            if (val === undefined || val === null) return "";
+            const d = ["০", "১", "২", "৩", "৪", "৫", "৬", "৭", "৮", "৯"];
+            return String(val).replace(/\d/g, (ch) => d[ch]);
+        };
+
+        const normDigits = (val) => {
+            if (!val) return "";
+            const map = { "০": "0", "১": "1", "২": "2", "৩": "3", "৪": "4", "৫": "5", "৬": "6", "৭": "7", "৮": "8", "৯": "9" };
+            return String(val).replace(/[০-৯]/g, (c) => map[c]);
+        };
+
+        const esc = (v) => String(v === undefined || v === null ? "" : v)
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;")
+            .replace(/'/g, "&#39;");
+
+        function getAreaKey(c) {
+            const code = (c.voterAreaCode || "").trim() || "—";
+            const name = (c.voterAreaName || c.village || "").trim() || "অনির্ধারিত এলাকা";
+            const gender = (c.gender || "").trim() || "সাধারণ";
+            const ward = (c.ward || "").trim() || "";
+            return `${code}||${name}||${gender}||${ward}`;
+        }
+
+        function parseAreaKey(key) {
+            const [code, name, gender, ward] = key.split("||");
+            return { code, name, gender, ward };
+        }
+
+        function groupVotersByArea(list) {
+            const map = new Map();
+            list.forEach((c) => {
+                const key = getAreaKey(c);
+                if (!map.has(key)) {
+                    const meta = parseAreaKey(key);
+                    map.set(key, { key, ...meta, items: [] });
+                }
+                map.get(key).items.push(c);
+            });
+            return Array.from(map.values()).sort((a, b) => a.name.localeCompare(b.name, "bn"));
+        }
+
+        function updateActiveFilterIndicator() {
+            const el = document.getElementById("active-filter-indicator");
+            if (!el) return;
+            const parts = [];
+            if (state.wardFilter) parts.push(`ওয়ার্ড নং ${toBn(state.wardFilter)}`);
+            if (state.genderFilter) parts.push(state.genderFilter);
+            if (parts.length > 0) {
+                el.textContent = `সংরক্ষিত ফিল্টার: ${parts.join(" • ")}`;
+                el.style.display = "inline-flex";
+            } else {
+                el.style.display = "none";
+            }
+        }
+
+        function loadPrefs() {
+            const w = localStorage.getItem(PREF_WARD_KEY) || "";
+            const g = localStorage.getItem(PREF_GENDER_KEY) || "";
+            state.wardFilter = w;
+            state.genderFilter = g;
+            const wardEl = document.getElementById("voter-search-ward");
+            const genderEl = document.getElementById("voter-search-gender");
+            if (wardEl) wardEl.value = w;
+            if (genderEl) genderEl.value = g;
+            updateActiveFilterIndicator();
+        }
+
+        function renderAreaCards() {
+            const grid = document.getElementById("voter-area-cards-grid");
+            const countEl = document.getElementById("area-cards-count");
+            if (!grid) return;
+
+            const filtered = state.voters.filter((c) => {
+                if (state.wardFilter && normDigits(c.ward) !== normDigits(state.wardFilter)) return false;
+                if (state.genderFilter && (c.gender || "").trim() !== state.genderFilter) return false;
+                return true;
+            });
+
+            const groups = groupVotersByArea(filtered);
+            if (countEl) countEl.textContent = `${toBn(groups.length)} টি এলাকা`;
+
+            if (groups.length === 0) {
+                grid.innerHTML = `<div class="card no-data-state" style="grid-column: 1 / -1;"><h3>কোনো ভোটার এলাকা পাওয়া যায়নি</h3><p>অন্য ওয়ার্ড বা লিঙ্গ নির্বাচন করে দেখুন।</p></div>`;
+                return;
+            }
+
+            grid.innerHTML = groups.map((g) => {
+                const genderClass = g.gender === "মহিলা" ? "female" : (g.gender === "পুরুষ" ? "male" : "");
+                const genderBadge = g.gender === "মহিলা" ? "মহিলা" : (g.gender === "পুরুষ" ? "পুরুষ" : g.gender);
+                const wardText = g.ward ? `ওয়ার্ড নং ${toBn(g.ward)}` : "ওয়ার্ড উল্লেখ নেই";
+                return `
+                    <article class="area-card" role="button" tabindex="0" data-area-key="${esc(g.key)}">
+                        <div class="area-card-top">
+                            <span class="area-card-code">এলাকা নং ${esc(toBn(g.code))}</span>
+                            <span class="area-card-gender ${genderClass}">${esc(genderBadge)}</span>
+                        </div>
+                        <h4 class="area-card-title">${esc(g.name)}</h4>
+                        <div class="area-card-meta">${esc(wardText)}</div>
+                        <div class="area-card-footer">
+                            <span class="area-card-count tabular-nums">${toBn(g.items.length)} জন ভোটার</span>
+                            <span class="area-card-cta">তালিকা দেখুন →</span>
+                        </div>
+                    </article>
+                `;
+            }).join("");
+
+            grid.querySelectorAll(".area-card").forEach((card) => {
+                const open = () => openAreaDetail(card.getAttribute("data-area-key"));
+                card.addEventListener("click", open);
+                card.addEventListener("keydown", (e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        open();
+                    }
+                });
+            });
+        }
+
+        function openAreaDetail(key) {
+            state.selectedAreaKey = key;
+            state.currentPage = 1;
+            const meta = parseAreaKey(key);
+            document.getElementById("voter-areas-section").style.display = "none";
+            document.getElementById("area-detail-section").style.display = "block";
+            document.getElementById("selected-area-title").textContent = `${meta.name} (${meta.gender})`;
+            document.getElementById("selected-area-meta").textContent = `এলাকা নং: ${toBn(meta.code)}${meta.ward ? " • ওয়ার্ড নং " + toBn(meta.ward) : ""}`;
+            renderAreaDetail();
+        }
+
+        function closeAreaDetail() {
+            state.selectedAreaKey = null;
+            document.getElementById("area-detail-section").style.display = "none";
+            document.getElementById("voter-areas-section").style.display = "block";
+        }
+
+        function setAreaViewMode(mode) {
+            state.viewMode = mode === "grid" ? "grid" : "table";
+            document.getElementById("btn-view-table").classList.toggle("active", state.viewMode === "table");
+            document.getElementById("btn-view-grid").classList.toggle("active", state.viewMode === "grid");
+            document.getElementById("area-table-wrap").style.display = state.viewMode === "table" ? "block" : "none";
+            document.getElementById("voter-grid-container").style.display = state.viewMode === "grid" ? "grid" : "none";
+            renderAreaDetail();
+        }
+
+        function renderAreaDetail() {
+            if (!state.selectedAreaKey) return;
+            const q = state.searchQuery.trim().toLowerCase();
+            const occ = state.occupationFilter;
+
+            const items = state.voters.filter((c) => {
+                if (getAreaKey(c) !== state.selectedAreaKey) return false;
+                if (occ && c.occupation !== occ) return false;
+                if (q) {
+                    const hay = `${c.serialNo} ${c.voterNo} ${c.nameBn} ${c.nameEn} ${c.fatherName} ${c.motherName} ${c.address} ${c.village}`.toLowerCase();
+                    if (!hay.includes(q)) return false;
+                }
+                return true;
+            });
+
+            document.getElementById("table-count-info").textContent = `${toBn(items.length)} জন ভোটার`;
+
+            const totalPages = Math.max(1, Math.ceil(items.length / state.pageSize));
+            if (state.currentPage > totalPages) state.currentPage = totalPages;
+            const start = (state.currentPage - 1) * state.pageSize;
+            const pageItems = items.slice(start, start + state.pageSize);
+
+            const tbody = document.getElementById("citizen-table-body");
+            const grid = document.getElementById("voter-grid-container");
+
+            if (pageItems.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="8" style="text-align:center; padding:2rem; color:var(--text-muted);">কোনো ভোটার পাওয়া যায়নি</td></tr>`;
+                grid.innerHTML = `<div class="no-data-state" style="grid-column: 1 / -1;"><p>কোনো ভোটার পাওয়া যায়নি</p></div>`;
+            } else {
+                tbody.innerHTML = pageItems.map((c) => `
+                    <tr>
+                        <td class="tabular-nums" style="font-weight:700; color:var(--primary);">${esc(c.serialNo || "—")}</td>
+                        <td class="tabular-nums" style="font-weight:600;">${esc(c.voterNo || "—")}</td>
+                        <td style="font-weight:600;">${esc(c.nameBn || "—")}</td>
+                        <td>${esc(c.fatherName || "—")}</td>
+                        <td>${esc(c.motherName || "—")}</td>
+                        <td>${esc(c.occupation || "—")}</td>
+                        <td class="tabular-nums">${esc(c.dob || "—")}</td>
+                        <td>${esc(c.address || c.village || "—")}</td>
+                    </tr>
+                `).join("");
+
+                grid.innerHTML = pageItems.map((c) => `
+                    <article class="voter-card">
+                        <div class="voter-card-top">
+                            <span class="voter-serial tabular-nums">ক্রমিক: ${esc(c.serialNo || "—")}</span>
+                            <span class="voter-no-value tabular-nums">${esc(c.voterNo || "—")}</span>
+                        </div>
+                        <h4 class="voter-card-name">${esc(c.nameBn || "—")}</h4>
+                        <div class="voter-card-fields">
+                            <div><strong>পিতা:</strong> ${esc(c.fatherName || "—")}</div>
+                            <div><strong>মাতা:</strong> ${esc(c.motherName || "—")}</div>
+                            <div><strong>পেশা:</strong> ${esc(c.occupation || "—")}</div>
+                            <div><strong>জন্ম তারিখ:</strong> ${esc(c.dob || "—")}</div>
+                            <div><strong>ঠিকানা:</strong> ${esc(c.address || c.village || "—")}</div>
+                        </div>
+                    </article>
+                `).join("");
+            }
+
+            document.getElementById("table-page-summary").textContent = `পৃষ্ঠা ${toBn(state.currentPage)} / ${toBn(totalPages)}`;
+            const pag = document.getElementById("table-pagination");
+            pag.innerHTML = "";
+            if (totalPages > 1) {
+                const mkBtn = (label, page, disabled, active) => {
+                    const b = document.createElement("button");
+                    b.type = "button";
+                    b.className = `page-btn${active ? " active" : ""}`;
+                    b.textContent = label;
+                    b.disabled = disabled;
+                    b.addEventListener("click", () => {
+                        state.currentPage = page;
+                        renderAreaDetail();
+                    });
+                    return b;
+                };
+                pag.appendChild(mkBtn("←", state.currentPage - 1, state.currentPage === 1, false));
+                const maxStart = Math.max(1, Math.min(state.currentPage - 2, totalPages - 4));
+                const maxEnd = Math.min(totalPages, maxStart + 4);
+                for (let p = maxStart; p <= maxEnd; p++) {
+                    pag.appendChild(mkBtn(toBn(p), p, false, p === state.currentPage));
+                }
+                pag.appendChild(mkBtn("→", state.currentPage + 1, state.currentPage === totalPages, false));
+            }
+        }
+
+        function handleVoterSearch(e) {
+            e.preventDefault();
+            const ward = document.getElementById("voter-search-ward").value;
+            const gender = document.getElementById("voter-search-gender").value;
+            const nameQ = document.getElementById("voter-search-name").value.trim().toLowerCase();
+            const dobQ = document.getElementById("voter-search-dob").value.trim();
+
+            state.wardFilter = ward;
+            state.genderFilter = gender;
+            localStorage.setItem(PREF_WARD_KEY, ward);
+            localStorage.setItem(PREF_GENDER_KEY, gender);
+            updateActiveFilterIndicator();
+            renderAreaCards();
+
+            const wrap = document.getElementById("voter-search-results-wrap");
+            const listEl = document.getElementById("voter-search-results");
+            const countEl = document.getElementById("voter-search-count");
+
+            if (!nameQ && !dobQ && !ward && !gender) {
+                wrap.style.display = "none";
+                return;
+            }
+
+            const matches = state.voters.filter((c) => {
+                if (ward && normDigits(c.ward) !== normDigits(ward)) return false;
+                if (gender && (c.gender || "").trim() !== gender) return false;
+                if (nameQ) {
+                    const n = `${c.nameBn || ""} ${c.nameEn || ""}`.toLowerCase();
+                    if (!n.includes(nameQ)) return false;
+                }
+                if (dobQ && (c.dob || "").trim() !== dobQ) return false;
+                return true;
+            });
+
+            wrap.style.display = "block";
+            countEl.textContent = `${toBn(matches.length)} টি ফলাফল পাওয়া গেছে`;
+
+            if (matches.length === 0) {
+                listEl.innerHTML = `<div style="padding:1rem; color:var(--text-muted); font-size:0.92rem;">প্রদত্ত তথ্যের সাথে কোনো ভোটার পাওয়া যায়নি।</div>`;
+                return;
+            }
+
+            listEl.innerHTML = matches.slice(0, 60).map((c) => {
+                const genderClass = c.gender === "মহিলা" ? "female" : (c.gender === "পুরুষ" ? "male" : "");
+                return `
+                <article class="search-result-area-card">
+                    <div class="result-area-top">
+                        <div>
+                            <div class="result-area-title">${esc(c.nameBn || "—")}</div>
+                            <div class="result-area-sub">এলাকা: ${esc(c.voterAreaName || c.village || "—")} ${c.voterAreaCode ? "(" + esc(toBn(c.voterAreaCode)) + ")" : ""}</div>
+                        </div>
+                        <span class="area-card-gender ${genderClass}">${esc(c.gender || "—")}</span>
+                    </div>
+                    <div class="result-highlight-nums">
+                        <div class="highlight-num-box">
+                            <span class="highlight-num-label">ক্রমিক নং</span>
+                            <span class="highlight-num-value tabular-nums">${esc(c.serialNo || "—")}</span>
+                        </div>
+                        <div class="highlight-num-box">
+                            <span class="highlight-num-label">ভোটার নম্বর</span>
+                            <span class="highlight-num-value tabular-nums">${esc(c.voterNo || "—")}</span>
+                        </div>
+                    </div>
+                    <div class="voter-card-fields">
+                        <div><strong>পিতা:</strong> ${esc(c.fatherName || "—")} • <strong>মাতা:</strong> ${esc(c.motherName || "—")}</div>
+                        <div><strong>জন্ম তারিখ:</strong> ${esc(c.dob || "—")} • <strong>ওয়ার্ড:</strong> ${esc(toBn(c.ward || "—"))}</div>
+                    </div>
+                </article>
+                `;
+            }).join("");
+        }
+
+        function resetVoterSearch() {
+            document.getElementById("voter-search-name").value = "";
+            document.getElementById("voter-search-dob").value = "";
+            document.getElementById("voter-search-results-wrap").style.display = "none";
+        }
+
+        async function loadPublicVoters() {
+            try {
+                const res = await fetch("/api/public/voters", { credentials: "same-origin" });
+                if (res.ok) {
+                    const data = await res.json();
+                    state.voters = Array.isArray(data) ? data : [];
+                }
+            } catch (e) {
+                state.voters = [];
+            }
+            document.getElementById("public-total-voters").textContent = `মোট ${toBn(state.voters.length)} জন ভোটার`;
+            renderAreaCards();
+        }
+
+        document.addEventListener("DOMContentLoaded", () => {
+            loadPrefs();
+            loadPublicVoters();
+
+            document.getElementById("voter-search-ward").addEventListener("change", (e) => {
+                state.wardFilter = e.target.value;
+                localStorage.setItem(PREF_WARD_KEY, state.wardFilter);
+                updateActiveFilterIndicator();
+                renderAreaCards();
+            });
+            document.getElementById("voter-search-gender").addEventListener("change", (e) => {
+                state.genderFilter = e.target.value;
+                localStorage.setItem(PREF_GENDER_KEY, state.genderFilter);
+                updateActiveFilterIndicator();
+                renderAreaCards();
+            });
+            document.getElementById("search-box").addEventListener("input", (e) => {
+                state.searchQuery = e.target.value;
+                state.currentPage = 1;
+                renderAreaDetail();
+            });
+            document.getElementById("filter-occupation").addEventListener("change", (e) => {
+                state.occupationFilter = e.target.value;
+                state.currentPage = 1;
+                renderAreaDetail();
+            });
+        });
+
+        window.handleVoterSearch = handleVoterSearch;
+        window.resetVoterSearch = resetVoterSearch;
+        window.closeAreaDetail = closeAreaDetail;
+        window.setAreaViewMode = setAreaViewMode;
+    </script>
+</body>
+</html>

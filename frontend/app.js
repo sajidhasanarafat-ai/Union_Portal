@@ -1,388 +1,363 @@
-// Session check for admin pages
-if (sessionStorage.getItem("admin_logged_in") !== "true") {
-    window.location.href = "admin_login.html";
+// Session helper: persistent cookie + localStorage (no eager sessionStorage logout)
+
+// Constants
+const MEDIA_SLOTS = ["photo", "nidFront", "nidBack", "birthCert", "signature"];
+const WIZARD_TABS = ["tab-personal", "tab-address", "tab-family", "tab-media"];
+const WIZARD_HINTS = [
+    "ধাপ ১: PDF-এর তথ্য দিয়ে সরাসরি সংরক্ষণ করতে পারেন",
+    "ধাপ ২: যোগাযোগ ও ঠিকানা (ঐচ্ছিক)",
+    "ধাপ ৩: এনআইডি, রোল, পরিবার ও ভাতা (ঐচ্ছিক)",
+    "ধাপ ৪: ছবি ও ডকুমেন্ট সংযুক্তি (ঐচ্ছিক)"
+];
+
+// Helper role checks
+function getCurrentRole() {
+    const raw = (window.UnionUI ? window.UnionUI.getAuth("admin_role") : (localStorage.getItem("admin_role") || sessionStorage.getItem("admin_role"))) || "";
+    if (raw === "admin") return "admin";
+    if (raw === "co_admin" || raw === "staff") return "co_admin";
+    return "";
 }
 
-// Mock initial data to populate the dashboard on first load
-const MOCK_CITIZENS = [
-    {
-        id: "citizen-1",
-        nameBn: "মোঃ আব্দুর রহমান",
-        nameEn: "Md. Abdur Rahman",
-        nid: "5509876543",
-        birthReg: "19855509876543210",
-        mobile: "01712345678",
-        dob: "1985-04-12",
-        gender: "পুরুষ",
-        bloodGroup: "A+",
-        ward: "৩",
-        village: "উত্তরপাড়া",
-        holding: "১৪৫/ক",
-        occupation: "কৃষিজীবী",
-        maritalStatus: "বিবাহিত",
-        familyHead: "মৃত আবুল কাশেম",
-        socialWelfare: "বয়স্ক ভাতা"
-    },
-    {
-        id: "citizen-2",
-        nameBn: "মোসাম্মৎ মরিয়ম বেগম",
-        nameEn: "Most. Marium Begum",
-        nid: "1234567890",
-        birthReg: "19901234567890123",
-        mobile: "01823456789",
-        dob: "1990-08-24",
-        gender: "মহিলা",
-        bloodGroup: "O+",
-        ward: "৫",
-        village: "মধ্যগ্রাম",
-        holding: "১২",
-        occupation: "গৃহিণী",
-        maritalStatus: "বিবাহিত",
-        familyHead: "মোঃ ইউনুস আলী",
-        socialWelfare: "None"
-    },
-    {
-        id: "citizen-3",
-        nameBn: "মোঃ সাইদুল ইসলাম",
-        nameEn: "Md. Saidul Islam",
-        nid: "9876543210",
-        birthReg: "19959876543210123",
-        mobile: "01934567890",
-        dob: "1995-11-03",
-        gender: "পুরুষ",
-        bloodGroup: "B+",
-        ward: "১",
-        village: "পূর্ব পাড়া",
-        holding: "৮৭",
-        occupation: "ব্যবসায়ী",
-        maritalStatus: "বিবাহিত",
-        familyHead: "মোঃ সাইদুল ইসলাম",
-        socialWelfare: "None"
-    },
-    {
-        id: "citizen-4",
-        nameBn: "ফাতেমা খাতুন",
-        nameEn: "Fatema Khatun",
-        nid: "4567890123",
-        birthReg: "20024567890123456",
-        mobile: "01545678901",
-        dob: "2002-01-15",
-        gender: "মহিলা",
-        bloodGroup: "AB+",
-        ward: "৩",
-        village: "উত্তরপাড়া",
-        holding: "২৩/খ",
-        occupation: "ছাত্র/ছাত্রী",
-        maritalStatus: "অবিবাহিত",
-        familyHead: "মোঃ রফিকুল ইসলাম",
-        socialWelfare: "None"
-    },
-    {
-        id: "citizen-5",
-        nameBn: "মোঃ লুৎফর রহমান",
-        nameEn: "Md. Lutfar Rahman",
-        nid: "3210987654",
-        birthReg: "19603210987654321",
-        mobile: "01656789012",
-        dob: "1960-06-20",
-        gender: "পুরুষ",
-        bloodGroup: "O-",
-        ward: "৭",
-        village: "দক্ষিণপাড়া",
-        holding: "৩০২",
-        occupation: "অবসরপ্রাপ্ত",
-        maritalStatus: "বিবাহিত",
-        familyHead: "মোঃ লুৎফর রহমান",
-        socialWelfare: "বয়স্ক ভাতা"
-    },
-    {
-        id: "citizen-6",
-        nameBn: "সালমা আক্তার",
-        nameEn: "Salma Akter",
-        nid: "7890123456",
-        birthReg: "19987890123456789",
-        mobile: "01367890123",
-        dob: "1998-09-09",
-        gender: "মহিলা",
-        bloodGroup: "A-",
-        ward: "২",
-        village: "পশ্চিমপাড়া",
-        holding: "৫৬",
-        occupation: "চাকুরীজীবী",
-        maritalStatus: "অবিবাহিত",
-        familyHead: "মোঃ খলিলুর রহমান",
-        socialWelfare: "None"
-    },
-    {
-        id: "citizen-7",
-        nameBn: "আবুল কালাম আজাদ",
-        nameEn: "Abul Kalam Azad",
-        nid: "6543210987",
-        birthReg: "19756543210987654",
-        mobile: "01723456780",
-        dob: "1975-03-30",
-        gender: "পুরুষ",
-        bloodGroup: "B-",
-        ward: "৯",
-        village: "সীমান্তবর্তী এলাকা",
-        holding: "৯",
-        occupation: "দিনমজুর",
-        maritalStatus: "বিবাহিত",
-        familyHead: "মৃত তমিজ উদ্দিন",
-        socialWelfare: "None"
-    },
-    {
-        id: "citizen-8",
-        nameBn: "মোসাঃ পারভীন সুলতানা",
-        nameEn: "Most. Parvin Sultana",
-        nid: "8901234567",
-        birthReg: "19888901234567890",
-        mobile: "01834567891",
-        dob: "1988-12-12",
-        gender: "মহিলা",
-        bloodGroup: "O+",
-        ward: "৪",
-        village: "টেকপাড়া",
-        holding: "৮৮",
-        occupation: "গৃহিণী",
-        maritalStatus: "বিবাহিত",
-        familyHead: "মোঃ শাহজাহান আলী",
-        socialWelfare: "ভিজিডি (VGD)"
-    },
-    {
-        id: "citizen-9",
-        nameBn: "মোঃ শামীম আহমেদ",
-        nameEn: "Md. Shamim Ahmed",
-        nid: "2345678901",
-        birthReg: "19932345678901234",
-        mobile: "01945678902",
-        dob: "1993-07-07",
-        gender: "পুরুষ",
-        bloodGroup: "A+",
-        ward: "৬",
-        village: "নতুন বাজার",
-        holding: "১২/ক",
-        occupation: "ব্যবসায়ী",
-        maritalStatus: "বিবাহিত",
-        familyHead: "মোঃ আশরাফ আলী",
-        socialWelfare: "None"
-    },
-    {
-        id: "citizen-10",
-        nameBn: "তাসলিমা নাসরিন",
-        nameEn: "Taslima Nasrin",
-        nid: "8765432109",
-        birthReg: "20048765432109876",
-        mobile: "01556789013",
-        dob: "2004-05-18",
-        gender: "মহিলা",
-        bloodGroup: "B+",
-        ward: "৮",
-        village: "বড়বাড়ী",
-        holding: "৪৫",
-        occupation: "ছাত্র/ছাত্রী",
-        maritalStatus: "অবিবাহিত",
-        familyHead: "মোঃ আব্দুল মজিদ",
-        socialWelfare: "None"
-    }
-];
+function isAdminRole() {
+    return getCurrentRole() === "admin";
+}
+
+function isPanelRole() {
+    const r = getCurrentRole();
+    return r === "admin" || r === "co_admin";
+}
 
 // App State
 let state = {
     citizens: [],
     currentPage: 1,
-    itemsPerPage: 10,
+    itemsPerPage: 12,
+    selectedAreaKey: null,
+    viewMode: "table", // "table" | "grid"
+    currentStep: 1,
     filters: {
         search: "",
-        ward: "",
-        bloodGroup: "",
         occupation: "",
-        village: ""
+        status: "all"
     },
-    currentEditingId: null
+    searchPrefs: {
+        ward: "",
+        gender: ""
+    },
+    currentEditingId: null,
+    media: {
+        photoUrl: "",
+        nidFrontUrl: "",
+        nidBackUrl: "",
+        birthCertUrl: "",
+        signatureUrl: ""
+    }
 };
 
-// Storage Configuration
-let storageMode = "local";
 const API_URL = "/api/citizens";
+
+// HTML escape helper to prevent XSS when inserting user data
+function escapeHtml(value) {
+    if (value === undefined || value === null) return "";
+    return String(value)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+}
+
+function safeImageUrl(url) {
+    if (!url || typeof url !== "string") return "";
+    const trimmed = url.trim();
+    if (
+        trimmed.startsWith("data:image/") ||
+        trimmed.startsWith("https://") ||
+        trimmed.startsWith("http://") ||
+        trimmed.startsWith("/")
+    ) {
+        return trimmed;
+    }
+    return "";
+}
 
 // Initialize App
 document.addEventListener("DOMContentLoaded", async () => {
     initTheme();
+    if (window.UnionUI && typeof window.UnionUI.syncSessionFromServer === "function") {
+        const info = await window.UnionUI.syncSessionFromServer();
+        if (!info || !info.authenticated || (info.role !== "admin" && info.role !== "co_admin")) {
+            window.location.href = "/login";
+            return;
+        }
+    }
     setupRolePermissions();
+    setupSidebarDrawer();
+    loadPersistentSearchPrefs();
     await loadCitizens();
     renderDashboard();
     setupEventListeners();
-    populateVillageFilter();
 
-    // Check if new citizen modal needs to be opened immediately or if print/export/backup actions need to be triggered
     const urlParams = new URLSearchParams(window.location.search);
-    if (urlParams.get('action') === 'new') {
+    const action = urlParams.get("action");
+    const editId = urlParams.get("edit");
+    const areaParam = urlParams.get("area");
+    const queryParam = urlParams.get("q");
+
+    if (queryParam) {
+        const nameInput = document.getElementById("voter-search-name");
+        const qForm = document.getElementById("voter-quick-search-form");
+        if (nameInput) {
+            nameInput.value = queryParam;
+            if (qForm && typeof qForm.requestSubmit === "function") {
+                qForm.requestSubmit();
+            }
+        }
+    }
+
+    if (areaParam) {
+        openAreaDetail(areaParam);
+    }
+
+    if (editId) {
+        openEditModal(editId);
+    } else if (action === "new") {
         openAddModal();
-    } else if (urlParams.get('action') === 'print') {
-        setTimeout(() => {
-            window.print();
-        }, 800);
-    } else if (urlParams.get('action') === 'exportCSV') {
+    } else if (action === "pdf") {
+        openPdfImportModal();
+    } else if (action === "print") {
+        setTimeout(() => window.print(), 600);
+    } else if (action === "exportCSV") {
         exportCSV();
-    } else if (urlParams.get('action') === 'exportJSON') {
+    } else if (action === "exportJSON") {
         exportJSON();
-    } else if (urlParams.get('action') === 'import') {
+    } else if (action === "import") {
         triggerImport();
     }
 });
 
+function setupSidebarDrawer() {
+    const menuBtn = document.getElementById("mobile-menu-btn");
+    const sidebar = document.getElementById("sidebar") || document.querySelector(".sidebar");
+    const backdrop = document.getElementById("sidebar-backdrop");
+    if (!sidebar) return;
+
+    const closeDrawer = () => {
+        sidebar.classList.remove("open");
+        if (backdrop) backdrop.classList.remove("show");
+    };
+
+    if (menuBtn) {
+        menuBtn.addEventListener("click", () => {
+            const isOpen = sidebar.classList.toggle("open");
+            if (backdrop) backdrop.classList.toggle("show", isOpen);
+        });
+    }
+    if (backdrop) {
+        backdrop.addEventListener("click", closeDrawer);
+    }
+}
+
 function setupRolePermissions() {
-    const role = sessionStorage.getItem("admin_role");
-    const name = sessionStorage.getItem("admin_name") || (role === "staff" ? "ইউনিয়ন সহকারী" : "ইউনিয়ন সচিব");
+    const role = getCurrentRole();
+    const storedName = window.UnionUI ? window.UnionUI.getAuth("admin_name") : (localStorage.getItem("admin_name") || sessionStorage.getItem("admin_name"));
+    const name = storedName || (role === "co_admin" ? "কো-অ্যাডমিন" : "ইউনিয়ন সচিব");
     const nameEl = document.getElementById("current-user-name");
     const roleEl = document.getElementById("current-user-role");
     const avatarEl = document.getElementById("current-user-avatar");
-    
-    if (role === "staff") {
-        if (nameEl) nameEl.innerText = name;
-        if (roleEl) roleEl.innerText = "তথ্য অপারেটর (ডাটা এন্ট্রি)";
-        if (avatarEl) avatarEl.innerText = name.substring(0, 2);
-        
-        // Hide all admin-only elements
-        const adminElements = document.querySelectorAll(".admin-only");
-        adminElements.forEach(el => {
+
+    if (nameEl) nameEl.textContent = name;
+    if (avatarEl) avatarEl.textContent = name.trim().slice(0, 2);
+
+    if (role === "co_admin") {
+        if (roleEl) roleEl.textContent = "কো-অ্যাডমিন (Co-Admin)";
+        document.querySelectorAll(".admin-only").forEach(el => {
             el.style.display = "none";
         });
     } else {
-        if (nameEl) nameEl.innerText = name;
-        if (roleEl) roleEl.innerText = "অ্যাডমিন প্যানেল";
-        if (avatarEl) avatarEl.innerText = name.substring(0, 2);
+        if (roleEl) roleEl.textContent = "অ্যাডমিন প্যানেল";
+    }
+    if (window.UnionUI && typeof window.UnionUI.syncUserBadges === "function") {
+        window.UnionUI.syncUserBadges();
     }
 }
 
-// Load citizens from API or localStorage fallback
+// Load citizens from API
 async function loadCitizens() {
     try {
-        const response = await fetch(API_URL, { method: 'GET', credentials: 'same-origin' });
+        const response = await fetch(API_URL, { method: "GET", credentials: "same-origin" });
+        if (response.status === 401) {
+            window.location.href = "/login";
+            return;
+        }
         if (response.ok) {
             const data = await response.json();
-            state.citizens = data.map(c => {
-                if (c.approved === undefined) c.approved = true;
-                return c;
-            });
-            storageMode = "api";
-            console.log("Database Mode: Server-side JSON file (citizens.json)");
+            state.citizens = Array.isArray(data)
+                ? data.map(c => ({ ...c, approved: c.approved !== false }))
+                : [];
             return;
         }
     } catch (e) {
-        console.warn("Server API not reachable, falling back to LocalStorage:", e.message);
+        showToast("সার্ভার থেকে তথ্য লোড করা যায়নি।", "error");
     }
-
-    // Fallback to LocalStorage
-    storageMode = "local";
-    console.log("Database Mode: Browser LocalStorage");
-    const stored = localStorage.getItem("union_citizens");
-    if (stored) {
-        state.citizens = JSON.parse(stored).map(c => {
-            if (c.approved === undefined) c.approved = true;
-            return c;
-        });
-    } else {
-        state.citizens = MOCK_CITIZENS.map(c => {
-            if (c.approved === undefined) c.approved = true;
-            return c;
-        });
-        await saveCitizens();
-    }
+    state.citizens = [];
 }
 
-// Save citizens to API or localStorage
+// Save citizens to API
 async function saveCitizens() {
-    if (storageMode === "api") {
-        try {
-            const response = await fetch(API_URL, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                credentials: "same-origin",
-                body: JSON.stringify(state.citizens)
-            });
-            if (response.ok) {
-                console.log("Saved to citizens.json successfully");
-                return;
-            }
-        } catch (e) {
-            console.error("Failed to save to citizens.json API:", e);
-            showToast("সার্ভারে ডাটা সংরক্ষণ করা যায়নি!", "error");
+    try {
+        const response = await fetch(API_URL, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            credentials: "same-origin",
+            body: JSON.stringify(state.citizens)
+        });
+        if (!response.ok) {
+            const errData = await response.json().catch(() => ({}));
+            showToast(errData.error || "সার্ভারে ডাটা সংরক্ষণ করা যায়নি!", "error");
+            return false;
         }
+        return true;
+    } catch (e) {
+        showToast("সার্ভার সংযোগে সমস্যা হয়েছে!", "error");
+        return false;
     }
-    
-    // Always backup in localStorage
-    localStorage.setItem("union_citizens", JSON.stringify(state.citizens));
 }
 
-// Init Theme settings
+// Theme controls
 function initTheme() {
     const currentTheme = localStorage.getItem("theme") || "light";
     document.documentElement.setAttribute("data-theme", currentTheme);
     updateThemeIcon(currentTheme);
 }
 
-// Toggle Dark/Light Theme
 function toggleTheme() {
     const activeTheme = document.documentElement.getAttribute("data-theme");
     const newTheme = activeTheme === "dark" ? "light" : "dark";
     document.documentElement.setAttribute("data-theme", newTheme);
     localStorage.setItem("theme", newTheme);
     updateThemeIcon(newTheme);
-    showToast(`থিম পরিবর্তন করা হয়েছে: ${newTheme === "dark" ? "ডার্ক মোড" : "লাইট মোড"}`, "info");
+    showToast(`থিম পরিবর্তন: ${newTheme === "dark" ? "ডার্ক মোড" : "লাইট মোড"}`, "info");
 }
 
 function updateThemeIcon(theme) {
+    if (window.UnionUI && typeof window.UnionUI.updateThemeControls === "function") {
+        window.UnionUI.updateThemeControls(theme);
+    }
     const btn = document.getElementById("theme-toggle");
-    if (!btn) return;
+    if (!btn || btn.hasAttribute("data-keep-label")) return;
     if (theme === "dark") {
-        btn.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:20px;height:20px;"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2"></path><path d="M12 20v2"></path><path d="m4.93 4.93 1.41 1.41"></path><path d="m17.66 17.66 1.41 1.41"></path><path d="M2 12h2"></path><path d="M20 12h2"></path><path d="m6.34 17.66-1.41 1.41"></path><path d="m19.07 4.93-1.41 1.41"></path></svg>`;
+        btn.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:19px;height:19px;"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2"></path><path d="M12 20v2"></path><path d="m4.93 4.93 1.41 1.41"></path><path d="m17.66 17.66 1.41 1.41"></path><path d="M2 12h2"></path><path d="M20 12h2"></path><path d="m6.34 17.66-1.41 1.41"></path><path d="m19.07 4.93-1.41 1.41"></path></svg>`;
     } else {
-        btn.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:20px;height:20px;"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path></svg>`;
+        btn.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:19px;height:19px;"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path></svg>`;
     }
 }
 
-// Calculate Citizen Age based on DOB
+// Helpers
 function calculateAge(dobString) {
-    if (!dobString) return 0;
-    const today = new Date();
+    if (!dobString) return null;
     const birthDate = new Date(dobString);
+    if (Number.isNaN(birthDate.getTime())) return null;
+    const today = new Date();
     let age = today.getFullYear() - birthDate.getFullYear();
     const m = today.getMonth() - birthDate.getMonth();
-    if (m < 0 || (m === 0 && today.getDate() < birthDate.getDate())) {
-        age--;
-    }
-    return age;
+    if (m < 0 || (m === 0 && today.getDate() < birthDate.getDate())) age--;
+    return age >= 0 ? age : null;
 }
 
-// Convert English numbers to Bengali numerals
 function toBanglaNums(num) {
     if (num === undefined || num === null) return "";
     const banglaDigits = ["০", "১", "২", "৩", "৪", "৫", "৬", "৭", "৮", "৯"];
-    return num.toString().replace(/\d/g, d => banglaDigits[d]);
+    return String(num).replace(/\d/g, d => banglaDigits[d]);
 }
 
-// Render Dashboard Data & Charts
+function normalizeText(str) {
+    return String(str || "")
+        .trim()
+        .toLowerCase()
+        .replace(/\s+/g, " ");
+}
+
+function getCitizenAreaKey(c) {
+    const code = (c.voterAreaCode || "—").trim();
+    const name = (c.voterAreaName || c.village || "অনির্ধারিত এলাকা").trim();
+    const ward = (c.ward || "—").trim();
+    const gender = (c.gender || "অনির্ধারিত").trim();
+    return `${code}||${name}||${ward}||${gender}`;
+}
+
+function getVoterAreas() {
+    const map = new Map();
+    state.citizens.forEach(c => {
+        const key = getCitizenAreaKey(c);
+        if (!map.has(key)) {
+            map.set(key, {
+                key,
+                code: (c.voterAreaCode || "—").trim(),
+                name: (c.voterAreaName || c.village || "অনির্ধারিত এলাকা").trim(),
+                ward: (c.ward || "—").trim(),
+                gender: (c.gender || "অনির্ধারিত").trim(),
+                citizens: []
+            });
+        }
+        map.get(key).citizens.push(c);
+    });
+
+    const areas = Array.from(map.values());
+    areas.sort((a, b) => {
+        const w = String(a.ward).localeCompare(String(b.ward), "bn");
+        if (w !== 0) return w;
+        const c = String(a.code).localeCompare(String(b.code), "bn");
+        if (c !== 0) return c;
+        const n = String(a.name).localeCompare(String(b.name), "bn");
+        if (n !== 0) return n;
+        return String(a.gender).localeCompare(String(b.gender), "bn");
+    });
+    return areas;
+}
+
+function formatGenderBadgeClass(gender) {
+    if (gender === "পুরুষ") return "male";
+    if (gender === "মহিলা") return "female";
+    return "";
+}
+
+function formatDisplayAddress(c) {
+    if (c.address && c.address.trim()) return c.address.trim();
+    const parts = [];
+    if (c.voterAreaName || c.village) parts.push(c.voterAreaName || c.village);
+    if (c.postOffice) parts.push(`ডাক: ${c.postOffice}`);
+    if (c.ward) parts.push(`ওয়ার্ড ${toBanglaNums(c.ward)}`);
+    return parts.length > 0 ? parts.join(", ") : "—";
+}
+
+function countAttachedDocs(citizen) {
+    if (!citizen) return 0;
+    let count = 0;
+    if (citizen.photoUrl) count++;
+    if (citizen.nidFrontUrl) count++;
+    if (citizen.nidBackUrl) count++;
+    if (citizen.birthCertUrl) count++;
+    if (citizen.signatureUrl) count++;
+    return count;
+}
+
+// Dashboard KPIs, Charts & Voter Area Views
 function renderDashboard() {
     const totalCitizens = state.citizens.length;
     let maleCount = 0;
     let femaleCount = 0;
-    let otherGenderCount = 0;
-    let pensionCount = 0;
     let youthCount = 0;
 
-    // Toggle pending verification alert banner for Admin
     const pendingCount = state.citizens.filter(c => c.approved === false).length;
     const pendingBanner = document.getElementById("pending-alert-banner");
     const pendingAlertText = document.getElementById("pending-alert-text");
-    
+
     if (pendingBanner) {
-        const isAdmin = sessionStorage.getItem("admin_role") === "admin";
-        if (pendingCount > 0 && isAdmin) {
+        if (pendingCount > 0 && isAdminRole()) {
             pendingBanner.style.display = "flex";
             if (pendingAlertText) {
-                pendingAlertText.innerText = `অনুমোদনের জন্য ${toBanglaNums(pendingCount)} টি নাগরিকের তথ্য অপেক্ষমাণ রয়েছে। অনুগ্রহ করে পর্যালোচনা করে অনুমোদন করুন।`;
+                pendingAlertText.textContent = `অনুমোদনের জন্য ${toBanglaNums(pendingCount)} জন নাগরিকের তথ্য অপেক্ষমাণ রয়েছে।`;
             }
         } else {
             pendingBanner.style.display = "none";
@@ -392,102 +367,98 @@ function renderDashboard() {
     state.citizens.forEach(c => {
         if (c.gender === "পুরুষ") maleCount++;
         else if (c.gender === "মহিলা") femaleCount++;
-        else otherGenderCount++;
-
-        if (c.socialWelfare && c.socialWelfare !== "None") {
-            pensionCount++;
-        }
 
         const age = calculateAge(c.dob);
-        if (age >= 18 && age <= 35) {
-            youthCount++;
-        }
+        if (age !== null && age >= 18 && age <= 35) youthCount++;
     });
 
-    // Populate stat values (Null-safe)
+    const areas = getVoterAreas();
+
     const elTotal = document.getElementById("stat-total");
     const elMale = document.getElementById("stat-male");
     const elFemale = document.getElementById("stat-female");
-    const elPension = document.getElementById("stat-pension");
+    const elAreas = document.getElementById("stat-areas");
 
-    if (elTotal) elTotal.innerText = toBanglaNums(totalCitizens);
-    if (elMale) elMale.innerText = toBanglaNums(maleCount);
-    if (elFemale) elFemale.innerText = toBanglaNums(femaleCount);
-    if (elPension) elPension.innerText = toBanglaNums(pensionCount);
+    if (elTotal) elTotal.textContent = toBanglaNums(totalCitizens);
+    if (elMale) elMale.textContent = toBanglaNums(maleCount);
+    if (elFemale) elFemale.textContent = toBanglaNums(femaleCount);
+    if (elAreas) elAreas.textContent = toBanglaNums(areas.length);
 
-    // Dynamic Chart rendering
     renderAgeChart(youthCount, totalCitizens);
     renderProfessionChart();
     renderBloodGroupDistribution();
-    
-    // Render the Table
-    renderTable();
+    renderVoterAreaCards(areas);
+
+    if (state.selectedAreaKey) {
+        const stillExists = areas.some(a => a.key === state.selectedAreaKey);
+        if (stillExists) {
+            renderAreaDetail();
+        } else {
+            closeAreaDetail();
+        }
+    }
 }
 
-// Age demographics indicator (youth proportion)
 function renderAgeChart(youthCount, total) {
     const percentage = total > 0 ? Math.round((youthCount / total) * 100) : 0;
     const fill = document.getElementById("age-progress-fill");
     const label = document.getElementById("age-progress-label");
-    
     if (fill && label) {
         fill.style.width = `${percentage}%`;
-        label.innerText = `${toBanglaNums(percentage)}% (${toBanglaNums(youthCount)} জন)`;
+        label.textContent = `${toBanglaNums(percentage)}% (${toBanglaNums(youthCount)} জন)`;
     }
 }
 
-// Professional CSS bar charts generator
 function renderProfessionChart() {
     const container = document.getElementById("profession-chart");
     if (!container) return;
 
-    // Calculate occupation frequencies
     const counts = {};
     state.citizens.forEach(c => {
         const occ = c.occupation || "অন্যান্য";
         counts[occ] = (counts[occ] || 0) + 1;
     });
 
-    // Clear previous
     container.innerHTML = "";
-
     const occupations = Object.keys(counts);
     if (occupations.length === 0) {
-        container.innerHTML = `<div class="no-data-state" style="padding: 2rem;"><p>কোনো তথ্য পাওয়া যায়নি</p></div>`;
+        container.innerHTML = `<div class="no-data-state" style="padding: 1.5rem; width: 100%;"><p>কোনো তথ্য পাওয়া যায়নি</p></div>`;
         return;
     }
 
     const maxCount = Math.max(...Object.values(counts));
-
     occupations.forEach(occ => {
         const count = counts[occ];
-        const heightPercent = maxCount > 0 ? (count / maxCount) * 80 : 0; // max 80% height
+        const heightPercent = maxCount > 0 ? (count / maxCount) * 85 : 0;
 
         const bar = document.createElement("div");
         bar.className = "bar-chart-bar";
-        bar.style.height = `${Math.max(heightPercent, 10)}%`; // minimum height for visibility
+        bar.style.height = `${Math.max(heightPercent, 10)}%`;
 
-        bar.innerHTML = `
-            <span class="bar-value">${toBanglaNums(count)}</span>
-            <span class="bar-label">${occ}</span>
-        `;
+        const valEl = document.createElement("span");
+        valEl.className = "bar-value";
+        valEl.textContent = toBanglaNums(count);
+
+        const lblEl = document.createElement("span");
+        lblEl.className = "bar-label";
+        lblEl.textContent = occ;
+
+        bar.appendChild(valEl);
+        bar.appendChild(lblEl);
         container.appendChild(bar);
     });
 }
 
-// Generate blood group stats distribution
 function renderBloodGroupDistribution() {
     const container = document.getElementById("blood-distribution");
     if (!container) return;
 
     const bloods = ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"];
     const counts = {};
-    bloods.forEach(b => counts[b] = 0);
+    bloods.forEach(b => (counts[b] = 0));
 
     state.citizens.forEach(c => {
-        if (c.bloodGroup && counts[c.bloodGroup] !== undefined) {
-            counts[c.bloodGroup]++;
-        }
+        if (c.bloodGroup && counts[c.bloodGroup] !== undefined) counts[c.bloodGroup]++;
     });
 
     container.innerHTML = "";
@@ -501,7 +472,7 @@ function renderBloodGroupDistribution() {
         item.className = "distribution-item";
         item.innerHTML = `
             <div class="dist-meta">
-                <span class="dist-label">${bg}</span>
+                <span class="dist-label">${escapeHtml(bg)}</span>
                 <span class="dist-value">${toBanglaNums(percentage)}% (${toBanglaNums(count)} জন)</span>
             </div>
             <div class="progress-bar-bg">
@@ -512,410 +483,1130 @@ function renderBloodGroupDistribution() {
     });
 }
 
-// Populate the Village Filter list dynamically
-function populateVillageFilter() {
-    const select = document.getElementById("filter-village");
-    if (!select) return;
+// =========================================================
+// Level 1: Voter Area Cards
+// =========================================================
+function renderVoterAreaCards(areasList) {
+    const grid = document.getElementById("voter-area-cards-grid");
+    const countEl = document.getElementById("area-cards-count");
+    if (!grid) return;
 
-    // Get unique villages
-    const villages = new Set();
-    state.citizens.forEach(c => {
-        if (c.village) villages.add(c.village.trim());
+    const allAreas = areasList || getVoterAreas();
+    const wardPref = state.searchPrefs.ward;
+    const genderPref = state.searchPrefs.gender;
+    const areas = allAreas.filter(a => {
+        const wardOk = !wardPref || a.ward === wardPref;
+        const genderOk = !genderPref || a.gender === genderPref;
+        return wardOk && genderOk;
     });
 
-    // Reset keeping first "সকল গ্রাম" option
-    select.innerHTML = '<option value="">সকল গ্রাম</option>';
-    
-    villages.forEach(v => {
-        const opt = document.createElement("option");
-        opt.value = v;
-        opt.innerText = v;
-        select.appendChild(opt);
+    const prefLabels = [];
+    if (wardPref) prefLabels.push(`ওয়ার্ড ${toBanglaNums(wardPref)}`);
+    if (genderPref) prefLabels.push(genderPref);
+    const prefix = prefLabels.length > 0 ? `${prefLabels.join(" • ")} — ` : "";
+
+    if (countEl) countEl.textContent = `${prefix}${toBanglaNums(areas.length)} টি ভোটার এলাকা`;
+    grid.innerHTML = "";
+
+    if (allAreas.length === 0) {
+        grid.innerHTML = `
+            <div class="card no-data-state" style="grid-column: 1 / -1;">
+                <div class="no-data-icon">
+                    <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline></svg>
+                </div>
+                <h3>এখনো কোনো ভোটার এলাকা যুক্ত হয়নি</h3>
+                <p>উপরে "নতুন নাগরিক" বাটনে ক্লিক করে PDF-এর ভোটার তথ্য যুক্ত করুন।</p>
+                <button type="button" class="btn-primary" onclick="openAddModal()">+ প্রথম ভোটার যুক্ত করুন</button>
+            </div>
+        `;
+        return;
+    }
+
+    if (areas.length === 0) {
+        grid.innerHTML = `
+            <div class="card no-data-state" style="grid-column: 1 / -1;">
+                <h3>নির্বাচিত ওয়ার্ড বা লিঙ্গে কোনো ভোটার এলাকা পাওয়া যায়নি</h3>
+                <p>উপরের সার্চ ফিল্টার থেকে ওয়ার্ড অথবা পুরুষ/মহিলা পরিবর্তন করে দেখুন।</p>
+                <button type="button" class="btn-secondary" onclick="clearPersistentSearchPrefs()">সকল ওয়ার্ড ও লিঙ্গ দেখুন</button>
+            </div>
+        `;
+        return;
+    }
+
+    areas.forEach(area => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "area-card";
+        btn.addEventListener("click", () => openAreaDetail(area.key));
+
+        const gClass = formatGenderBadgeClass(area.gender);
+        const pendingInArea = area.citizens.filter(c => c.approved === false).length;
+
+        btn.innerHTML = `
+            <div class="area-card-top">
+                <span class="area-card-code">এলাকা কোড: ${escapeHtml(area.code)}</span>
+                <span class="area-card-gender ${gClass}">${escapeHtml(area.gender)}</span>
+            </div>
+            <div class="area-card-title">${escapeHtml(area.name)}</div>
+            <div class="area-card-meta">
+                <span>ওয়ার্ড নং: <strong>${escapeHtml(area.ward === "—" ? "—" : toBanglaNums(area.ward))}</strong></span>
+                ${pendingInArea > 0 ? `<span style="color: var(--warning); font-weight: 600;">অপেক্ষমান: ${toBanglaNums(pendingInArea)}</span>` : ""}
+            </div>
+            <div class="area-card-footer">
+                <span class="area-card-count">মোট ভোটার: ${toBanglaNums(area.citizens.length)} জন</span>
+                <span class="area-card-cta">তালিকা দেখুন →</span>
+            </div>
+        `;
+        grid.appendChild(btn);
     });
 }
 
-// Table rendering with filtering and pagination
-function renderTable() {
-    const tbody = document.getElementById("citizen-table-body");
-    const countInfo = document.getElementById("table-count-info");
-    if (!tbody) return;
+function openAreaDetail(areaKey) {
+    state.selectedAreaKey = areaKey;
+    state.currentPage = 1;
+    state.filters.search = "";
+    state.filters.occupation = "";
+    state.filters.status = "all";
 
-    // Filter citizen list
-    const filtered = state.citizens.filter(c => {
-        const searchLower = state.filters.search.toLowerCase();
-        const matchesSearch = !searchLower || 
-            (c.nameBn && c.nameBn.toLowerCase().includes(searchLower)) ||
-            (c.nameEn && c.nameEn.toLowerCase().includes(searchLower)) ||
-            (c.nid && c.nid.includes(searchLower)) ||
-            (c.birthReg && c.birthReg.includes(searchLower)) ||
-            (c.mobile && c.mobile.includes(searchLower));
-
-        const matchesWard = !state.filters.ward || c.ward === state.filters.ward;
-        const matchesBlood = !state.filters.bloodGroup || c.bloodGroup === state.filters.bloodGroup;
-        const matchesOcc = !state.filters.occupation || c.occupation === state.filters.occupation;
-        const matchesVillage = !state.filters.village || c.village === state.filters.village;
-
-        return matchesSearch && matchesWard && matchesBlood && matchesOcc && matchesVillage;
+    const searchBox = document.getElementById("search-box");
+    const occSelect = document.getElementById("filter-occupation");
+    if (searchBox) searchBox.value = "";
+    if (occSelect) occSelect.value = "";
+    document.querySelectorAll(".seg-tab").forEach(btn => {
+        btn.classList.toggle("active", btn.dataset.status === "all");
     });
 
-    // Pagination calculations
+    const areasSection = document.getElementById("voter-areas-section");
+    const detailSection = document.getElementById("area-detail-section");
+    if (areasSection) areasSection.style.display = "none";
+    if (detailSection) detailSection.style.display = "block";
+
+    renderAreaDetail();
+    if (detailSection) {
+        detailSection.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+}
+
+function closeAreaDetail() {
+    state.selectedAreaKey = null;
+    const areasSection = document.getElementById("voter-areas-section");
+    const detailSection = document.getElementById("area-detail-section");
+    if (detailSection) detailSection.style.display = "none";
+    if (areasSection) areasSection.style.display = "block";
+    renderVoterAreaCards();
+}
+
+function setAreaViewMode(mode) {
+    state.viewMode = mode === "grid" ? "grid" : "table";
+    const btnTable = document.getElementById("btn-view-table");
+    const btnGrid = document.getElementById("btn-view-grid");
+    const tableWrap = document.getElementById("area-table-wrap");
+    const gridWrap = document.getElementById("voter-grid-container");
+
+    if (btnTable) btnTable.classList.toggle("active", state.viewMode === "table");
+    if (btnGrid) btnGrid.classList.toggle("active", state.viewMode === "grid");
+    if (tableWrap) tableWrap.style.display = state.viewMode === "table" ? "block" : "none";
+    if (gridWrap) gridWrap.style.display = state.viewMode === "grid" ? "grid" : "none";
+
+    renderAreaDetail();
+}
+
+function filterByStatus(status) {
+    state.filters.status = status;
+    state.currentPage = 1;
+    document.querySelectorAll(".seg-tab").forEach(btn => {
+        btn.classList.toggle("active", btn.dataset.status === status);
+    });
+
+    if (!state.selectedAreaKey && status === "pending") {
+        const pendingArea = getVoterAreas().find(a => a.citizens.some(c => c.approved === false));
+        if (pendingArea) {
+            openAreaDetail(pendingArea.key);
+            state.filters.status = "pending";
+            document.querySelectorAll(".seg-tab").forEach(btn => {
+                btn.classList.toggle("active", btn.dataset.status === "pending");
+            });
+        }
+    }
+
+    renderAreaDetail();
+}
+
+// =========================================================
+// Level 2: Render Selected Area (PDF-only Table & Grid Views)
+// =========================================================
+function renderAreaDetail() {
+    if (!state.selectedAreaKey) return;
+
+    const areas = getVoterAreas();
+    const area = areas.find(a => a.key === state.selectedAreaKey);
+    if (!area) return;
+
+    const titleEl = document.getElementById("selected-area-title");
+    const metaEl = document.getElementById("selected-area-meta");
+    if (titleEl) {
+        titleEl.textContent = `${area.name} (${area.gender})`;
+    }
+    if (metaEl) {
+        metaEl.textContent = `ভোটার এলাকা কোড: ${area.code} • ওয়ার্ড নং: ${area.ward === "—" ? "—" : toBanglaNums(area.ward)} • মোট ভোটার: ${toBanglaNums(area.citizens.length)} জন`;
+    }
+
+    const searchLower = state.filters.search.trim().toLowerCase();
+    const filtered = area.citizens.filter(c => {
+        const matchesSearch =
+            !searchLower ||
+            (c.serialNo && String(c.serialNo).toLowerCase().includes(searchLower)) ||
+            (c.voterNo && String(c.voterNo).toLowerCase().includes(searchLower)) ||
+            (c.nameBn && c.nameBn.toLowerCase().includes(searchLower)) ||
+            (c.nameEn && c.nameEn.toLowerCase().includes(searchLower)) ||
+            (c.fatherName && c.fatherName.toLowerCase().includes(searchLower)) ||
+            (c.motherName && c.motherName.toLowerCase().includes(searchLower)) ||
+            (c.address && c.address.toLowerCase().includes(searchLower));
+
+        const matchesOcc = !state.filters.occupation || c.occupation === state.filters.occupation;
+        const isApproved = c.approved !== false;
+        const matchesStatus =
+            state.filters.status === "all" ||
+            (state.filters.status === "approved" && isApproved) ||
+            (state.filters.status === "pending" && !isApproved);
+
+        return matchesSearch && matchesOcc && matchesStatus;
+    });
+
+    // Sort by serial number numerically when available
+    filtered.sort((a, b) => {
+        const toNum = v => {
+            if (!v) return Number.MAX_SAFE_INTEGER;
+            const en = String(v).replace(/[০-৯]/g, d => "০১২৩৪৫৬৭৮৯".indexOf(d));
+            const n = parseInt(en.replace(/\D/g, ""), 10);
+            return Number.isNaN(n) ? Number.MAX_SAFE_INTEGER : n;
+        };
+        return toNum(a.serialNo) - toNum(b.serialNo);
+    });
+
     const totalItems = filtered.length;
     const totalPages = Math.max(Math.ceil(totalItems / state.itemsPerPage), 1);
-    
-    if (state.currentPage > totalPages) {
-        state.currentPage = totalPages;
-    }
+    if (state.currentPage > totalPages) state.currentPage = totalPages;
 
     const startIndex = (state.currentPage - 1) * state.itemsPerPage;
     const endIndex = Math.min(startIndex + state.itemsPerPage, totalItems);
-    
     const paginated = filtered.slice(startIndex, endIndex);
 
-    // Clear body
+    const countInfo = document.getElementById("table-count-info");
+    const pageSummary = document.getElementById("table-page-summary");
+    if (countInfo) {
+        countInfo.textContent = totalItems === 0
+            ? "০ জন ভোটার"
+            : `মোট ${toBanglaNums(totalItems)} জনের মধ্যে ${toBanglaNums(startIndex + 1)}–${toBanglaNums(endIndex)}`;
+    }
+    if (pageSummary) {
+        pageSummary.textContent = `পৃষ্ঠা ${toBanglaNums(state.currentPage)} / ${toBanglaNums(totalPages)}`;
+    }
+
+    const tableWrap = document.getElementById("area-table-wrap");
+    const gridWrap = document.getElementById("voter-grid-container");
+    if (tableWrap) tableWrap.style.display = state.viewMode === "table" ? "block" : "none";
+    if (gridWrap) gridWrap.style.display = state.viewMode === "grid" ? "grid" : "none";
+
+    renderAreaTable(paginated, startIndex);
+    renderAreaGrid(paginated, startIndex);
+    renderPagination(state.currentPage, totalPages);
+}
+
+function buildActionButtons(c) {
+    const isAdmin = isAdminRole();
+    const isPanel = isPanelRole();
+    const isApproved = c.approved !== false;
+
+    const actionsDiv = document.createElement("div");
+    actionsDiv.className = "action-buttons";
+
+    const viewBtn = document.createElement("button");
+    viewBtn.type = "button";
+    viewBtn.className = "btn-table-action view";
+    viewBtn.title = "প্রোফাইল দেখুন";
+    viewBtn.innerHTML = `<svg viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>`;
+    viewBtn.addEventListener("click", () => viewProfile(c.id));
+    actionsDiv.appendChild(viewBtn);
+
+    if (isAdmin && !isApproved) {
+        const approveBtn = document.createElement("button");
+        approveBtn.type = "button";
+        approveBtn.className = "btn-table-action approve";
+        approveBtn.title = "অনুমোদন করুন";
+        approveBtn.innerHTML = `<svg viewBox="0 0 24 24"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>`;
+        approveBtn.addEventListener("click", () => approveCitizen(c.id));
+        actionsDiv.appendChild(approveBtn);
+    }
+
+    if (isPanel) {
+        const editBtn = document.createElement("button");
+        editBtn.type = "button";
+        editBtn.className = "btn-table-action edit";
+        editBtn.title = "সম্পাদনা";
+        editBtn.innerHTML = `<svg viewBox="0 0 24 24"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>`;
+        editBtn.addEventListener("click", () => openEditModal(c.id));
+        actionsDiv.appendChild(editBtn);
+    }
+
+    if (isAdmin) {
+        const delBtn = document.createElement("button");
+        delBtn.type = "button";
+        delBtn.className = "btn-table-action delete";
+        delBtn.title = "মুছে ফেলুন";
+        delBtn.innerHTML = `<svg viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path><line x1="10" y1="11" x2="10" y2="17"></line><line x1="14" y1="11" x2="14" y2="17"></line></svg>`;
+        delBtn.addEventListener("click", () => deleteCitizen(c.id));
+        actionsDiv.appendChild(delBtn);
+    }
+
+    return actionsDiv;
+}
+
+function renderAreaTable(rows, startIndex) {
+    const tbody = document.getElementById("citizen-table-body");
+    if (!tbody) return;
     tbody.innerHTML = "";
 
-    if (paginated.length === 0) {
+    if (rows.length === 0) {
         tbody.innerHTML = `
             <tr>
-                <td colspan="8">
+                <td colspan="9">
                     <div class="no-data-state">
-                        <div class="no-data-icon">
-                            <svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" fill="none"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
-                        </div>
-                        <h3>কোনো নাগরিকের তথ্য পাওয়া যায়নি</h3>
-                        <p>অনুগ্রহ করে তথ্য পরিবর্তন করুন অথবা নতুন নাগরিক যোগ করুন।</p>
+                        <h3>এই ফিল্টারে কোনো ভোটার পাওয়া যায়নি</h3>
+                        <p>অনুগ্রহ করে অনুসন্ধান শব্দ পরিবর্তন করুন।</p>
                     </div>
                 </td>
             </tr>
         `;
-        if (countInfo) countInfo.innerText = "০ জন নাগরিক";
-        renderPagination(1, 1);
         return;
     }
 
-    // Display page counts
-    if (countInfo) {
-        countInfo.innerText = `মোট ${toBanglaNums(totalItems)} জনের মধ্যে ${toBanglaNums(startIndex + 1)}-${toBanglaNums(endIndex)} নম্বর তথ্য দেখানো হচ্ছে`;
-    }
-
-    // Render table rows
-    paginated.forEach((c, index) => {
+    rows.forEach((c, index) => {
         const tr = document.createElement("tr");
-        const rowNum = startIndex + index + 1;
+        const serialText = c.serialNo ? c.serialNo : toBanglaNums(startIndex + index + 1);
+        const profileHref = `/profile?id=${encodeURIComponent(c.id)}`;
 
-        // Avatar label
-        const nameInitial = c.nameBn ? c.nameBn.trim().split(" ").pop().charAt(0) : "না";
+        const tdSerial = document.createElement("td");
+        tdSerial.className = "tabular-nums";
+        tdSerial.style.fontWeight = "700";
+        tdSerial.textContent = serialText;
 
-        const isAdmin = sessionStorage.getItem("admin_role") === "admin";
-        const isStaff = sessionStorage.getItem("admin_role") === "staff";
+        const tdVoterNo = document.createElement("td");
+        tdVoterNo.className = "tabular-nums";
+        tdVoterNo.textContent = c.voterNo || "—";
 
-        // Show edit button for both admin and staff
-        const editButton = (isAdmin || isStaff)
-            ? `<button class="btn-table-action edit" onclick="openEditModal('${c.id}')" title="সম্পাদনা">
-                   <svg viewBox="0 0 24 24"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>
-               </button>`
-            : '';
+        const tdName = document.createElement("td");
+        tdName.innerHTML = `<a href="${profileHref}" class="citizen-name-link" style="font-weight:700;">${escapeHtml(c.nameBn || "নামহীন")}</a>`;
 
-        // Show delete button only for admin
-        const deleteButton = isAdmin
-            ? `<button class="btn-table-action delete" onclick="deleteCitizen('${c.id}')" title="মুছে ফেলুন">
-                   <svg viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path><line x1="10" y1="11" x2="10" y2="17"></line><line x1="14" y1="11" x2="14" y2="17"></line></svg>
-               </button>`
-            : '';
+        const tdFather = document.createElement("td");
+        tdFather.textContent = c.fatherName || "—";
 
-        // Show approve button only for admin and if citizen is pending (not yet approved)
-        const isApproved = c.approved !== false;
-        const approveButton = (isAdmin && !isApproved)
-            ? `<button class="btn-table-action approve" onclick="approveCitizen('${c.id}')" title="অনুমোদন করুন">
-                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
-               </button>`
-            : '';
+        const tdMother = document.createElement("td");
+        tdMother.textContent = c.motherName || "—";
 
-        const statusBadge = isApproved 
-            ? `<span class="badge badge-success">যাচাইকৃত</span>` 
-            : `<span class="badge badge-warning">অপেক্ষমান</span>`;
+        const tdOcc = document.createElement("td");
+        tdOcc.textContent = c.occupation || "—";
 
-        tr.innerHTML = `
-            <td style="font-family: var(--font-english); font-weight: 500;">${toBanglaNums(rowNum)}</td>
-            <td>
-                <div class="avatar-cell">
-                    <div class="citizen-avatar">${nameInitial}</div>
-                    <div>
-                        <a href="profile.html?id=${c.id}" class="citizen-name-link" title="প্রোফাইল দেখুন">
-                            <div class="citizen-name">${c.nameBn}</div>
-                        </a>
-                        <div class="citizen-meta">${c.nameEn}</div>
-                    </div>
-                </div>
-            </td>
-            <td style="font-family: var(--font-english); font-weight: 500;">${toBanglaNums(c.nid || "N/A")}</td>
-            <td style="font-family: var(--font-english); font-weight: 500;">${toBanglaNums(c.mobile || "N/A")}</td>
-            <td>ওয়ার্ড নং ${toBanglaNums(c.ward)}, ${c.village}</td>
-            <td><span class="badge ${c.bloodGroup.includes('-') ? 'badge-danger' : 'badge-primary'}">${c.bloodGroup}</span></td>
-            <td>${c.occupation}</td>
-            <td>${statusBadge}</td>
-            <td>
-                <div class="action-buttons">
-                    <button class="btn-table-action view" onclick="viewProfile('${c.id}')" title="বিস্তারিত">
-                        <svg viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
-                    </button>
-                    ${approveButton}
-                    ${editButton}
-                    ${deleteButton}
-                </div>
-            </td>
-        `;
+        const tdDob = document.createElement("td");
+        tdDob.className = "tabular-nums";
+        tdDob.textContent = c.dob || "—";
+
+        const tdAddr = document.createElement("td");
+        tdAddr.textContent = formatDisplayAddress(c);
+
+        const tdActions = document.createElement("td");
+        tdActions.appendChild(buildActionButtons(c));
+
+        tr.append(tdSerial, tdVoterNo, tdName, tdFather, tdMother, tdOcc, tdDob, tdAddr, tdActions);
         tbody.appendChild(tr);
     });
-
-    renderPagination(state.currentPage, totalPages);
 }
 
-// Render Table Pagination buttons
+function renderAreaGrid(rows, startIndex) {
+    const grid = document.getElementById("voter-grid-container");
+    if (!grid) return;
+    grid.innerHTML = "";
+
+    if (rows.length === 0) {
+        grid.innerHTML = `
+            <div class="no-data-state" style="grid-column: 1 / -1;">
+                <h3>এই ফিল্টারে কোনো ভোটার পাওয়া যায়নি</h3>
+                <p>অনুগ্রহ করে অনুসন্ধান শব্দ পরিবর্তন করুন।</p>
+            </div>
+        `;
+        return;
+    }
+
+    rows.forEach((c, index) => {
+        const serialText = c.serialNo ? c.serialNo : toBanglaNums(startIndex + index + 1);
+        const profileHref = `/profile?id=${encodeURIComponent(c.id)}`;
+
+        const card = document.createElement("div");
+        card.className = "voter-card";
+
+        card.innerHTML = `
+            <div class="voter-card-top">
+                <span class="voter-serial">ক্রমিক নং: ${escapeHtml(serialText)}</span>
+                <span class="voter-no-value">${c.voterNo ? escapeHtml(c.voterNo) : "ভোটার নং নেই"}</span>
+            </div>
+            <a href="${profileHref}" class="voter-card-name">${escapeHtml(c.nameBn || "নামহীন")}</a>
+            <div class="voter-card-fields">
+                <div>পিতার নাম: <strong>${escapeHtml(c.fatherName || "—")}</strong></div>
+                <div>মাতার নাম: <strong>${escapeHtml(c.motherName || "—")}</strong></div>
+                <div>পেশা: <strong>${escapeHtml(c.occupation || "—")}</strong></div>
+                <div>জন্ম তারিখ: <strong class="tabular-nums">${escapeHtml(c.dob || "—")}</strong></div>
+                <div>ঠিকানা: <strong>${escapeHtml(formatDisplayAddress(c))}</strong></div>
+            </div>
+        `;
+
+        const footer = document.createElement("div");
+        footer.className = "voter-card-footer";
+        const statusSpan = document.createElement("span");
+        const isApproved = c.approved !== false;
+        statusSpan.className = `status-label ${isApproved ? "verified" : "pending"}`;
+        statusSpan.textContent = isApproved ? "যাচাইকৃত" : "অপেক্ষমান";
+
+        footer.appendChild(statusSpan);
+        footer.appendChild(buildActionButtons(c));
+        card.appendChild(footer);
+        grid.appendChild(card);
+    });
+}
+
 function renderPagination(current, total) {
     const container = document.getElementById("table-pagination");
     if (!container) return;
 
     container.innerHTML = "";
 
-    // Prev Button
     const prevBtn = document.createElement("button");
+    prevBtn.type = "button";
     prevBtn.className = "btn-page";
     prevBtn.innerHTML = "&laquo;";
     prevBtn.disabled = current === 1;
     prevBtn.onclick = () => {
         if (state.currentPage > 1) {
             state.currentPage--;
-            renderTable();
+            renderAreaDetail();
         }
     };
     container.appendChild(prevBtn);
 
-    // Page number buttons
     for (let i = 1; i <= total; i++) {
         const pBtn = document.createElement("button");
-        pBtn.className = `btn-page ${i === current ? 'active' : ''}`;
-        pBtn.innerText = toBanglaNums(i);
+        pBtn.type = "button";
+        pBtn.className = `btn-page ${i === current ? "active" : ""}`;
+        pBtn.textContent = toBanglaNums(i);
         pBtn.onclick = () => {
             state.currentPage = i;
-            renderTable();
+            renderAreaDetail();
         };
         container.appendChild(pBtn);
     }
 
-    // Next Button
     const nextBtn = document.createElement("button");
+    nextBtn.type = "button";
     nextBtn.className = "btn-page";
     nextBtn.innerHTML = "&raquo;";
     nextBtn.disabled = current === total;
     nextBtn.onclick = () => {
         if (state.currentPage < total) {
             state.currentPage++;
-            renderTable();
+            renderAreaDetail();
         }
     };
     container.appendChild(nextBtn);
 }
 
-// Setup App-wide UI Event Listeners
-function setupEventListeners() {
-    // Search listener
-    const search = document.getElementById("search-box");
-    if (search) {
-        search.addEventListener("input", (e) => {
-            state.filters.search = e.target.value;
-            state.currentPage = 1;
-            renderTable();
-        });
+// =========================================================
+// Persistent Ward + Gender + Name + Date of Birth Search
+// =========================================================
+const WARD_PREF_KEY = "union_voter_search_ward";
+const GENDER_PREF_KEY = "union_voter_search_gender";
+
+function loadPersistentSearchPrefs() {
+    try {
+        state.searchPrefs.ward = localStorage.getItem(WARD_PREF_KEY) || "";
+        state.searchPrefs.gender = localStorage.getItem(GENDER_PREF_KEY) || "";
+    } catch (e) {
+        state.searchPrefs.ward = "";
+        state.searchPrefs.gender = "";
     }
 
-    // Dropdown filters
-    const filterIds = ["filter-ward", "filter-blood", "filter-occupation", "filter-village"];
-    filterIds.forEach(id => {
-        const el = document.getElementById(id);
-        if (!el) return;
-        el.addEventListener("change", (e) => {
-            const filterKey = id.replace("filter-", "").replace("blood", "bloodGroup");
-            state.filters[filterKey] = e.target.value;
-            state.currentPage = 1;
-            renderTable();
-        });
-    });
+    const wardEl = document.getElementById("voter-search-ward");
+    const genderEl = document.getElementById("voter-search-gender");
+    if (wardEl) wardEl.value = state.searchPrefs.ward;
+    if (genderEl) genderEl.value = state.searchPrefs.gender;
+    updateActiveFilterIndicator();
+}
 
-    // Theme Toggle click
-    const themeBtn = document.getElementById("theme-toggle");
-    if (themeBtn) {
-        themeBtn.addEventListener("click", toggleTheme);
+function savePersistentSearchPrefs() {
+    try {
+        if (state.searchPrefs.ward) localStorage.setItem(WARD_PREF_KEY, state.searchPrefs.ward);
+        else localStorage.removeItem(WARD_PREF_KEY);
+
+        if (state.searchPrefs.gender) localStorage.setItem(GENDER_PREF_KEY, state.searchPrefs.gender);
+        else localStorage.removeItem(GENDER_PREF_KEY);
+    } catch (e) {
+        // ignore storage errors
     }
+    updateActiveFilterIndicator();
+}
 
-    // Modals open/close setup
-    const modalCloses = document.querySelectorAll(".modal-close, .btn-modal-close");
-    modalCloses.forEach(c => {
-        c.addEventListener("click", () => {
-            closeAllModals();
-        });
-    });
+function updateActiveFilterIndicator() {
+    const el = document.getElementById("active-filter-indicator");
+    if (!el) return;
+    const parts = [];
+    if (state.searchPrefs.ward) parts.push(`ওয়ার্ড ${toBanglaNums(state.searchPrefs.ward)}`);
+    if (state.searchPrefs.gender) parts.push(state.searchPrefs.gender);
 
-    // Close on overlay click
-    const modals = document.querySelectorAll(".modal");
-    modals.forEach(m => {
-        m.addEventListener("click", (e) => {
-            if (e.target === m) {
-                closeAllModals();
-            }
-        });
-    });
-
-    // Registration Form Submit Handler
-    const form = document.getElementById("citizen-form");
-    if (form) {
-        form.addEventListener("submit", handleFormSubmit);
+    if (parts.length > 0) {
+        el.textContent = `স্থায়ী ফিল্টার: ${parts.join(" • ")}`;
+        el.style.display = "inline-flex";
+    } else {
+        el.style.display = "none";
     }
 }
 
-// Close all active modals
-function closeAllModals() {
-    const modals = document.querySelectorAll(".modal");
-    modals.forEach(m => m.classList.remove("show"));
-    state.currentEditingId = null;
-    document.getElementById("citizen-form").reset();
+function clearPersistentSearchPrefs() {
+    state.searchPrefs.ward = "";
+    state.searchPrefs.gender = "";
+    const wardEl = document.getElementById("voter-search-ward");
+    const genderEl = document.getElementById("voter-search-gender");
+    if (wardEl) wardEl.value = "";
+    if (genderEl) genderEl.value = "";
+    savePersistentSearchPrefs();
+    renderVoterAreaCards();
+    const wrap = document.getElementById("voter-search-results-wrap");
+    if (wrap && wrap.style.display !== "none") {
+        handleVoterSearch();
+    }
 }
 
-// Open registration modal in Add mode
-function openAddModal() {
-    const role = sessionStorage.getItem("admin_role");
-    if (role !== "admin" && role !== "staff") {
-        showToast("নতুন নাগরিক নিবন্ধন করতে অনুগ্রহ করে লগইন করুন!", "error");
+function handleVoterSearch(e) {
+    if (e) e.preventDefault();
+    const wardEl = document.getElementById("voter-search-ward");
+    const genderEl = document.getElementById("voter-search-gender");
+    const nameInput = document.getElementById("voter-search-name");
+    const dobInput = document.getElementById("voter-search-dob");
+    const wrap = document.getElementById("voter-search-results-wrap");
+    const countEl = document.getElementById("voter-search-count");
+    const grid = document.getElementById("voter-search-results");
+
+    if (!wrap || !grid) return;
+
+    const queryWard = wardEl ? wardEl.value.trim() : state.searchPrefs.ward;
+    const queryGender = genderEl ? genderEl.value.trim() : state.searchPrefs.gender;
+    const queryName = normalizeText(nameInput ? nameInput.value : "");
+    const queryDob = dobInput ? dobInput.value.trim() : "";
+
+    // Keep ward & gender synced & persisted on every search
+    state.searchPrefs.ward = queryWard;
+    state.searchPrefs.gender = queryGender;
+    savePersistentSearchPrefs();
+    renderVoterAreaCards();
+
+    if (!queryName && !queryDob && !queryWard && !queryGender) {
+        showToast("অনুগ্রহ করে নাম, জন্ম তারিখ, ওয়ার্ড অথবা লিঙ্গ নির্বাচন করুন।", "info");
+        wrap.style.display = "none";
         return;
     }
-    document.getElementById("modal-form-title").innerText = "নতুন নাগরিক নিবন্ধন";
-    document.getElementById("citizen-form").reset();
+
+    const matches = state.citizens.filter(c => {
+        const wardOk = !queryWard || (c.ward && c.ward.trim() === queryWard);
+        const genderOk = !queryGender || (c.gender && c.gender.trim() === queryGender);
+        const fullName = normalizeText(`${c.nameBn || ""} ${c.nameEn || ""}`);
+        const nameOk = !queryName || fullName.includes(queryName);
+        const dobOk = !queryDob || (c.dob && c.dob.trim() === queryDob);
+        return wardOk && genderOk && nameOk && dobOk;
+    });
+
+    wrap.style.display = "block";
+    grid.innerHTML = "";
+    const filterSummary = [];
+    if (queryWard) filterSummary.push(`ওয়ার্ড ${toBanglaNums(queryWard)}`);
+    if (queryGender) filterSummary.push(queryGender);
+    const suffix = filterSummary.length > 0 ? ` (${filterSummary.join(", ")})` : "";
+    if (countEl) {
+        countEl.textContent = matches.length === 0
+            ? `কোনো ভোটার পাওয়া যায়নি${suffix}`
+            : `মোট ${toBanglaNums(matches.length)} জন ভোটার পাওয়া গেছে${suffix}`;
+    }
+
+    if (matches.length === 0) {
+        grid.innerHTML = `
+            <div class="no-data-state" style="grid-column: 1 / -1; padding: 1.75rem;">
+                <h3>কোনো মিল পাওয়া যায়নি</h3>
+                <p>সঠিক নাম অথবা জন্ম তারিখ দিয়ে আবার চেষ্টা করুন।</p>
+            </div>
+        `;
+        return;
+    }
+
+    matches.forEach(c => {
+        const areaCode = (c.voterAreaCode || "—").trim();
+        const areaName = (c.voterAreaName || c.village || "অনির্ধারিত এলাকা").trim();
+        const ward = c.ward ? toBanglaNums(c.ward) : "—";
+        const gender = c.gender || "অনির্ধারিত";
+        const gClass = formatGenderBadgeClass(gender);
+        const areaKey = getCitizenAreaKey(c);
+
+        const card = document.createElement("div");
+        card.className = "search-result-area-card";
+        card.innerHTML = `
+            <div class="result-area-top">
+                <div>
+                    <div class="result-area-title">${escapeHtml(areaName)}</div>
+                    <div class="result-area-sub">ভোটার এলাকা কোড: <strong class="tabular-nums">${escapeHtml(areaCode)}</strong> • ওয়ার্ড নং: <strong>${escapeHtml(ward)}</strong></div>
+                </div>
+                <span class="area-card-gender ${gClass}">${escapeHtml(gender)}</span>
+            </div>
+            <div class="result-highlight-nums">
+                <div class="highlight-num-box">
+                    <span class="highlight-num-label">ক্রমিক নং (Serial)</span>
+                    <span class="highlight-num-value">${escapeHtml(c.serialNo || "—")}</span>
+                </div>
+                <div class="highlight-num-box">
+                    <span class="highlight-num-label">ভোটার নম্বর (Voter No)</span>
+                    <span class="highlight-num-value">${escapeHtml(c.voterNo || "—")}</span>
+                </div>
+            </div>
+            <div class="voter-card-fields">
+                <div>নাম: <strong>${escapeHtml(c.nameBn || "—")}</strong></div>
+                <div>পিতার নাম: <strong>${escapeHtml(c.fatherName || "—")}</strong></div>
+                <div>মাতার নাম: <strong>${escapeHtml(c.motherName || "—")}</strong></div>
+                <div>জন্ম তারিখ: <strong class="tabular-nums">${escapeHtml(c.dob || "—")}</strong> • পেশা: <strong>${escapeHtml(c.occupation || "—")}</strong></div>
+                <div>ঠিকানা: <strong>${escapeHtml(formatDisplayAddress(c))}</strong></div>
+            </div>
+        `;
+
+        const actions = document.createElement("div");
+        actions.className = "voter-card-footer";
+
+        const openAreaBtn = document.createElement("button");
+        openAreaBtn.type = "button";
+        openAreaBtn.className = "btn-secondary btn-small";
+        openAreaBtn.textContent = "এলাকার সম্পূর্ণ তালিকা";
+        openAreaBtn.addEventListener("click", () => openAreaDetail(areaKey));
+
+        const profileLink = document.createElement("a");
+        profileLink.href = `/profile?id=${encodeURIComponent(c.id)}`;
+        profileLink.className = "btn-primary btn-small";
+        profileLink.textContent = "পূর্ণ প্রোফাইল";
+
+        actions.append(openAreaBtn, profileLink);
+        card.appendChild(actions);
+        grid.appendChild(card);
+    });
+}
+
+function resetVoterSearch() {
+    // Only reset Name & DOB — keep selected Ward and Gender persisted!
+    const nameInput = document.getElementById("voter-search-name");
+    const dobInput = document.getElementById("voter-search-dob");
+    const wrap = document.getElementById("voter-search-results-wrap");
+    if (nameInput) nameInput.value = "";
+    if (dobInput) dobInput.value = "";
+    if (wrap) wrap.style.display = "none";
+    if (nameInput) nameInput.focus();
+}
+
+// =========================================================
+// Event Listeners & 4-Step Wizard Navigation
+// =========================================================
+function setupEventListeners() {
+    const wardSearchEl = document.getElementById("voter-search-ward");
+    if (wardSearchEl) {
+        wardSearchEl.addEventListener("change", e => {
+            state.searchPrefs.ward = e.target.value.trim();
+            savePersistentSearchPrefs();
+            renderVoterAreaCards();
+            const wrap = document.getElementById("voter-search-results-wrap");
+            const nameVal = (document.getElementById("voter-search-name")?.value || "").trim();
+            const dobVal = (document.getElementById("voter-search-dob")?.value || "").trim();
+            if ((wrap && wrap.style.display !== "none") || nameVal || dobVal) {
+                handleVoterSearch();
+            }
+        });
+    }
+
+    const genderSearchEl = document.getElementById("voter-search-gender");
+    if (genderSearchEl) {
+        genderSearchEl.addEventListener("change", e => {
+            state.searchPrefs.gender = e.target.value.trim();
+            savePersistentSearchPrefs();
+            renderVoterAreaCards();
+            const wrap = document.getElementById("voter-search-results-wrap");
+            const nameVal = (document.getElementById("voter-search-name")?.value || "").trim();
+            const dobVal = (document.getElementById("voter-search-dob")?.value || "").trim();
+            if ((wrap && wrap.style.display !== "none") || nameVal || dobVal) {
+                handleVoterSearch();
+            }
+        });
+    }
+
+    const search = document.getElementById("search-box");
+    if (search) {
+        search.addEventListener("input", e => {
+            state.filters.search = e.target.value;
+            state.currentPage = 1;
+            renderAreaDetail();
+        });
+    }
+
+    const occ = document.getElementById("filter-occupation");
+    if (occ) {
+        occ.addEventListener("change", e => {
+            state.filters.occupation = e.target.value;
+            state.currentPage = 1;
+            renderAreaDetail();
+        });
+    }
+
+    const themeBtn = document.getElementById("theme-toggle");
+    if (themeBtn) themeBtn.addEventListener("click", toggleTheme);
+
+    document.querySelectorAll(".modal-close, .btn-modal-close").forEach(btn => {
+        btn.addEventListener("click", closeAllModals);
+    });
+
+    document.querySelectorAll(".modal").forEach(m => {
+        m.addEventListener("click", e => {
+            if (e.target === m) closeAllModals();
+        });
+    });
+
+    // Modal wizard tabs
+    document.querySelectorAll(".modal-tab-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+            const stepNum = parseInt(btn.dataset.step || "1", 10);
+            goToModalStep(stepNum);
+        });
+    });
+
+    const form = document.getElementById("citizen-form");
+    if (form) form.addEventListener("submit", handleFormSubmit);
+}
+
+function goToModalStep(stepNum) {
+    const clamped = Math.max(1, Math.min(4, stepNum));
+    state.currentStep = clamped;
+    const targetTabId = WIZARD_TABS[clamped - 1];
+
+    document.querySelectorAll(".modal-tab-btn").forEach(b => {
+        b.classList.toggle("active", b.dataset.tab === targetTabId);
+    });
+    document.querySelectorAll(".modal-tab-pane").forEach(p => {
+        p.classList.toggle("active", p.id === targetTabId);
+    });
+
+    const badge = document.getElementById("modal-step-badge");
+    const hint = document.getElementById("wizard-hint");
+    const prevBtn = document.getElementById("btn-wizard-prev");
+    const nextBtn = document.getElementById("btn-wizard-next");
+    const saveNowBtn = document.getElementById("btn-wizard-save-now");
+    const submitBtn = document.getElementById("btn-wizard-submit");
+
+    if (badge) badge.textContent = `ধাপ ${toBanglaNums(clamped)} / ৪`;
+    if (hint) hint.textContent = WIZARD_HINTS[clamped - 1] || "";
+    if (prevBtn) prevBtn.style.display = clamped > 1 ? "inline-flex" : "none";
+    if (nextBtn) nextBtn.style.display = clamped < 4 ? "inline-flex" : "none";
+    if (saveNowBtn) saveNowBtn.style.display = clamped < 4 ? "inline-flex" : "none";
+    if (submitBtn) submitBtn.style.display = clamped === 4 ? "inline-flex" : "none";
+
+    // Scroll modal body back to top on step change
+    const modalBody = document.querySelector("#form-modal .modal-body");
+    if (modalBody) modalBody.scrollTop = 0;
+}
+
+function nextModalStep() {
+    if (state.currentStep === 1) {
+        const nameBn = getInputVal("c-nameBn");
+        if (!nameBn) {
+            showToast("পরবর্তী ধাপে যেতে অন্তত ভোটারের নাম (বাংলা) লিখুন।", "error");
+            const el = document.getElementById("c-nameBn");
+            if (el) el.focus();
+            return;
+        }
+    }
+    goToModalStep(state.currentStep + 1);
+}
+
+function prevModalStep() {
+    goToModalStep(state.currentStep - 1);
+}
+
+function resetMediaState() {
+    state.media = {
+        photoUrl: "",
+        nidFrontUrl: "",
+        nidBackUrl: "",
+        birthCertUrl: "",
+        signatureUrl: ""
+    };
+    MEDIA_SLOTS.forEach(slot => {
+        renderMediaPreview(slot, "");
+        const input = document.getElementById(`file-${slot}`);
+        if (input) input.value = "";
+    });
+}
+
+function renderMediaPreview(slot, dataUrl) {
+    const box = document.getElementById(`preview-${slot}`);
+    if (!box) return;
+    const safeUrl = safeImageUrl(dataUrl);
+    if (safeUrl) {
+        box.innerHTML = `<img src="${escapeHtml(safeUrl)}" alt="${escapeHtml(slot)}" referrerpolicy="no-referrer">`;
+    } else {
+        box.textContent = "কোনো ছবি নির্বাচন করা হয়নি";
+    }
+}
+
+function clearMediaSlot(slot) {
+    state.media[`${slot}Url`] = "";
+    renderMediaPreview(slot, "");
+    const input = document.getElementById(`file-${slot}`);
+    if (input) input.value = "";
+}
+
+// Client-side Canvas Compression
+function handleImageUpload(event, slot) {
+    const file = event.target.files && event.target.files[0];
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+        showToast("অনুগ্রহ করে একটি বৈধ ছবি (JPG/PNG/WebP) নির্বাচন করুন।", "error");
+        event.target.value = "";
+        return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = e => {
+        const img = new Image();
+        img.onload = () => {
+            const maxDim = slot === "photo" || slot === "signature" ? 360 : 560;
+            let width = img.width;
+            let height = img.height;
+            if (width > maxDim || height > maxDim) {
+                if (width >= height) {
+                    height = Math.round((height * maxDim) / width);
+                    width = maxDim;
+                } else {
+                    width = Math.round((width * maxDim) / height);
+                    height = maxDim;
+                }
+            }
+            const canvas = document.createElement("canvas");
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext("2d");
+            ctx.fillStyle = "#ffffff";
+            ctx.fillRect(0, 0, width, height);
+            ctx.drawImage(img, 0, 0, width, height);
+            const compressed = canvas.toDataURL("image/jpeg", 0.72);
+            state.media[`${slot}Url`] = compressed;
+            renderMediaPreview(slot, compressed);
+            showToast("ছবি যুক্ত হয়েছে। সংরক্ষণ করতে 'সংরক্ষণ করুন' বাটনে ক্লিক করুন।", "info");
+        };
+        img.onerror = () => showToast("ছবিটি পড়া যায়নি।", "error");
+        img.src = e.target.result;
+    };
+    reader.readAsDataURL(file);
+}
+
+// PDF Import Modal
+function openPdfImportModal() {
+    const modal = document.getElementById("pdf-import-modal");
+    if (!modal) return;
+    const preview = document.getElementById("pdf-file-preview");
+    const input = document.getElementById("pdf-file-input");
+    if (preview) preview.style.display = "none";
+    if (input) input.value = "";
+    modal.classList.add("show");
+}
+
+function handlePdfFileSelect(event) {
+    const file = event.target.files && event.target.files[0];
+    if (!file) return;
+    if (!file.name.toLowerCase().endsWith(".pdf")) {
+        showToast("অনুগ্রহ করে একটি .pdf ফাইল নির্বাচন করুন।", "error");
+        event.target.value = "";
+        return;
+    }
+    const nameEl = document.getElementById("pdf-file-name");
+    const sizeEl = document.getElementById("pdf-file-size");
+    const preview = document.getElementById("pdf-file-preview");
+    if (nameEl) nameEl.textContent = file.name;
+    if (sizeEl) {
+        const kb = file.size / 1024;
+        sizeEl.textContent = kb > 1024 ? `${(kb / 1024).toFixed(2)} MB` : `${Math.round(kb)} KB`;
+    }
+    if (preview) preview.style.display = "block";
+    showToast("PDF ফাইল নির্বাচিত হয়েছে। ডাটাবেস যুক্ত হলে ইমপোর্ট চালু হবে।", "info");
+}
+
+function closeAllModals() {
+    document.querySelectorAll(".modal").forEach(m => m.classList.remove("show"));
     state.currentEditingId = null;
+    const form = document.getElementById("citizen-form");
+    if (form) form.reset();
+    resetMediaState();
+    goToModalStep(1);
+}
+
+function setInputVal(id, value) {
+    const el = document.getElementById(id);
+    if (el) el.value = value !== undefined && value !== null ? value : "";
+}
+
+function getInputVal(id) {
+    const el = document.getElementById(id);
+    return el ? el.value.trim() : "";
+}
+
+function openAddModal() {
+    if (!isPanelRole()) {
+        showToast("নতুন নাগরিক নিবন্ধন করতে লগইন করুন!", "error");
+        return;
+    }
+    const form = document.getElementById("citizen-form");
+    if (!form) {
+        window.location.href = "/citizens?action=new";
+        return;
+    }
+    document.getElementById("modal-form-title").textContent = "নতুন নাগরিক নিবন্ধন";
+    form.reset();
+    setInputVal("c-nationality", "বাংলাদেশী");
+    setInputVal("c-role", "citizen");
+
+    // Pre-fill voter area context if user is inside an area card view
+    if (state.selectedAreaKey) {
+        const area = getVoterAreas().find(a => a.key === state.selectedAreaKey);
+        if (area) {
+            if (area.code !== "—") setInputVal("c-voterAreaCode", area.code);
+            if (area.name !== "অনির্ধারিত এলাকা") setInputVal("c-voterAreaName", area.name);
+            if (area.ward !== "—") setInputVal("c-ward", area.ward);
+            if (area.gender === "পুরুষ" || area.gender === "মহিলা") setInputVal("c-gender", area.gender);
+        }
+    }
+
+    state.currentEditingId = null;
+    resetMediaState();
+    goToModalStep(1);
     document.getElementById("form-modal").classList.add("show");
 }
 
-// Open registration modal in Edit mode
 function openEditModal(id) {
-    const role = sessionStorage.getItem("admin_role");
-    if (role !== "admin" && role !== "staff") {
-        showToast("নাগরিক তথ্য সম্পাদন করতে অনুগ্রহ করে লগইন করুন!", "error");
+    if (!isPanelRole()) {
+        showToast("নাগরিক তথ্য সম্পাদন করতে লগইন করুন!", "error");
         return;
     }
     const citizen = state.citizens.find(c => c.id === id);
     if (!citizen) return;
 
     state.currentEditingId = id;
-    document.getElementById("modal-form-title").innerText = "নাগরিক তথ্য সম্পাদন";
+    document.getElementById("modal-form-title").textContent = "নাগরিক তথ্য সম্পাদন";
 
-    // Populate form inputs
-    document.getElementById("c-nameBn").value = citizen.nameBn || "";
-    document.getElementById("c-nameEn").value = citizen.nameEn || "";
-    document.getElementById("c-fatherName").value = citizen.fatherName || "";
-    document.getElementById("c-motherName").value = citizen.motherName || "";
-    document.getElementById("c-nid").value = citizen.nid || "";
-    document.getElementById("c-birthReg").value = citizen.birthReg || "";
-    document.getElementById("c-mobile").value = citizen.mobile || "";
-    document.getElementById("c-dob").value = citizen.dob || "";
-    document.getElementById("c-gender").value = citizen.gender || "";
-    document.getElementById("c-blood").value = citizen.bloodGroup || "";
-    document.getElementById("c-ward").value = citizen.ward || "";
-    document.getElementById("c-village").value = citizen.village || "";
-    document.getElementById("c-holding").value = citizen.holding || "";
-    document.getElementById("c-occupation").value = citizen.occupation || "";
-    document.getElementById("c-marital").value = citizen.maritalStatus || "";
-    document.getElementById("c-familyHead").value = citizen.familyHead || "";
-    document.getElementById("c-welfare").value = citizen.socialWelfare || "";
+    // Step 1: PDF fields
+    setInputVal("c-voterAreaCode", citizen.voterAreaCode);
+    setInputVal("c-voterAreaName", citizen.voterAreaName || citizen.village);
+    setInputVal("c-ward", citizen.ward || "১");
+    setInputVal("c-gender", citizen.gender || "পুরুষ");
+    setInputVal("c-serialNo", citizen.serialNo);
+    setInputVal("c-voterNo", citizen.voterNo);
+    setInputVal("c-nameBn", citizen.nameBn);
+    setInputVal("c-dob", citizen.dob);
+    setInputVal("c-fatherName", citizen.fatherName);
+    setInputVal("c-motherName", citizen.motherName);
+    setInputVal("c-occupation", citizen.occupation || "কৃষিজীবী");
+    setInputVal("c-address", citizen.address);
 
-    // Show modal
+    // Step 2: Optional contact & address
+    setInputVal("c-mobile", citizen.mobile);
+    setInputVal("c-altMobile", citizen.altMobile);
+    setInputVal("c-email", citizen.email);
+    setInputVal("c-division", citizen.division);
+    setInputVal("c-district", citizen.district);
+    setInputVal("c-upazila", citizen.upazila);
+    setInputVal("c-unionName", citizen.unionName);
+    setInputVal("c-postOffice", citizen.postOffice);
+    setInputVal("c-postcode", citizen.postcode);
+    setInputVal("c-village", citizen.village);
+    setInputVal("c-holding", citizen.holding);
+    setInputVal("c-permanentAddress", citizen.permanentAddress);
+
+    // Step 3: Optional identity, role, family & welfare
+    setInputVal("c-nameEn", citizen.nameEn);
+    setInputVal("c-nid", citizen.nid);
+    setInputVal("c-smartNid", citizen.smartNid);
+    setInputVal("c-birthReg", citizen.birthReg);
+    setInputVal("c-passportNo", citizen.passportNo);
+    setInputVal("c-tinNo", citizen.tinNo);
+    setInputVal("c-spouseName", citizen.spouseName);
+    setInputVal("c-marital", citizen.maritalStatus || "বিবাহিত");
+    setInputVal("c-blood", citizen.bloodGroup || "");
+    setInputVal("c-religion", citizen.religion || "ইসলাম");
+    setInputVal("c-birthPlace", citizen.birthPlace);
+    setInputVal("c-education", citizen.education);
+    setInputVal("c-nationality", citizen.nationality || "বাংলাদেশী");
+    setInputVal("c-disability", citizen.disability);
+    setInputVal("c-role", citizen.role === "admin" ? "admin" : (citizen.role === "co_admin" || citizen.role === "staff" ? "co_admin" : "citizen"));
+    setInputVal("c-familyHead", citizen.familyHead);
+    setInputVal("c-familyMembersCount", citizen.familyMembersCount);
+    setInputVal("c-welfare", citizen.socialWelfare || "None");
+    setInputVal("c-allowanceCardNo", citizen.allowanceCardNo);
+    setInputVal("c-notes", citizen.notes);
+
+    // Step 4: Media
+    state.media = {
+        photoUrl: citizen.photoUrl || "",
+        nidFrontUrl: citizen.nidFrontUrl || "",
+        nidBackUrl: citizen.nidBackUrl || "",
+        birthCertUrl: citizen.birthCertUrl || "",
+        signatureUrl: citizen.signatureUrl || ""
+    };
+    MEDIA_SLOTS.forEach(slot => renderMediaPreview(slot, state.media[`${slot}Url`]));
+
+    goToModalStep(1);
     document.getElementById("form-modal").classList.add("show");
 }
 
-// Form Validation and submission handler
 async function handleFormSubmit(e) {
     e.preventDefault();
-    const role = sessionStorage.getItem("admin_role");
-    if (role !== "admin" && role !== "staff") {
-        showToast("তথ্য সংরক্ষণ করতে অনুগ্রহ করে লগইন করুন!", "error");
+    if (!isPanelRole()) {
+        showToast("তথ্য সংরক্ষণ করতে লগইন করুন!", "error");
         return;
     }
 
-    const nameBn = document.getElementById("c-nameBn").value.trim();
-    const nameEn = document.getElementById("c-nameEn").value.trim();
-    const fatherName = document.getElementById("c-fatherName").value.trim();
-    const motherName = document.getElementById("c-motherName").value.trim();
-    const nid = document.getElementById("c-nid").value.trim();
-    const birthReg = document.getElementById("c-birthReg").value.trim();
-    const mobile = document.getElementById("c-mobile").value.trim();
-    const dob = document.getElementById("c-dob").value;
-    const gender = document.getElementById("c-gender").value;
-    const bloodGroup = document.getElementById("c-blood").value;
-    const ward = document.getElementById("c-ward").value;
-    const village = document.getElementById("c-village").value.trim();
-    const holding = document.getElementById("c-holding").value.trim();
-    const occupation = document.getElementById("c-occupation").value;
-    const maritalStatus = document.getElementById("c-marital").value;
-    const familyHead = document.getElementById("c-familyHead").value.trim();
-    const socialWelfare = document.getElementById("c-welfare").value;
+    const voterAreaName = getInputVal("c-voterAreaName");
+    const village = getInputVal("c-village") || voterAreaName;
 
-    // Standard validation
-    if (!nameBn || !mobile || !ward || !village || !fatherName || !motherName) {
-        showToast("অনুগ্রহ করে তারকাচিহ্নিত (*) আবশ্যিক ক্ষেত্রগুলো পূরণ করুন!", "error");
+    const record = {
+        voterAreaCode: getInputVal("c-voterAreaCode"),
+        voterAreaName: voterAreaName || village,
+        ward: getInputVal("c-ward"),
+        gender: getInputVal("c-gender") || "পুরুষ",
+        serialNo: getInputVal("c-serialNo"),
+        voterNo: getInputVal("c-voterNo"),
+        nameBn: getInputVal("c-nameBn"),
+        dob: getInputVal("c-dob"),
+        fatherName: getInputVal("c-fatherName"),
+        motherName: getInputVal("c-motherName"),
+        occupation: getInputVal("c-occupation"),
+        address: getInputVal("c-address"),
+        mobile: getInputVal("c-mobile"),
+        altMobile: getInputVal("c-altMobile"),
+        email: getInputVal("c-email"),
+        division: getInputVal("c-division"),
+        district: getInputVal("c-district"),
+        upazila: getInputVal("c-upazila"),
+        unionName: getInputVal("c-unionName"),
+        postOffice: getInputVal("c-postOffice"),
+        postcode: getInputVal("c-postcode"),
+        village: village,
+        holding: getInputVal("c-holding"),
+        permanentAddress: getInputVal("c-permanentAddress"),
+        nameEn: getInputVal("c-nameEn"),
+        nid: getInputVal("c-nid"),
+        smartNid: getInputVal("c-smartNid"),
+        birthReg: getInputVal("c-birthReg"),
+        passportNo: getInputVal("c-passportNo"),
+        tinNo: getInputVal("c-tinNo"),
+        spouseName: getInputVal("c-spouseName"),
+        maritalStatus: getInputVal("c-marital"),
+        bloodGroup: getInputVal("c-blood"),
+        religion: getInputVal("c-religion"),
+        birthPlace: getInputVal("c-birthPlace"),
+        education: getInputVal("c-education"),
+        nationality: getInputVal("c-nationality") || "বাংলাদেশী",
+        disability: getInputVal("c-disability"),
+        familyHead: getInputVal("c-familyHead"),
+        familyMembersCount: getInputVal("c-familyMembersCount"),
+        socialWelfare: getInputVal("c-welfare") || "None",
+        allowanceCardNo: getInputVal("c-allowanceCardNo"),
+        notes: getInputVal("c-notes"),
+        photoUrl: state.media.photoUrl,
+        nidFrontUrl: state.media.nidFrontUrl,
+        nidBackUrl: state.media.nidBackUrl,
+        birthCertUrl: state.media.birthCertUrl,
+        signatureUrl: state.media.signatureUrl
+    };
+
+    if (isAdminRole()) {
+        record.role = getInputVal("c-role") || "citizen";
+    }
+
+    if (!record.nameBn) {
+        goToModalStep(1);
+        showToast("অনুগ্রহ করে অন্তত ভোটারের নাম (বাংলা) লিখুন।", "error");
         return;
     }
 
-    if (nid && nid.length !== 10 && nid.length !== 17) {
-        showToast("এনআইডি ১০ অথবা ১৭ ডিজিটের হতে হবে!", "error");
+    if (record.nid && record.nid.length !== 10 && record.nid.length !== 17) {
+        goToModalStep(3);
+        showToast("এনআইডি নম্বর ১০ অথবা ১৭ ডিজিটের হতে হবে।", "error");
         return;
     }
 
-    if (birthReg && birthReg.length !== 17) {
-        showToast("জন্ম নিবন্ধন নম্বর ১৭ ডিজিটের হতে হবে!", "error");
+    if (record.birthReg && record.birthReg.length !== 17) {
+        goToModalStep(3);
+        showToast("জন্ম নিবন্ধন নম্বর ১৭ ডিজিটের হতে হবে।", "error");
         return;
     }
 
-    if (mobile.length !== 11 || !mobile.startsWith("01")) {
-        showToast("সঠিক মোবাইল নম্বর (১১ ডিজিট) প্রদান করুন!", "error");
+    if (record.mobile && (record.mobile.length !== 11 || !record.mobile.startsWith("01"))) {
+        goToModalStep(2);
+        showToast("সঠিক মোবাইল নম্বর (১১ ডিজিট, 01 দিয়ে শুরু) দিন।", "error");
         return;
     }
 
-    if (state.currentEditingId) {
-        // Edit Citizen Info
-        const index = state.citizens.findIndex(c => c.id === state.currentEditingId);
+    const previousState = [...state.citizens];
+    const isAdmin = isAdminRole();
+    const editingId = state.currentEditingId;
+
+    if (editingId) {
+        const index = state.citizens.findIndex(c => c.id === editingId);
         if (index !== -1) {
-            const previousApproved = state.citizens[index].approved;
+            const prev = state.citizens[index];
             state.citizens[index] = {
-                id: state.currentEditingId,
-                nameBn, nameEn, fatherName, motherName, nid, birthReg, mobile, dob, gender,
-                bloodGroup, ward, village, holding, occupation,
-                maritalStatus, familyHead, socialWelfare,
-                // Admin editing preserves or verifies; Staff editing resets to pending
-                approved: role === "admin" ? (previousApproved !== false) : false
+                ...prev,
+                ...record,
+                id: editingId,
+                role: isAdmin ? (record.role || prev.role || "citizen") : (prev.role || "citizen"),
+                approved: isAdmin ? prev.approved !== false : false
             };
-            showToast(role === "admin" ? "নাগরিকের তথ্য সফলভাবে আপডেট করা হয়েছে।" : "নাগরিকের তথ্য আপডেট করে খসড়া হিসেবে সংরক্ষণ করা হয়েছে (অনুমোদনের অপেক্ষায়)।", "success");
         }
     } else {
-        // New Citizen Registration
-        const newCitizen = {
+        state.citizens.push({
             id: "citizen-" + Date.now(),
-            nameBn, nameEn, fatherName, motherName, nid, birthReg, mobile, dob, gender,
-            bloodGroup, ward, village, holding, occupation,
-            maritalStatus, familyHead, socialWelfare,
-            // Admin registered is approved automatically; Staff registered needs approval
-            approved: role === "admin" ? true : false
-        };
-        state.citizens.push(newCitizen);
-        showToast(role === "admin" ? "নতুন নাগরিক সফলভাবে নিবন্ধন করা হয়েছে।" : "নতুন নাগরিক তথ্য খসড়া হিসেবে সংরক্ষিত হয়েছে (অনুমোদনের অপেক্ষায়)।", "success");
+            ...record,
+            role: isAdmin ? (record.role || "citizen") : "citizen",
+            approved: isAdmin
+        });
     }
 
-    await saveCitizens();
+    const saved = await saveCitizens();
+    if (!saved) {
+        state.citizens = previousState;
+        return;
+    }
+
+    showToast(
+        editingId
+            ? isAdmin
+                ? "তথ্য সফলভাবে আপডেট হয়েছে।"
+                : "তথ্য হালনাগাদ হয়েছে (অনুমোদনের অপেক্ষায়)।"
+            : isAdmin
+                ? "নতুন ভোটার সফলভাবে সংরক্ষিত হয়েছে।"
+                : "খসড়া হিসেবে সংরক্ষিত হয়েছে (অনুমোদনের অপেক্ষায়)।",
+        "success"
+    );
+
     closeAllModals();
-    populateVillageFilter();
     renderDashboard();
 }
 
-// Reusable Custom Confirmation Modal
-function showConfirmModal({ title, message, onConfirm, confirmText = "হ্যাঁ, নিশ্চিত করুন", cancelText = "বাতিল", isDanger = false }) {
-    // Check if modal already exists, remove it
+// Reusable Confirmation Modal
+function showConfirmModal({ title, message, onConfirm, confirmText = "নিশ্চিত করুন", cancelText = "বাতিল", isDanger = false }) {
     const existing = document.getElementById("custom-confirm-modal");
     if (existing) existing.remove();
 
@@ -924,82 +1615,72 @@ function showConfirmModal({ title, message, onConfirm, confirmText = "হ্য�
     modal.id = "custom-confirm-modal";
     modal.style.zIndex = "1200";
 
+    const btnClass = isDanger ? "btn-danger" : "btn-primary";
     const iconColor = isDanger ? "var(--danger)" : "var(--warning)";
-    const iconBg = isDanger ? "rgba(239, 68, 68, 0.1)" : "rgba(202, 138, 4, 0.1)";
-    const btnBg = isDanger ? "var(--danger)" : "var(--warning)";
+    const iconBg = isDanger ? "var(--danger-bg)" : "var(--warning-bg)";
 
     modal.innerHTML = `
-        <div class="modal-content" style="max-width: 450px; text-align: center; padding: 2.5rem; border-radius: 20px;">
-            <div style="margin: 0 auto 1.5rem; width: 64px; height: 64px; background-color: ${iconBg}; color: ${iconColor}; border-radius: 50%; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 12px ${iconBg};">
-                <svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5" fill="none" style="width: 32px; height: 32px;"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="17"></line></svg>
+        <div class="modal-content" style="max-width: 440px; text-align: center; padding: 2rem;">
+            <div style="margin: 0 auto 1.25rem; width: 56px; height: 56px; background-color: ${iconBg}; color: ${iconColor}; border-radius: 50%; display: flex; align-items: center; justify-content: center;">
+                <svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" fill="none" style="width: 28px; height: 28px;"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
             </div>
-            <h3 style="font-size: 1.35rem; font-weight: 800; color: var(--text-primary); margin-bottom: 0.75rem;">${title}</h3>
-            <p style="font-size: 0.95rem; color: var(--text-secondary); margin-bottom: 2rem; line-height: 1.6; padding: 0 10px;">${message}</p>
-            <div style="display: flex; gap: 0.75rem; justify-content: center;">
-                <button type="button" class="btn-secondary" id="confirm-btn-cancel" style="padding: 0.75rem 1.5rem; border-radius: 10px; font-weight: 600;">${cancelText}</button>
-                <button type="button" class="btn-primary" id="confirm-btn-ok" style="background-color: ${btnBg}; border-color: ${btnBg}; padding: 0.75rem 1.5rem; border-radius: 10px; font-weight: 600;">${confirmText}</button>
+            <h3 style="font-size: 1.25rem; font-weight: 700; color: var(--text-primary); margin-bottom: 0.6rem;">${escapeHtml(title)}</h3>
+            <p style="font-size: 0.94rem; color: var(--text-secondary); margin-bottom: 1.75rem; line-height: 1.6;">${escapeHtml(message)}</p>
+            <div style="display: flex; gap: 0.65rem; justify-content: center;">
+                <button type="button" class="btn-secondary" id="confirm-btn-cancel">${escapeHtml(cancelText)}</button>
+                <button type="button" class="${btnClass}" id="confirm-btn-ok">${escapeHtml(confirmText)}</button>
             </div>
         </div>
     `;
 
     document.body.appendChild(modal);
-
-    setTimeout(() => {
-        modal.classList.add("show");
-    }, 10);
+    setTimeout(() => modal.classList.add("show"), 10);
 
     const closeConfirm = () => {
         modal.classList.remove("show");
-        setTimeout(() => {
-            modal.remove();
-        }, 300);
+        setTimeout(() => modal.remove(), 220);
     };
 
-    modal.querySelector("#confirm-btn-cancel").onclick = () => {
-        closeConfirm();
-    };
-
+    modal.querySelector("#confirm-btn-cancel").onclick = closeConfirm;
     modal.querySelector("#confirm-btn-ok").onclick = () => {
         closeConfirm();
         if (onConfirm) onConfirm();
     };
-
-    modal.onclick = (e) => {
-        if (e.target === modal) {
-            closeConfirm();
-        }
+    modal.onclick = e => {
+        if (e.target === modal) closeConfirm();
     };
 }
 
-// Delete a citizen with confirmation
-window.deleteCitizen = async function(id) {
-    if (sessionStorage.getItem("admin_role") !== "admin") {
-        showToast("শুধুমাত্র অ্যাডমিন নাগরিক তথ্য মুছে ফেলতে পারবেন!", "error");
+window.deleteCitizen = function (id) {
+    if (!isAdminRole()) {
+        showToast("শুধুমাত্র অ্যাডমিন তথ্য মুছে ফেলতে পারবেন!", "error");
         return;
     }
     const citizen = state.citizens.find(c => c.id === id);
     if (!citizen) return;
 
     showConfirmModal({
-        title: "নাগরিক তথ্য মুছে ফেলুন",
-        message: `আপনি কি নিশ্চিত যে আপনি "${citizen.nameBn}" এর সকল নাগরিক তথ্য চিরতরে মুছে ফেলতে চান? এটি আর ফিরিয়ে আনা সম্ভব নয়।`,
+        title: "ভোটার তথ্য মুছে ফেলুন",
+        message: `আপনি কি নিশ্চিত যে "${citizen.nameBn}"-এর সকল তথ্য স্থায়ীভাবে মুছে ফেলতে চান?`,
         confirmText: "হ্যাঁ, মুছে ফেলুন",
-        cancelText: "বাতিল করুন",
+        cancelText: "বাতিল",
         isDanger: true,
         onConfirm: async () => {
+            const prev = [...state.citizens];
             state.citizens = state.citizens.filter(c => c.id !== id);
-            await saveCitizens();
-            populateVillageFilter();
+            if (!(await saveCitizens())) {
+                state.citizens = prev;
+                return;
+            }
             renderDashboard();
-            showToast("নাগরিক তথ্য সফলভাবে মুছে ফেলা হয়েছে।", "success");
+            showToast("তথ্য সফলভাবে মুছে ফেলা হয়েছে।", "success");
         }
     });
-}
+};
 
-// Approve a citizen (admin-only)
-window.approveCitizen = async function(id) {
-    if (sessionStorage.getItem("admin_role") !== "admin") {
-        showToast("শুধুমাত্র অ্যাডমিন নাগরিক তথ্য অনুমোদন করতে পারবেন!", "error");
+window.approveCitizen = function (id) {
+    if (!isAdminRole()) {
+        showToast("শুধুমাত্র অ্যাডমিন অনুমোদন করতে পারবেন!", "error");
         return;
     }
     const citizen = state.citizens.find(c => c.id === id);
@@ -1007,167 +1688,146 @@ window.approveCitizen = async function(id) {
 
     showConfirmModal({
         title: "নাগরিক তথ্য অনুমোদন",
-        message: `আপনি কি নিশ্চিত যে আপনি "${citizen.nameBn}" এর নাগরিক তথ্য অনুমোদন করতে চান? অনুমোদিত হলে এটি সম্পূর্ণ যাচাইকৃত হিসেবে গণ্য হবে।`,
-        confirmText: "হ্যাঁ, অনুমোদন করুন",
-        cancelText: "বাতিল করুন",
+        message: `"${citizen.nameBn}"-এর তথ্য যাচাইকৃত হিসেবে অনুমোদন করতে চান?`,
+        confirmText: "অনুমোদন করুন",
+        cancelText: "বাতিল",
         isDanger: false,
         onConfirm: async () => {
             citizen.approved = true;
-            await saveCitizens();
-            populateVillageFilter();
+            if (!(await saveCitizens())) {
+                citizen.approved = false;
+                return;
+            }
             renderDashboard();
-            showToast(`নাগরিক "${citizen.nameBn}" এর তথ্য সফলভাবে অনুমোদন করা হয়েছে।`, "success");
+            showToast(`"${citizen.nameBn}"-এর তথ্য অনুমোদিত হয়েছে।`, "success");
         }
     });
-}
+};
 
-
-// View profile details
-window.viewProfile = function(id) {
+// Quick View Modal
+window.viewProfile = function (id) {
     const citizen = state.citizens.find(c => c.id === id);
     if (!citizen) return;
 
     const age = calculateAge(citizen.dob);
-
     const body = document.getElementById("profile-detail-body");
-    body.innerHTML = `
-        <div class="profile-detail-grid">
-            <div class="profile-detail-item">
-                <span class="profile-label">নাম (বাংলা)</span>
-                <span class="profile-value">${citizen.nameBn || "N/A"}</span>
-            </div>
-            <div class="profile-detail-item">
-                <span class="profile-label">Name (English)</span>
-                <span class="profile-value" style="font-family: var(--font-english);">${citizen.nameEn || "N/A"}</span>
-            </div>
-            <div class="profile-detail-item">
-                <span class="profile-label">পিতার নাম</span>
-                <span class="profile-value">${citizen.fatherName || "N/A"}</span>
-            </div>
-            <div class="profile-detail-item">
-                <span class="profile-label">মাতার নাম</span>
-                <span class="profile-value">${citizen.motherName || "N/A"}</span>
-            </div>
-            <div class="profile-detail-item">
-                <span class="profile-label">এনআইডি (NID)</span>
-                <span class="profile-value" style="font-family: var(--font-english);">${toBanglaNums(citizen.nid || "N/A")}</span>
-            </div>
-            <div class="profile-detail-item">
-                <span class="profile-label">জন্ম নিবন্ধন নম্বর</span>
-                <span class="profile-value" style="font-family: var(--font-english);">${toBanglaNums(citizen.birthReg || "N/A")}</span>
-            </div>
-            <div class="profile-detail-item">
-                <span class="profile-label">মোবাইল নম্বর</span>
-                <span class="profile-value" style="font-family: var(--font-english);">${toBanglaNums(citizen.mobile || "N/A")}</span>
-            </div>
-            <div class="profile-detail-item">
-                <span class="profile-label">জন্ম তারিখ (বয়স)</span>
-                <span class="profile-value">${toBanglaNums(citizen.dob || "N/A")} (${toBanglaNums(age)} বছর)</span>
-            </div>
-            <div class="profile-detail-item">
-                <span class="profile-label">লিঙ্গ</span>
-                <span class="profile-value">${citizen.gender || "N/A"}</span>
-            </div>
-            <div class="profile-detail-item">
-                <span class="profile-label">রক্তের গ্রুপ</span>
-                <span class="profile-value"><span class="badge badge-primary">${citizen.bloodGroup || "N/A"}</span></span>
-            </div>
-            <div class="profile-detail-item">
-                <span class="profile-label">ওয়ার্ড নম্বর</span>
-                <span class="profile-value">ওয়ার্ড নং ${toBanglaNums(citizen.ward || "N/A")}</span>
-            </div>
-            <div class="profile-detail-item">
-                <span class="profile-label">গ্রাম/এলাকা</span>
-                <span class="profile-value">${citizen.village || "N/A"}</span>
-            </div>
-            <div class="profile-detail-item">
-                <span class="profile-label">হোল্ডিং নম্বর</span>
-                <span class="profile-value">${citizen.holding || "N/A"}</span>
-            </div>
-            <div class="profile-detail-item">
-                <span class="profile-label">পেশা</span>
-                <span class="profile-value">${citizen.occupation || "N/A"}</span>
-            </div>
-            <div class="profile-detail-item">
-                <span class="profile-label">বৈবাহিক অবস্থা</span>
-                <span class="profile-value">${citizen.maritalStatus || "N/A"}</span>
-            </div>
-            <div class="profile-detail-item">
-                <span class="profile-label">পরিবার প্রধানের নাম</span>
-                <span class="profile-value">${citizen.familyHead || "N/A"}</span>
-            </div>
-            <div class="profile-detail-item" style="grid-column: span 2;">
-                <span class="profile-label">সামাজিক সুবিধা / কার্ডের বিবরণ</span>
-                <span class="profile-value">${citizen.socialWelfare === "None" ? "কোনো সুবিধা পান না" : citizen.socialWelfare}</span>
-            </div>
+    const fullLink = document.getElementById("profile-full-link");
+    if (fullLink) fullLink.href = `/profile?id=${encodeURIComponent(citizen.id)}`;
+
+    const field = (label, val, mono = false) => `
+        <div class="profile-detail-item">
+            <span class="profile-label">${escapeHtml(label)}</span>
+            <span class="profile-value ${mono ? "tabular-nums" : ""}">${escapeHtml(val || "—")}</span>
         </div>
     `;
 
+    const photoSrc = safeImageUrl(citizen.photoUrl);
+    const docThumb = (label, src) => {
+        const clean = safeImageUrl(src);
+        if (!clean) return "";
+        return `
+            <div style="border: 1px solid var(--card-border); border-radius: var(--radius-sm); overflow: hidden; background: var(--bg-subtle);">
+                <img src="${escapeHtml(clean)}" alt="${escapeHtml(label)}" referrerpolicy="no-referrer" style="width: 100%; height: 110px; object-fit: cover; display: block;">
+                <div style="padding: 0.35rem 0.5rem; font-size: 0.78rem; color: var(--text-secondary); font-weight: 600;">${escapeHtml(label)}</div>
+            </div>
+        `;
+    };
+
+    const docsHtml = [
+        docThumb("NID সামনের অংশ", citizen.nidFrontUrl),
+        docThumb("NID পিছনের অংশ", citizen.nidBackUrl),
+        docThumb("জন্ম নিবন্ধন", citizen.birthCertUrl),
+        docThumb("স্বাক্ষর", citizen.signatureUrl)
+    ].filter(Boolean).join("");
+
+    const roleLabel = citizen.role === "admin" ? "অ্যাডমিন" : (citizen.role === "co_admin" || citizen.role === "staff" ? "কো-অ্যাডমিন" : "নাগরিক");
+
+    body.innerHTML = `
+        <div style="display: flex; align-items: center; gap: 1rem; margin-bottom: 1.25rem; padding-bottom: 1rem; border-bottom: 1px solid var(--divider-color);">
+            <div class="citizen-avatar" style="width: 60px; height: 60px; font-size: 1.2rem;">
+                ${photoSrc ? `<img src="${escapeHtml(photoSrc)}" alt="${escapeHtml(citizen.nameBn || "")}" referrerpolicy="no-referrer">` : escapeHtml((citizen.nameBn || "না").charAt(0))}
+            </div>
+            <div>
+                <div style="font-size: 1.2rem; font-weight: 700; color: var(--text-primary);">${escapeHtml(citizen.nameBn || "—")}</div>
+                <div style="font-size: 0.86rem; color: var(--text-secondary);">${escapeHtml(citizen.nameEn || "")}</div>
+                <span class="status-label ${citizen.approved !== false ? "verified" : "pending"}" style="margin-top: 0.25rem;">
+                    ${citizen.approved !== false ? "যাচাইকৃত" : "অপেক্ষমান"} • ${escapeHtml(roleLabel)}
+                </span>
+            </div>
+        </div>
+        <div class="profile-detail-grid">
+            ${field("ভোটার এলাকা কোড", citizen.voterAreaCode, true)}
+            ${field("ভোটার এলাকা / গ্রাম", citizen.voterAreaName || citizen.village)}
+            ${field("ওয়ার্ড নং", citizen.ward ? toBanglaNums(citizen.ward) : "—")}
+            ${field("লিঙ্গ", citizen.gender)}
+            ${field("ক্রমিক নং", citizen.serialNo, true)}
+            ${field("ভোটার নম্বর", citizen.voterNo, true)}
+            ${field("পিতার নাম", citizen.fatherName)}
+            ${field("মাতার নাম", citizen.motherName)}
+            ${field("পেশা", citizen.occupation)}
+            ${field("জন্ম তারিখ ও বয়স", citizen.dob ? `${citizen.dob}${age !== null ? ` (${toBanglaNums(age)} বছর)` : ""}` : "—")}
+            ${field("ঠিকানা", formatDisplayAddress(citizen))}
+            ${field("মোবাইল নম্বর", citizen.mobile, true)}
+            ${field("এনআইডি (NID)", citizen.nid, true)}
+            ${field("রক্তের গ্রুপ", citizen.bloodGroup)}
+        </div>
+        ${docsHtml ? `<div class="form-section-title" style="margin-top: 1.25rem;">সংযুক্ত ডকুমেন্টসমূহ</div><div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 0.75rem;">${docsHtml}</div>` : ""}
+    `;
+
     document.getElementById("profile-modal").classList.add("show");
-}
+};
 
-// Export Database as JSON Backup
+// Exports & Backups
 function exportJSON() {
-    const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(state.citizens, null, 4));
-    const dlAnchorElem = document.createElement('a');
-    dlAnchorElem.setAttribute("href", dataStr);
-    dlAnchorElem.setAttribute("download", `union_citizen_backup_${Date.now()}.json`);
-    dlAnchorElem.click();
-    showToast("JSON ব্যাকআপ সফলভাবে ডাউনলোড করা হয়েছে।", "success");
+    const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(state.citizens, null, 2));
+    const dl = document.createElement("a");
+    dl.setAttribute("href", dataStr);
+    dl.setAttribute("download", `union_citizen_backup_${Date.now()}.json`);
+    dl.click();
+    showToast("JSON ব্যাকআপ ডাউনলোড হয়েছে।", "success");
 }
 
-// Export Database to CSV format
 function exportCSV() {
-    let csvContent = "data:text/csv;charset=utf-8,\uFEFF"; // Include BOM for proper Bangla character encoding in Excel
-    
-    // Headers
-    csvContent += "ID,Name (Bangla),Name (English),Father's Name,Mother's Name,NID,Birth Reg,Mobile,DOB,Gender,Blood Group,Ward,Village,Holding,Occupation,Marital Status,Family Head,Social Welfare\n";
-    
+    let csvContent = "\uFEFF";
+    const headers = ["ID", "Area Code", "Voter Area", "Ward", "Gender", "Serial No", "Voter No", "Name (Bangla)", "Name (English)", "Father", "Mother", "Occupation", "DOB", "Address", "NID", "Smart NID", "Birth Reg", "Mobile", "Blood Group", "Role", "Approved"];
+    csvContent += headers.join(",") + "\n";
+
+    const esc = v => `"${String(v ?? "").replace(/"/g, '""')}"`;
+
     state.citizens.forEach(c => {
         const row = [
-            c.id,
-            `"${c.nameBn || ''}"`,
-            `"${c.nameEn || ''}"`,
-            `"${c.fatherName || ''}"`,
-            `"${c.motherName || ''}"`,
-            `'${c.nid || ''}`, // Prepend apostrophe to prevent NID truncation in Excel
-            `'${c.birthReg || ''}`,
-            `'${c.mobile || ''}`,
-            c.dob || '',
-            c.gender || '',
-            c.bloodGroup || '',
-            c.ward || '',
-            `"${c.village || ''}"`,
-            `"${c.holding || ''}"`,
-            c.occupation || '',
-            c.maritalStatus || '',
-            `"${c.familyHead || ''}"`,
-            c.socialWelfare || ''
-        ].join(",");
-        csvContent += row + "\n";
+            esc(c.id), esc(c.voterAreaCode), esc(c.voterAreaName || c.village), esc(c.ward), esc(c.gender),
+            esc(c.serialNo), esc(c.voterNo ? `'${c.voterNo}` : ""), esc(c.nameBn), esc(c.nameEn),
+            esc(c.fatherName), esc(c.motherName), esc(c.occupation), esc(c.dob), esc(formatDisplayAddress(c)),
+            esc(c.nid ? `'${c.nid}` : ""), esc(c.smartNid ? `'${c.smartNid}` : ""), esc(c.birthReg ? `'${c.birthReg}` : ""),
+            esc(c.mobile ? `'${c.mobile}` : ""), esc(c.bloodGroup), esc(c.role || "citizen"), esc(c.approved !== false ? "Yes" : "No")
+        ];
+        csvContent += row.join(",") + "\n";
     });
 
-    const encodedUri = encodeURI(csvContent);
+    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
-    link.setAttribute("href", encodedUri);
-    link.setAttribute("download", `union_citizen_database_${Date.now()}.csv`);
+    link.href = url;
+    link.download = `union_voter_database_${Date.now()}.csv`;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
-    showToast("CSV এক্সপোর্ট সফলভাবে সম্পন্ন হয়েছে।", "success");
+    URL.revokeObjectURL(url);
+    showToast("CSV এক্সপোর্ট সম্পন্ন হয়েছে।", "success");
 }
 
-// Import JSON database backup
 function triggerImport() {
-    if (sessionStorage.getItem("admin_role") !== "admin") {
+    if (!isAdminRole()) {
         showToast("শুধুমাত্র অ্যাডমিন ব্যাকআপ রিস্টোর করতে পারবেন!", "error");
         return;
     }
-    document.getElementById("import-file-input").click();
+    const input = document.getElementById("import-file-input");
+    if (input) input.click();
 }
 
 function handleImport(e) {
-    if (sessionStorage.getItem("admin_role") !== "admin") {
+    if (!isAdminRole()) {
         showToast("অ্যাডমিন সুবিধা না থাকায় ইম্পোর্ট সম্ভব নয়!", "error");
         return;
     }
@@ -1175,86 +1835,94 @@ function handleImport(e) {
     if (!file) return;
 
     const reader = new FileReader();
-    reader.onload = function(evt) {
+    reader.onload = async function (evt) {
         try {
             const imported = JSON.parse(evt.target.result);
-            if (Array.isArray(imported)) {
-                // simple schema check
-                const isValid = imported.every(c => c.nameBn && c.mobile && c.ward);
-                if (isValid) {
-                    state.citizens = imported;
-                    saveCitizens();
-                    populateVillageFilter();
+            if (Array.isArray(imported) && imported.every(c => c && c.nameBn)) {
+                const prev = [...state.citizens];
+                state.citizens = imported;
+                if (await saveCitizens()) {
                     renderDashboard();
-                    showToast("ডাটাবেস সফলভাবে রিস্টোর করা হয়েছে!", "success");
+                    showToast("ডাটাবেস সফলভাবে রিস্টোর হয়েছে।", "success");
                 } else {
-                    showToast("ফাইলের ফরম্যাট সঠিক নয়!", "error");
+                    state.citizens = prev;
                 }
             } else {
-                showToast("ফাইলের গঠন ডাটাবেসের সাথে মিলে না!", "error");
+                showToast("ফাইলের ফরম্যাট সঠিক নয়।", "error");
             }
         } catch (err) {
-            showToast("ফাইল পড়তে ত্রুটি হয়েছে!", "error");
+            showToast("ফাইল পড়তে ত্রুটি হয়েছে।", "error");
         }
     };
     reader.onloadend = () => {
-        // Reset file input
         e.target.value = "";
     };
     reader.readAsText(file);
 }
 
-// Toast Notifications System
+// Toast Notifications
 function showToast(message, type = "success") {
     const container = document.getElementById("toast-container");
     if (!container) return;
 
     const toast = document.createElement("div");
     toast.className = `toast toast-${type}`;
-    
+
     let icon = "";
     if (type === "success") {
-        icon = `<svg viewBox="0 0 24 24" fill="none" stroke="var(--success)" stroke-width="2" style="width:20px;height:20px;"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>`;
+        icon = `<svg viewBox="0 0 24 24" fill="none" stroke="var(--success)" stroke-width="2" style="width:19px;height:19px;flex-shrink:0;"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>`;
     } else if (type === "error") {
-        icon = `<svg viewBox="0 0 24 24" fill="none" stroke="var(--danger)" stroke-width="2" style="width:20px;height:20px;"><circle cx="12" cy="12" r="10"></circle><line x1="15" y1="9" x2="9" y2="15"></line><line x1="9" y1="9" x2="15" y2="15"></line></svg>`;
+        icon = `<svg viewBox="0 0 24 24" fill="none" stroke="var(--danger)" stroke-width="2" style="width:19px;height:19px;flex-shrink:0;"><circle cx="12" cy="12" r="10"></circle><line x1="15" y1="9" x2="9" y2="15"></line><line x1="9" y1="9" x2="15" y2="15"></line></svg>`;
     } else {
-        icon = `<svg viewBox="0 0 24 24" fill="none" stroke="var(--secondary)" stroke-width="2" style="width:20px;height:20px;"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>`;
+        icon = `<svg viewBox="0 0 24 24" fill="none" stroke="var(--secondary)" stroke-width="2" style="width:19px;height:19px;flex-shrink:0;"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>`;
     }
 
-    toast.innerHTML = `
-        ${icon}
-        <span class="toast-text">${message}</span>
-    `;
+    const span = document.createElement("span");
+    span.className = "toast-text";
+    span.textContent = message;
 
+    toast.innerHTML = icon;
+    toast.appendChild(span);
     container.appendChild(toast);
-    
-    // Animate in
-    setTimeout(() => {
-        toast.classList.add("show");
-    }, 10);
 
-    // Remove toast after 3.5s
+    setTimeout(() => toast.classList.add("show"), 10);
     setTimeout(() => {
         toast.classList.remove("show");
-        setTimeout(() => {
-            toast.remove();
-        }, 300);
-    }, 3500);
+        setTimeout(() => toast.remove(), 260);
+    }, 3400);
 }
 
-// Admin Logout function
 async function adminLogout() {
-    sessionStorage.removeItem("admin_logged_in");
-    sessionStorage.removeItem("admin_role");
+    if (window.UnionUI && typeof window.UnionUI.clearAuth === "function") {
+        window.UnionUI.clearAuth();
+    } else {
+        ["admin_logged_in", "admin_role", "admin_name", "admin_username", "citizen_logged_in"].forEach(k => {
+            localStorage.removeItem(k);
+            sessionStorage.removeItem(k);
+        });
+    }
     try {
-        await fetch("/api/admin/logout", { method: 'POST', credentials: 'same-origin' });
-    } catch(e) {}
-    window.location.href = "admin_login.html";
+        await fetch("/api/logout", { method: "POST", credentials: "same-origin" });
+    } catch (e) {}
+    window.location.href = "/login";
 }
 
-// Global functions exposed to inline html events
+// Expose global handlers
 window.openAddModal = openAddModal;
 window.openEditModal = openEditModal;
+window.openPdfImportModal = openPdfImportModal;
+window.handlePdfFileSelect = handlePdfFileSelect;
+window.handleImageUpload = handleImageUpload;
+window.clearMediaSlot = clearMediaSlot;
+window.filterByStatus = filterByStatus;
+window.openAreaDetail = openAreaDetail;
+window.closeAreaDetail = closeAreaDetail;
+window.setAreaViewMode = setAreaViewMode;
+window.handleVoterSearch = handleVoterSearch;
+window.resetVoterSearch = resetVoterSearch;
+window.clearPersistentSearchPrefs = clearPersistentSearchPrefs;
+window.nextModalStep = nextModalStep;
+window.prevModalStep = prevModalStep;
 window.exportJSON = exportJSON;
 window.exportCSV = exportCSV;
 window.triggerImport = triggerImport;

@@ -1,9 +1,183 @@
 const http = require('http');
+const https = require('https');
 const fs = require('fs');
 const path = require('path');
+const crypto = require('crypto');
 
 const PORT = 3000;
 const DATA_FILE = path.join(__dirname, 'citizens.json');
+const FIREBASE_CONFIG_FILE = path.join(__dirname, '..', 'firebase-applet-config.json');
+const SESSION_SECRET = process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex');
+
+function hashPassword(password) {
+    const salt = crypto.randomBytes(16).toString('hex');
+    const derived = crypto.scryptSync(String(password), salt, 64).toString('hex');
+    return `scrypt:${salt}:${derived}`;
+}
+
+function verifyPassword(password, userRecord) {
+    const candidate = String(password || '');
+    if (!candidate || !userRecord) return false;
+    if (userRecord.passwordHash && userRecord.passwordHash.startsWith('scrypt:')) {
+        const parts = userRecord.passwordHash.split(':');
+        if (parts.length !== 3) return false;
+        const [, salt, storedHex] = parts;
+        const derivedBuf = crypto.scryptSync(candidate, salt, 64);
+        const storedBuf = Buffer.from(storedHex, 'hex');
+        if (derivedBuf.length !== storedBuf.length) return false;
+        return crypto.timingSafeEqual(derivedBuf, storedBuf);
+    }
+    if (userRecord.password && typeof userRecord.password === 'string' && userRecord.password.length > 0) {
+        const a = Buffer.from(candidate, 'utf8');
+        const b = Buffer.from(userRecord.password, 'utf8');
+        if (a.length !== b.length) return false;
+        return crypto.timingSafeEqual(a, b);
+    }
+    return false;
+}
+
+function signSetupToken(payload) {
+    const body = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
+    const sig = crypto.createHmac('sha256', SESSION_SECRET).update(body).digest('base64url');
+    return `${body}.${sig}`;
+}
+
+function verifySetupToken(token) {
+    if (!token || typeof token !== 'string') return null;
+    const dot = token.indexOf('.');
+    if (dot <= 0) return null;
+    const body = token.slice(0, dot);
+    const sig = token.slice(dot + 1);
+    const expected = crypto.createHmac('sha256', SESSION_SECRET).update(body).digest('base64url');
+    const a = Buffer.from(sig, 'utf8');
+    const b = Buffer.from(expected, 'utf8');
+    if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
+    try {
+        const data = JSON.parse(Buffer.from(body, 'base64url').toString('utf8'));
+        if (!data || !data.exp || Date.now() > data.exp) return null;
+        return data;
+    } catch (e) {
+        return null;
+    }
+}
+
+function readFirebaseConfig() {
+    try {
+        const raw = fs.readFileSync(FIREBASE_CONFIG_FILE, 'utf8');
+        return JSON.parse(raw);
+    } catch (e) {
+        return null;
+    }
+}
+
+function verifyFirebaseIdToken(idToken, apiKey) {
+    return new Promise((resolve, reject) => {
+        if (!idToken || !apiKey) return reject(new Error('Missing token or api key'));
+        const payload = JSON.stringify({ idToken });
+        const req = https.request({
+            hostname: 'identitytoolkit.googleapis.com',
+            path: `/v1/accounts:lookup?key=${encodeURIComponent(apiKey)}`,
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Content-Length': Buffer.byteLength(payload)
+            },
+            timeout: 10000
+        }, (res) => {
+            let chunks = '';
+            res.on('data', (c) => chunks += c);
+            res.on('end', () => {
+                try {
+                    const json = JSON.parse(chunks);
+                    if (res.statusCode !== 200 || !json.users || !json.users[0]) {
+                        return reject(new Error((json.error && json.error.message) || 'INVALID_ID_TOKEN'));
+                    }
+                    resolve(json.users[0]);
+                } catch (e) {
+                    reject(new Error('Failed to parse token verification response'));
+                }
+            });
+        });
+        req.on('error', reject);
+        req.on('timeout', () => {
+            req.destroy(new Error('Token verification timed out'));
+        });
+        req.write(payload);
+        req.end();
+    });
+}
+
+function sanitizeUserForClient(u) {
+    const role = u.role === 'admin' ? 'admin' : 'co_admin';
+    const hasPassword = Boolean((u.passwordHash && u.passwordHash.startsWith('scrypt:')) || (u.password && String(u.password).length > 0));
+    return {
+        id: u.id,
+        username: u.username || u.email || '',
+        email: u.email || '',
+        name: u.name || u.username || u.email || '',
+        mobile: u.mobile || '',
+        role,
+        hasPassword,
+        needsSetup: Boolean(u.needsSetup),
+        inviteStatus: u.inviteStatus || (u.needsSetup ? 'pending' : 'active'),
+        invitedAt: u.invitedAt || null,
+        activatedAt: u.activatedAt || null
+    };
+}
+
+function isSameOriginRequest(req) {
+    const origin = req.headers.origin;
+    if (!origin) return true;
+    try {
+        const originHost = new URL(origin).host.toLowerCase();
+        const forwardedHost = (req.headers['x-forwarded-host'] || '').split(',')[0].trim().toLowerCase();
+        const reqHost = (req.headers.host || '').trim().toLowerCase();
+        return originHost === reqHost || (forwardedHost && originHost === forwardedHost);
+    } catch (e) {
+        return false;
+    }
+}
+
+function readJsonBody(req, maxBytes = 10 * 1024 * 1024) {
+    return new Promise((resolve, reject) => {
+        let body = '';
+        let size = 0;
+        req.on('data', (chunk) => {
+            size += chunk.length;
+            if (size > maxBytes) {
+                reject(new Error('PAYLOAD_TOO_LARGE'));
+                req.destroy();
+                return;
+            }
+            body += chunk.toString();
+        });
+        req.on('end', () => {
+            try {
+                resolve(JSON.parse(body || '{}'));
+            } catch (e) {
+                reject(new Error('INVALID_JSON'));
+            }
+        });
+        req.on('error', reject);
+    });
+}
+
+function setPanelSessionCookies(req, res, { role, name, username, citizenId }) {
+    const cookieAttrs = getCookieAttrs(req, true);
+    const clearAttrs = `${getCookieAttrs(req, false)}; Max-Age=0`;
+    const cookies = [
+        `session_role=${encodeURIComponent(role)}; ${cookieAttrs}`,
+        `session_name=${encodeURIComponent(name)}; ${cookieAttrs}`,
+        `session_username=${encodeURIComponent(username || '')}; ${cookieAttrs}`,
+        `pending_setup=; ${clearAttrs}`
+    ];
+    if (citizenId) {
+        cookies.push(`session_citizen_id=${encodeURIComponent(citizenId)}; ${cookieAttrs}`);
+    } else {
+        cookies.push(`session_citizen_id=; ${clearAttrs}`);
+    }
+    res.setHeader('Set-Cookie', cookies);
+}
 
 // Mock data to initialize citizens.json if it doesn't exist
 const INITIAL_MOCK_DATA = [
@@ -165,11 +339,12 @@ function parseCookies(cookieHeader) {
     return list;
 }
 
-function getCookieAttrs(req) {
+function getCookieAttrs(req, persistent = true) {
     const isHttps = req.headers['x-forwarded-proto'] === 'https' || req.socket.encrypted;
+    const maxAge = persistent ? '; Max-Age=2592000' : '';
     return isHttps
-        ? 'Path=/; HttpOnly; SameSite=None; Secure'
-        : 'Path=/; HttpOnly; SameSite=Lax';
+        ? `Path=/; HttpOnly; SameSite=None; Secure${maxAge}`
+        : `Path=/; HttpOnly; SameSite=Lax${maxAge}`;
 }
 
 const server = http.createServer((req, res) => {
@@ -191,35 +366,128 @@ const server = http.createServer((req, res) => {
     const pathname = parsedUrl.pathname;
     const cookies = parseCookies(req.headers.cookie);
 
-    // Get current session role (check cookie or custom header fallback)
     const sessionRole = cookies.session_role || req.headers['x-session-role'] || '';
     const sessionCitizenId = cookies.session_citizen_id || '';
+    const sessionName = cookies.session_name || '';
+    const sessionUsername = cookies.session_username || '';
+    const isAdmin = sessionRole === 'admin';
+    const isCoAdmin = sessionRole === 'co_admin' || sessionRole === 'staff';
+    const isPanelUser = isAdmin || isCoAdmin;
 
-    // 1. API: Admin Login
-    if (pathname === '/api/admin/login' && req.method === 'POST') {
+    // 1. API: Unified Login (Citizen, Co-Admin, Admin) + Legacy Aliases
+    if ((pathname === '/api/login' || pathname === '/api/citizen/login' || pathname === '/api/admin/login') && req.method === 'POST') {
         let body = '';
         req.on('data', chunk => body += chunk.toString());
         req.on('end', () => {
             try {
-                const { username, password } = JSON.parse(body);
-                readUsersFile((err, users) => {
-                    if (err) {
-                        res.writeHead(500, { 'Content-Type': 'application/json' });
-                        res.end(JSON.stringify({ error: "Database error" }));
-                        return;
+                const payload = JSON.parse(body);
+                const identifier = String(payload.identifier || payload.username || payload.mobile || '').trim();
+                const credential = String(payload.credential || payload.password || '').trim();
+
+                if (!identifier || !credential) {
+                    res.writeHead(400, { 'Content-Type': 'application/json' });
+                    res.end(JSON.stringify({ error: "লগইন তথ্য ও পাসওয়ার্ড/পরিচয় নম্বর উভয়ই দিন।" }));
+                    return;
+                }
+
+                const cookieAttrs = getCookieAttrs(req);
+
+                readUsersFile((uErr, users) => {
+                    const userList = (!uErr && Array.isArray(users)) ? users : [];
+                    const matchedUser = userList.find(u =>
+                        (u.username && u.username.toLowerCase() === identifier.toLowerCase()) ||
+                        (u.email && u.email.toLowerCase() === identifier.toLowerCase()) ||
+                        (u.mobile && u.mobile === identifier)
+                    );
+
+                    if (matchedUser) {
+                        if (matchedUser.needsSetup) {
+                            res.writeHead(403, { 'Content-Type': 'application/json' });
+                            res.end(JSON.stringify({ error: "প্রথমে 'Continue with Google' দিয়ে যাচাই করে আপনার নাম ও পাসওয়ার্ড সেটআপ করুন।" }));
+                            return;
+                        }
+                        if (verifyPassword(credential, matchedUser)) {
+                            const normalizedRole = matchedUser.role === 'admin' ? 'admin' : 'co_admin';
+                            const displayName = matchedUser.name || matchedUser.username || matchedUser.email;
+                            const displayUsername = matchedUser.username || matchedUser.email || '';
+                            // Silently upgrade legacy plaintext password to scrypt hash on login
+                            if (!matchedUser.passwordHash && matchedUser.password) {
+                                matchedUser.passwordHash = hashPassword(credential);
+                                delete matchedUser.password;
+                                writeUsersFile(userList, () => {});
+                            }
+                            setPanelSessionCookies(req, res, {
+                                role: normalizedRole,
+                                name: displayName,
+                                username: displayUsername,
+                                citizenId: null
+                            });
+                            res.writeHead(200, { 'Content-Type': 'application/json' });
+                            res.end(JSON.stringify({
+                                success: true,
+                                accountType: 'panel',
+                                role: normalizedRole,
+                                name: displayName,
+                                username: displayUsername,
+                                redirect: '/dashboard'
+                            }));
+                            return;
+                        }
                     }
 
-                    const user = users.find(u => u.username === username && u.password === password);
-                    if (user) {
-                        res.writeHead(200, {
-                            'Content-Type': 'application/json',
-                            'Set-Cookie': `session_role=${encodeURIComponent(user.role)}; ${getCookieAttrs(req)}`
+                    // Otherwise check citizens.json
+                    readDataFile((cErr, citizens) => {
+                        if (cErr) {
+                            res.writeHead(500, { 'Content-Type': 'application/json' });
+                            res.end(JSON.stringify({ error: "Database error" }));
+                            return;
+                        }
+
+                        const citizen = citizens.find(c => {
+                            const idMatch =
+                                (c.mobile && c.mobile === identifier) ||
+                                (c.voterNo && c.voterNo === identifier) ||
+                                (c.nid && c.nid === identifier);
+                            if (!idMatch) return false;
+                            return (
+                                (c.password && c.password === credential) ||
+                                (c.nid && c.nid === credential) ||
+                                (c.birthReg && c.birthReg === credential) ||
+                                (c.voterNo && c.voterNo === credential) ||
+                                (c.dob && c.dob === credential)
+                            );
                         });
-                        res.end(JSON.stringify({ success: true, role: user.role, name: user.name }));
-                    } else {
-                        res.writeHead(401, { 'Content-Type': 'application/json' });
-                        res.end(JSON.stringify({ error: "ভুল ইউজারনেম অথবা পাসওয়ার্ড!" }));
-                    }
+
+                        if (citizen) {
+                            const role = citizen.role === 'admin'
+                                ? 'admin'
+                                : (citizen.role === 'co_admin' || citizen.role === 'staff' ? 'co_admin' : 'citizen');
+                            const isElevated = role === 'admin' || role === 'co_admin';
+                            const displayName = citizen.nameBn || citizen.nameEn || 'নাগরিক';
+                            const displayUsername = citizen.mobile || citizen.voterNo || citizen.id;
+                            res.writeHead(200, {
+                                'Content-Type': 'application/json',
+                                'Set-Cookie': [
+                                    `session_role=${encodeURIComponent(role)}; ${cookieAttrs}`,
+                                    `session_name=${encodeURIComponent(displayName)}; ${cookieAttrs}`,
+                                    `session_username=${encodeURIComponent(displayUsername)}; ${cookieAttrs}`,
+                                    `session_citizen_id=${encodeURIComponent(citizen.id)}; ${cookieAttrs}`
+                                ]
+                            });
+                            res.end(JSON.stringify({
+                                success: true,
+                                accountType: isElevated ? 'panel' : 'citizen',
+                                role,
+                                name: citizen.nameBn || citizen.nameEn || 'নাগরিক',
+                                username: citizen.mobile || citizen.voterNo || citizen.id,
+                                citizenId: citizen.id,
+                                redirect: isElevated ? '/dashboard' : `/profile?id=${encodeURIComponent(citizen.id)}`
+                            }));
+                        } else {
+                            res.writeHead(401, { 'Content-Type': 'application/json' });
+                            res.end(JSON.stringify({ error: "প্রদত্ত তথ্য বা পাসওয়ার্ড সঠিক নয়!" }));
+                        }
+                    });
                 });
             } catch (e) {
                 res.writeHead(400, { 'Content-Type': 'application/json' });
@@ -229,7 +497,210 @@ const server = http.createServer((req, res) => {
         return;
     }
 
-    // 1b. API: Get all users/staff (Admin only)
+    // 1a. API: Public Firebase Web Config (safe public fields only)
+    if (pathname === '/firebase-applet-config.json' && req.method === 'GET') {
+        const cfg = readFirebaseConfig();
+        if (!cfg) {
+            res.writeHead(404, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify({ error: "Firebase config not found" }));
+            return;
+        }
+        res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-cache' });
+        res.end(JSON.stringify({
+            projectId: cfg.projectId,
+            appId: cfg.appId,
+            apiKey: cfg.apiKey,
+            authDomain: cfg.authDomain,
+            firestoreDatabaseId: cfg.firestoreDatabaseId,
+            storageBucket: cfg.storageBucket,
+            messagingSenderId: cfg.messagingSenderId,
+            measurementId: cfg.measurementId || ''
+        }));
+        return;
+    }
+
+    // 1a-2. API: Google Sign-In verification (invite-only allowlist for Admin / Co-Admin)
+    if (pathname === '/api/auth/google' && req.method === 'POST') {
+        if (!isSameOriginRequest(req)) {
+            res.writeHead(403, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify({ error: "অবৈধ রিকোয়েস্ট উৎস (Invalid Origin)" }));
+            return;
+        }
+        (async () => {
+            try {
+                const payload = await readJsonBody(req, 64 * 1024);
+                const idToken = String(payload.idToken || '').trim();
+                if (!idToken) {
+                    res.writeHead(400, { 'Content-Type': 'application/json' });
+                    res.end(JSON.stringify({ error: "গুগল টোকেন পাওয়া যায়নি।" }));
+                    return;
+                }
+                const cfg = readFirebaseConfig();
+                if (!cfg || !cfg.apiKey) {
+                    res.writeHead(500, { 'Content-Type': 'application/json' });
+                    res.end(JSON.stringify({ error: "ফায়ারবেস কনফিগারেশন পাওয়া যায়নি।" }));
+                    return;
+                }
+                const fbUser = await verifyFirebaseIdToken(idToken, cfg.apiKey);
+                const verifiedEmail = String(fbUser.email || '').trim().toLowerCase();
+                if (!verifiedEmail || fbUser.emailVerified !== true) {
+                    res.writeHead(403, { 'Content-Type': 'application/json' });
+                    res.end(JSON.stringify({ error: "আপনার গুগল ইমেইলটি ভেরিফাইড নয়।" }));
+                    return;
+                }
+
+                readUsersFile((uErr, users) => {
+                    const userList = (!uErr && Array.isArray(users)) ? users : [];
+                    const matched = userList.find(u =>
+                        (u.email && u.email.toLowerCase() === verifiedEmail) ||
+                        (u.username && u.username.toLowerCase() === verifiedEmail)
+                    );
+
+                    if (!matched) {
+                        res.writeHead(403, { 'Content-Type': 'application/json' });
+                        res.end(JSON.stringify({
+                            error: `এই ইমেইল (${verifiedEmail}) অনুমোদিত নয়। অ্যাডমিন অ্যাক্সেস দিলে তবেই লগইন করতে পারবেন।`
+                        }));
+                        return;
+                    }
+
+                    const normalizedRole = matched.role === 'admin' ? 'admin' : 'co_admin';
+                    const hasPassword = Boolean((matched.passwordHash && matched.passwordHash.startsWith('scrypt:')) || (matched.password && String(matched.password).length > 0));
+                    const requiresSetup = Boolean(matched.needsSetup || !hasPassword);
+
+                    if (requiresSetup) {
+                        const setupToken = signSetupToken({
+                            userId: matched.id,
+                            email: verifiedEmail,
+                            exp: Date.now() + 15 * 60 * 1000
+                        });
+                        const setupAttrs = `${getCookieAttrs(req, false)}; Max-Age=900`;
+                        res.writeHead(200, {
+                            'Content-Type': 'application/json',
+                            'Set-Cookie': `pending_setup=${encodeURIComponent(setupToken)}; ${setupAttrs}`
+                        });
+                        res.end(JSON.stringify({
+                            success: true,
+                            needsSetup: true,
+                            email: verifiedEmail,
+                            name: matched.name || fbUser.displayName || '',
+                            mobile: matched.mobile || '',
+                            role: normalizedRole
+                        }));
+                        return;
+                    }
+
+                    const displayName = matched.name || fbUser.displayName || verifiedEmail;
+                    const displayUsername = matched.username || matched.email || verifiedEmail;
+                    setPanelSessionCookies(req, res, {
+                        role: normalizedRole,
+                        name: displayName,
+                        username: displayUsername,
+                        citizenId: null
+                    });
+                    res.writeHead(200, { 'Content-Type': 'application/json' });
+                    res.end(JSON.stringify({
+                        success: true,
+                        needsSetup: false,
+                        role: normalizedRole,
+                        name: displayName,
+                        username: displayUsername,
+                        redirect: '/dashboard'
+                    }));
+                });
+            } catch (e) {
+                res.writeHead(401, { 'Content-Type': 'application/json' });
+                res.end(JSON.stringify({ error: "গুগল ভেরিফিকেশন ব্যর্থ হয়েছে। অনুগ্রহ করে আবার চেষ্টা করুন।" }));
+            }
+        })();
+        return;
+    }
+
+    // 1a-3. API: Complete first-time Google invite setup (Name required, Mobile optional, Password required)
+    if (pathname === '/api/auth/complete-setup' && req.method === 'POST') {
+        if (!isSameOriginRequest(req)) {
+            res.writeHead(403, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify({ error: "অবৈধ রিকোয়েস্ট উৎস (Invalid Origin)" }));
+            return;
+        }
+        const setupData = verifySetupToken(cookies.pending_setup);
+        if (!setupData) {
+            res.writeHead(401, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify({ error: "সেটআপ সেশনের মেয়াদ শেষ হয়েছে। অনুগ্রহ করে আবার Google দিয়ে যাচাই করুন।" }));
+            return;
+        }
+        (async () => {
+            try {
+                const payload = await readJsonBody(req, 64 * 1024);
+                const name = String(payload.name || '').trim();
+                const mobile = String(payload.mobile || '').trim();
+                const password = String(payload.password || '');
+
+                if (!name) {
+                    res.writeHead(400, { 'Content-Type': 'application/json' });
+                    res.end(JSON.stringify({ error: "আপনার নাম অবশ্যই দিতে হবে।" }));
+                    return;
+                }
+                if (password.length < 6) {
+                    res.writeHead(400, { 'Content-Type': 'application/json' });
+                    res.end(JSON.stringify({ error: "পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।" }));
+                    return;
+                }
+
+                readUsersFile((uErr, users) => {
+                    const userList = (!uErr && Array.isArray(users)) ? users : [];
+                    const idx = userList.findIndex(u =>
+                        u.id === setupData.userId ||
+                        (u.email && u.email.toLowerCase() === setupData.email)
+                    );
+                    if (idx === -1) {
+                        res.writeHead(404, { 'Content-Type': 'application/json' });
+                        res.end(JSON.stringify({ error: "অ্যাকাউন্টটি পাওয়া যায়নি। অ্যাডমিনের সাথে যোগাযোগ করুন।" }));
+                        return;
+                    }
+                    const target = userList[idx];
+                    target.name = name;
+                    target.mobile = mobile;
+                    target.email = setupData.email;
+                    if (!target.username) target.username = setupData.email;
+                    target.passwordHash = hashPassword(password);
+                    delete target.password;
+                    target.needsSetup = false;
+                    target.inviteStatus = 'active';
+                    target.activatedAt = new Date().toISOString();
+
+                    writeUsersFile(userList, (wErr) => {
+                        if (wErr) {
+                            res.writeHead(500, { 'Content-Type': 'application/json' });
+                            res.end(JSON.stringify({ error: "তথ্য সংরক্ষণ করা যায়নি।" }));
+                            return;
+                        }
+                        const normalizedRole = target.role === 'admin' ? 'admin' : 'co_admin';
+                        setPanelSessionCookies(req, res, {
+                            role: normalizedRole,
+                            name: target.name,
+                            username: target.username || target.email,
+                            citizenId: null
+                        });
+                        res.writeHead(200, { 'Content-Type': 'application/json' });
+                        res.end(JSON.stringify({
+                            success: true,
+                            role: normalizedRole,
+                            name: target.name,
+                            username: target.username || target.email,
+                            redirect: '/dashboard'
+                        }));
+                    });
+                });
+            } catch (e) {
+                res.writeHead(400, { 'Content-Type': 'application/json' });
+                res.end(JSON.stringify({ error: "Invalid JSON" }));
+            }
+        })();
+        return;
+    }
+
+    // 1b. API: Get all users/staff (Admin only, sanitized without password/hash)
     if (pathname === '/api/users' && req.method === 'GET') {
         if (sessionRole !== 'admin') {
             res.writeHead(403, { 'Content-Type': 'application/json' });
@@ -242,18 +713,103 @@ const server = http.createServer((req, res) => {
                 res.writeHead(500, { 'Content-Type': 'application/json' });
                 res.end(JSON.stringify({ error: "Database error" }));
             } else {
+                const safeList = (Array.isArray(users) ? users : []).map(sanitizeUserForClient);
                 res.writeHead(200, { 'Content-Type': 'application/json' });
-                res.end(JSON.stringify(users));
+                res.end(JSON.stringify(safeList));
             }
         });
         return;
     }
 
-    // 1c. API: Save all users/staff (Admin only)
+    // 1b-2. API: Invite Admin or Co-Admin by Google email (Admin only)
+    if (pathname === '/api/users/invite' && req.method === 'POST') {
+        if (sessionRole !== 'admin') {
+            res.writeHead(403, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify({ error: "অনাধিকার প্রবেশ নিষিদ্ধ (Access Denied)" }));
+            return;
+        }
+        if (!isSameOriginRequest(req)) {
+            res.writeHead(403, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify({ error: "অবৈধ রিকোয়েস্ট উৎস (Invalid Origin)" }));
+            return;
+        }
+        (async () => {
+            try {
+                const payload = await readJsonBody(req, 64 * 1024);
+                const email = String(payload.email || '').trim().toLowerCase();
+                const name = String(payload.name || '').trim();
+                const role = payload.role === 'admin' ? 'admin' : 'co_admin';
+
+                if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+                    res.writeHead(400, { 'Content-Type': 'application/json' });
+                    res.end(JSON.stringify({ error: "সঠিক Gmail / ইমেইল ঠিকানা লিখুন।" }));
+                    return;
+                }
+
+                readUsersFile((uErr, users) => {
+                    const userList = (!uErr && Array.isArray(users)) ? users : [];
+                    const existing = userList.find(u =>
+                        (u.email && u.email.toLowerCase() === email) ||
+                        (u.username && u.username.toLowerCase() === email)
+                    );
+
+                    if (existing) {
+                        existing.email = email;
+                        existing.role = role;
+                        if (name) existing.name = name;
+                        writeUsersFile(userList, (wErr) => {
+                            if (wErr) {
+                                res.writeHead(500, { 'Content-Type': 'application/json' });
+                                res.end(JSON.stringify({ error: "Database save error" }));
+                                return;
+                            }
+                            res.writeHead(200, { 'Content-Type': 'application/json' });
+                            res.end(JSON.stringify({ success: true, updated: true, user: sanitizeUserForClient(existing) }));
+                        });
+                        return;
+                    }
+
+                    const newUser = {
+                        id: `user-${Date.now()}`,
+                        username: email,
+                        email,
+                        name: name || email.split('@')[0],
+                        mobile: '',
+                        role,
+                        needsSetup: true,
+                        inviteStatus: 'pending',
+                        invitedBy: sessionUsername || 'admin',
+                        invitedAt: new Date().toISOString()
+                    };
+                    userList.push(newUser);
+                    writeUsersFile(userList, (wErr) => {
+                        if (wErr) {
+                            res.writeHead(500, { 'Content-Type': 'application/json' });
+                            res.end(JSON.stringify({ error: "Database save error" }));
+                            return;
+                        }
+                        res.writeHead(200, { 'Content-Type': 'application/json' });
+                        res.end(JSON.stringify({ success: true, updated: false, user: sanitizeUserForClient(newUser) }));
+                    });
+                });
+            } catch (e) {
+                res.writeHead(400, { 'Content-Type': 'application/json' });
+                res.end(JSON.stringify({ error: "Invalid JSON" }));
+            }
+        })();
+        return;
+    }
+
+    // 1c. API: Save all users/staff (Admin only, preserves hashes and hashes new passwords)
     if (pathname === '/api/users' && req.method === 'POST') {
         if (sessionRole !== 'admin') {
             res.writeHead(403, { 'Content-Type': 'application/json' });
             res.end(JSON.stringify({ error: "অনাধিকার প্রবেশ নিষিদ্ধ (Access Denied)" }));
+            return;
+        }
+        if (!isSameOriginRequest(req)) {
+            res.writeHead(403, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify({ error: "অবৈধ রিকোয়েস্ট উৎস (Invalid Origin)" }));
             return;
         }
 
@@ -268,14 +824,53 @@ const server = http.createServer((req, res) => {
                     return;
                 }
 
-                writeUsersFile(incomingUsers, (err) => {
-                    if (err) {
-                        res.writeHead(500, { 'Content-Type': 'application/json' });
-                        res.end(JSON.stringify({ error: "Database save error" }));
-                    } else {
-                        res.writeHead(200, { 'Content-Type': 'application/json' });
-                        res.end(JSON.stringify({ success: true, count: incomingUsers.length }));
-                    }
+                readUsersFile((rErr, existingUsers) => {
+                    const prevList = (!rErr && Array.isArray(existingUsers)) ? existingUsers : [];
+                    const merged = incomingUsers.map((u) => {
+                        const prev = prevList.find(p =>
+                            (u.id && p.id === u.id) ||
+                            (u.username && p.username && p.username.toLowerCase() === String(u.username).toLowerCase()) ||
+                            (u.email && p.email && p.email.toLowerCase() === String(u.email).toLowerCase())
+                        );
+                        const email = String(u.email || (prev && prev.email) || '').trim().toLowerCase();
+                        const username = String(u.username || email || (prev && prev.username) || '').trim();
+                        const role = u.role === 'admin' ? 'admin' : 'co_admin';
+                        const record = {
+                            id: u.id || (prev && prev.id) || `user-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+                            username,
+                            email,
+                            name: String(u.name || '').trim() || username || email,
+                            mobile: String(u.mobile !== undefined ? u.mobile : ((prev && prev.mobile) || '')).trim(),
+                            role,
+                            needsSetup: u.needsSetup !== undefined ? Boolean(u.needsSetup) : Boolean(prev && prev.needsSetup),
+                            inviteStatus: u.inviteStatus || (prev && prev.inviteStatus) || (u.needsSetup ? 'pending' : 'active'),
+                            invitedBy: (prev && prev.invitedBy) || u.invitedBy || undefined,
+                            invitedAt: (prev && prev.invitedAt) || u.invitedAt || undefined,
+                            activatedAt: (prev && prev.activatedAt) || u.activatedAt || undefined
+                        };
+
+                        const newPass = typeof u.password === 'string' ? u.password.trim() : '';
+                        if (newPass.length > 0) {
+                            record.passwordHash = hashPassword(newPass);
+                            record.needsSetup = false;
+                            record.inviteStatus = 'active';
+                        } else if (prev && prev.passwordHash) {
+                            record.passwordHash = prev.passwordHash;
+                        } else if (prev && prev.password) {
+                            record.password = prev.password;
+                        }
+                        return record;
+                    });
+
+                    writeUsersFile(merged, (err) => {
+                        if (err) {
+                            res.writeHead(500, { 'Content-Type': 'application/json' });
+                            res.end(JSON.stringify({ error: "Database save error" }));
+                        } else {
+                            res.writeHead(200, { 'Content-Type': 'application/json' });
+                            res.end(JSON.stringify({ success: true, count: merged.length }));
+                        }
+                    });
                 });
             } catch (e) {
                 res.writeHead(400, { 'Content-Type': 'application/json' });
@@ -285,59 +880,39 @@ const server = http.createServer((req, res) => {
         return;
     }
 
-    // 2. API: Citizen Login
-    if (pathname === '/api/citizen/login' && req.method === 'POST') {
-        let body = '';
-        req.on('data', chunk => body += chunk.toString());
-        req.on('end', () => {
-            try {
-                const { mobile, credential } = JSON.parse(body);
-                readDataFile((err, citizens) => {
-                    if (err) {
-                        res.writeHead(500, { 'Content-Type': 'application/json' });
-                        res.end(JSON.stringify({ error: "Database error" }));
-                        return;
-                    }
-
-                    const citizen = citizens.find(c => 
-                        c.mobile === mobile && 
-                        (c.nid === credential || c.birthReg === credential)
-                    );
-
-                    if (citizen) {
-                        const cookieAttrs = getCookieAttrs(req);
-                        res.writeHead(200, {
-                            'Content-Type': 'application/json',
-                            'Set-Cookie': [
-                                `session_role=citizen; ${cookieAttrs}`,
-                                `session_citizen_id=${encodeURIComponent(citizen.id)}; ${cookieAttrs}`
-                            ]
-                        });
-                        res.end(JSON.stringify({ success: true, citizenId: citizen.id }));
-                    } else {
-                        res.writeHead(401, { 'Content-Type': 'application/json' });
-                        res.end(JSON.stringify({ error: "ভুল মোবাইল নম্বর অথবা এনআইডি/জন্ম নিবন্ধন নম্বর!" }));
-                    }
-                });
-            } catch (e) {
-                res.writeHead(400, { 'Content-Type': 'application/json' });
-                res.end(JSON.stringify({ error: "Invalid JSON input" }));
-            }
-        });
-        return;
-    }
-
-    // 3. API: Admin/Citizen Logout
-    if (pathname === '/api/admin/logout' || pathname === '/api/citizen/logout') {
-        const clearAttrs = `${getCookieAttrs(req)}; Max-Age=0`;
+    // 3. API: Logout
+    if (pathname === '/api/logout' || pathname === '/api/admin/logout' || pathname === '/api/citizen/logout') {
+        const clearAttrs = `${getCookieAttrs(req, false)}; Max-Age=0`;
         res.writeHead(200, {
             'Content-Type': 'application/json',
             'Set-Cookie': [
                 `session_role=; ${clearAttrs}`,
-                `session_citizen_id=; ${clearAttrs}`
+                `session_name=; ${clearAttrs}`,
+                `session_username=; ${clearAttrs}`,
+                `session_citizen_id=; ${clearAttrs}`,
+                `pending_setup=; ${clearAttrs}`
             ]
         });
         res.end(JSON.stringify({ success: true }));
+        return;
+    }
+
+    // 3b. API: Current Session Info (safe subset, no passwords)
+    if (pathname === '/api/me' && req.method === 'GET') {
+        if (!sessionRole) {
+            res.writeHead(200, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify({ authenticated: false, role: null, name: null, username: null, citizenId: null }));
+            return;
+        }
+        const normalizedRole = isAdmin ? 'admin' : (isCoAdmin ? 'co_admin' : 'citizen');
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({
+            authenticated: true,
+            role: normalizedRole,
+            name: sessionName || (isAdmin ? 'ইউনিয়ন সচিব' : (isCoAdmin ? 'কো-অ্যাডমিন' : 'নাগরিক')),
+            username: sessionUsername || '',
+            citizenId: sessionCitizenId || null
+        }));
         return;
     }
 
@@ -355,6 +930,40 @@ const server = http.createServer((req, res) => {
         return;
     }
 
+    // 4b. API: Public Read-Only Voter List (strictly PDF voter-list fields, NO private PII)
+    if (pathname === '/api/public/voters' && req.method === 'GET') {
+        readDataFile((err, citizens) => {
+            if (err) {
+                res.writeHead(500, { 'Content-Type': 'application/json' });
+                res.end(JSON.stringify({ error: "Database error" }));
+                return;
+            }
+            const publicList = (Array.isArray(citizens) ? citizens : [])
+                .filter(c => c.approved !== false)
+                .map(c => ({
+                    id: c.id || '',
+                    serialNo: c.serialNo || '',
+                    voterNo: c.voterNo || '',
+                    voterAreaCode: c.voterAreaCode || '',
+                    voterAreaName: c.voterAreaName || '',
+                    ward: c.ward || '',
+                    gender: c.gender || '',
+                    nameBn: c.nameBn || '',
+                    nameEn: c.nameEn || '',
+                    fatherName: c.fatherName || '',
+                    motherName: c.motherName || '',
+                    occupation: c.occupation || '',
+                    dob: c.dob || '',
+                    address: c.address || '',
+                    village: c.village || '',
+                    approved: true
+                }));
+            res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-cache' });
+            res.end(JSON.stringify(publicList));
+        });
+        return;
+    }
+
     // 5. API: Specific Citizen Profile Detail
     if (pathname === '/api/citizen/profile' && req.method === 'GET') {
         const id = parsedUrl.searchParams.get('id');
@@ -364,8 +973,8 @@ const server = http.createServer((req, res) => {
             return;
         }
 
-        // Authorization check: Admin, Staff, or the Citizen themselves
-        const isAuthorized = (sessionRole === 'admin' || sessionRole === 'staff' || (sessionRole === 'citizen' && sessionCitizenId === id));
+        // Authorization check: Admin, Co-Admin/Staff, or the Citizen themselves
+        const isAuthorized = (isPanelUser || (sessionRole === 'citizen' && sessionCitizenId === id));
         if (!isAuthorized) {
             res.writeHead(403, { 'Content-Type': 'application/json' });
             res.end(JSON.stringify({ error: "অনাধিকার প্রবেশ নিষিদ্ধ (Access Denied)" }));
@@ -390,9 +999,9 @@ const server = http.createServer((req, res) => {
         return;
     }
 
-    // 6. API: Get all citizens (Admin & Staff only)
+    // 6. API: Get all citizens (Admin & Co-Admin/Staff only)
     if (pathname === '/api/citizens' && req.method === 'GET') {
-        if (sessionRole !== 'admin' && sessionRole !== 'staff') {
+        if (!isPanelUser) {
             res.writeHead(403, { 'Content-Type': 'application/json' });
             res.end(JSON.stringify({ error: "অনাধিকার প্রবেশ নিষিদ্ধ (Access Denied)" }));
             return;
@@ -410,9 +1019,9 @@ const server = http.createServer((req, res) => {
         return;
     }
 
-    // 7. API: Save all citizens (Admin or Staff)
+    // 7. API: Save all citizens (Admin or Co-Admin/Staff)
     if (pathname === '/api/citizens' && req.method === 'POST') {
-        if (sessionRole !== 'admin' && sessionRole !== 'staff') {
+        if (!isPanelUser) {
             res.writeHead(403, { 'Content-Type': 'application/json' });
             res.end(JSON.stringify({ error: "অনাধিকার প্রবেশ নিষিদ্ধ (Access Denied)" }));
             return;
@@ -435,14 +1044,14 @@ const server = http.createServer((req, res) => {
                     const finalData = incomingData.map(citizen => {
                         const existing = existingData.find(c => c.id === citizen.id);
                         
-                        if (sessionRole === 'staff') {
+                        if (isCoAdmin) {
+                            // Co-admin cannot escalate roles
+                            if (existing && existing.role) citizen.role = existing.role;
+                            else delete citizen.role;
+
                             if (!existing) {
-                                // New record by staff: must be pending (approved = false)
                                 citizen.approved = false;
                             } else {
-                                // Existing record: if staff edited it, did they change anything besides approved?
-                                // If they changed significant fields, set approved = false.
-                                // If it was already unapproved, it remains unapproved.
                                 let hasChanged = false;
                                 for (const key in citizen) {
                                     if (key !== 'approved' && citizen[key] !== existing[key]) {
@@ -450,14 +1059,9 @@ const server = http.createServer((req, res) => {
                                         break;
                                     }
                                 }
-                                if (hasChanged || !existing.approved) {
-                                    citizen.approved = false;
-                                } else {
-                                    citizen.approved = true; // keep approved if nothing was changed
-                                }
+                                citizen.approved = (hasChanged || !existing.approved) ? false : true;
                             }
-                        } else if (sessionRole === 'admin') {
-                            // Admin can set approved: true/false. If not specified, default to true.
+                        } else if (isAdmin) {
                             if (citizen.approved === undefined) {
                                 citizen.approved = true;
                             }
@@ -485,7 +1089,7 @@ const server = http.createServer((req, res) => {
 
     // 8. API: Send Bulk SMS to Citizens
     if (pathname === '/api/send-sms' && req.method === 'POST') {
-        if (sessionRole !== 'admin' && sessionRole !== 'staff') {
+        if (!isPanelUser) {
             res.writeHead(403, { 'Content-Type': 'application/json' });
             res.end(JSON.stringify({ error: "অনাধিকার প্রবেশ নিষিদ্ধ (Access Denied)" }));
             return;
@@ -550,7 +1154,7 @@ const server = http.createServer((req, res) => {
 
     // 9. API: Get SMS Logs
     if (pathname === '/api/sms-logs' && req.method === 'GET') {
-        if (sessionRole !== 'admin' && sessionRole !== 'staff') {
+        if (!isPanelUser) {
             res.writeHead(403, { 'Content-Type': 'application/json' });
             res.end(JSON.stringify({ error: "অনাধিকার প্রবেশ নিষিদ্ধ (Access Denied)" }));
             return;
@@ -568,63 +1172,125 @@ const server = http.createServer((req, res) => {
         return;
     }
 
-    // Static File Server
-    let filePath = pathname === '/' ? '/index.html' : pathname;
-    const extname = path.extname(filePath);
-    const contentType = MIME_TYPES[extname] || 'application/octet-stream';
-
+    // Clean URLs & Legacy .html Redirects (keeps query strings intact)
     const frontendDir = path.join(__dirname, '..', 'frontend');
     const rootDir = path.join(__dirname, '..');
     const backendDir = __dirname;
+    const querySuffix = parsedUrl.search || '';
 
-    // Strip "/frontend" prefix
-    let mappedPath = filePath;
-    if (filePath.startsWith('/frontend/')) {
-        mappedPath = filePath.substring(9);
+    const LEGACY_REDIRECTS = {
+        '/index.html': '/',
+        '/login.html': '/login',
+        '/frontend/login.html': '/login',
+        '/admin_login.html': '/login',
+        '/frontend/admin_login.html': '/login',
+        '/dashboard.html': '/dashboard',
+        '/frontend/dashboard.html': '/dashboard',
+        '/citizen_list.html': '/citizens',
+        '/frontend/citizen_list.html': '/citizens',
+        '/send_sms.html': '/sms',
+        '/frontend/send_sms.html': '/sms',
+        '/admin_profile.html': '/admin',
+        '/frontend/admin_profile.html': '/admin',
+        '/profile.html': '/profile',
+        '/frontend/profile.html': '/profile'
+    };
+
+    if (Object.prototype.hasOwnProperty.call(LEGACY_REDIRECTS, pathname)) {
+        res.writeHead(301, { 'Location': `${LEGACY_REDIRECTS[pathname]}${querySuffix}` });
+        res.end();
+        return;
     }
 
-    // Direct redirection for /dashboard.html, /citizen_list.html, /admin_profile.html, or /send_sms.html if not authorized
-    if (mappedPath === '/dashboard.html' || mappedPath === '/citizen_list.html' || mappedPath === '/admin_profile.html' || mappedPath === '/send_sms.html') {
-        if (sessionRole !== 'admin' && (sessionRole !== 'staff' || mappedPath === '/admin_profile.html')) {
-            // Note: only admin can access admin_profile.html
-            if (mappedPath === '/admin_profile.html' && sessionRole !== 'admin') {
-                res.writeHead(403, { 'Content-Type': 'text/html; charset=utf-8' });
-                res.end('<h1>অনাধিকার প্রবেশ নিষিদ্ধ</h1><p>শুধুমাত্র ইউনিয়ন সচিব (অ্যাডমিন) এই পেজটি অ্যাক্সেস করতে পারেন।</p>');
-                return;
-            }
-            res.writeHead(302, { 'Location': '/frontend/admin_login.html' });
+    // Normalize trailing slash on non-root routes
+    const normalizedPath = pathname.length > 1 && pathname.endsWith('/') ? pathname.slice(0, -1) : pathname;
+
+    // Protected Panel Clean Routes
+    const PANEL_ROUTES = {
+        '/dashboard': 'dashboard.html',
+        '/citizens': 'citizen_list.html',
+        '/sms': 'send_sms.html',
+        '/admin': 'admin_profile.html'
+    };
+
+    if (Object.prototype.hasOwnProperty.call(PANEL_ROUTES, normalizedPath)) {
+        if (!isPanelUser) {
+            res.writeHead(302, { 'Location': '/login' });
             res.end();
             return;
         }
-        
-        // Serve from backend/ directory if authorized
-        const fullPath = path.join(backendDir, mappedPath.substring(1));
+        if (normalizedPath === '/admin' && !isAdmin) {
+            res.writeHead(403, { 'Content-Type': 'text/html; charset=utf-8' });
+            res.end('<h1>অনাধিকার প্রবেশ নিষিদ্ধ</h1><p>শুধুমাত্র অ্যাডমিন এই পেজটি অ্যাক্সেস করতে পারেন।</p>');
+            return;
+        }
+        const fullPath = path.join(backendDir, PANEL_ROUTES[normalizedPath]);
         fs.readFile(fullPath, (err, content) => {
             if (err) {
                 res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
-                res.end('ফাইলটি পাওয়া যায়নি');
+                res.end('পেজটি পাওয়া যায়নি');
             } else {
-                res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+                res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' });
                 res.end(content);
             }
         });
         return;
     }
 
-    // Serve other assets
-    let fullPath;
-    if (filePath === '/index.html') {
-        fullPath = path.join(rootDir, 'index.html');
-    } else {
-        fullPath = path.join(frontendDir, mappedPath);
+    // Protected Profile Clean Route (only accessible when logged in)
+    if (normalizedPath === '/profile') {
+        if (!sessionRole) {
+            res.writeHead(302, { 'Location': '/login' });
+            res.end();
+            return;
+        }
+        const fullPath = path.join(frontendDir, 'profile.html');
+        fs.readFile(fullPath, (err, content) => {
+            if (err) {
+                res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+                res.end('পেজটি পাওয়া যায়নি');
+            } else {
+                res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' });
+                res.end(content);
+            }
+        });
+        return;
     }
+
+    // Public Clean Routes
+    const PUBLIC_ROUTES = {
+        '/': path.join(rootDir, 'index.html'),
+        '/login': path.join(frontendDir, 'login.html'),
+        '/voters': path.join(frontendDir, 'voters.html'),
+        '/voter-list': path.join(frontendDir, 'voters.html')
+    };
+
+    if (Object.prototype.hasOwnProperty.call(PUBLIC_ROUTES, normalizedPath)) {
+        fs.readFile(PUBLIC_ROUTES[normalizedPath], (err, content) => {
+            if (err) {
+                res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+                res.end('পেজটি পাওয়া যায়নি');
+            } else {
+                res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' });
+                res.end(content);
+            }
+        });
+        return;
+    }
+
+    // Static Assets (CSS, JS, images, etc.)
+    let mappedPath = normalizedPath;
+    if (normalizedPath.startsWith('/frontend/')) {
+        mappedPath = normalizedPath.substring(9);
+    }
+
+    const extname = path.extname(mappedPath);
+    const contentType = MIME_TYPES[extname] || 'application/octet-stream';
+    const fullPath = path.join(frontendDir, mappedPath);
 
     // Prevent directory traversal attacks
     const resolvedPath = path.resolve(fullPath);
-    const allowedBase = filePath === '/index.html' ? rootDir : frontendDir;
-    const isAllowed = filePath === '/index.html'
-        ? resolvedPath === path.join(rootDir, 'index.html')
-        : resolvedPath.startsWith(path.resolve(allowedBase) + path.sep);
+    const isAllowed = resolvedPath.startsWith(path.resolve(frontendDir) + path.sep);
     if (!isAllowed) {
         res.writeHead(403);
         res.end('Access Denied');
@@ -641,8 +1307,8 @@ const server = http.createServer((req, res) => {
                 res.end(`সার্ভার ত্রুটি: ${err.code}`);
             }
         } else {
-            res.writeHead(200, { 'Content-Type': contentType });
-            res.end(content, 'utf-8');
+            res.writeHead(200, { 'Content-Type': contentType, 'Cache-Control': 'no-cache' });
+            res.end(content);
         }
     });
 });

@@ -3,18 +3,19 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>অ্যাডমিন প্রোফাইল ও ইউজার ম্যানেজমেন্ট | UCIS</title>
-    <link rel="stylesheet" href="style.css">
+    <title>অ্যাডমিন প্রোফাইল ও ইউজার ম্যানেজমেন্ট | ইউনিয়ন পোর্টাল</title>
+    <link rel="stylesheet" href="/tailwind.css">
+    <link rel="stylesheet" href="/style.css">
+    <script src="/ui.js" defer></script>
     <style>
-        /* Extra styles for admin profile and operator management */
-        .profile-grid {
+        .admin-profile-grid {
             display: grid;
-            grid-template-columns: 1fr 2fr;
-            gap: 1.5rem;
-            margin-top: 1.5rem;
+            grid-template-columns: 1fr 1.85fr;
+            gap: 1.25rem;
+            align-items: start;
         }
         @media (max-width: 992px) {
-            .profile-grid {
+            .admin-profile-grid {
                 grid-template-columns: 1fr;
             }
         }
@@ -22,241 +23,305 @@
             display: flex;
             justify-content: space-between;
             align-items: center;
-            border-bottom: 1px solid var(--card-border);
-            padding-bottom: 1rem;
-            margin-bottom: 1.5rem;
-        }
-        .card-header-flex h3 {
-            font-size: 1.15rem;
-            font-weight: 700;
-            color: var(--text-main);
-        }
-        .form-group {
+            gap: 0.75rem;
+            border-bottom: 1px solid var(--divider-color);
+            padding-bottom: 0.9rem;
             margin-bottom: 1.25rem;
         }
-        .form-group label {
-            display: block;
-            margin-bottom: 0.5rem;
-            font-weight: 500;
-            color: var(--text-main);
-            font-size: 0.9rem;
-        }
-        .form-control {
-            width: 100%;
-            padding: 0.75rem 1rem;
-            border: 1px solid var(--card-border);
-            background-color: var(--bg-main);
-            color: var(--text-main);
-            border-radius: var(--radius-md);
-            font-family: inherit;
-            font-size: 0.95rem;
-            transition: var(--transition);
-        }
-        .form-control:focus {
-            outline: none;
-            border-color: var(--primary);
-            box-shadow: 0 0 0 3px rgba(13, 148, 136, 0.15);
-        }
-        /* Table Styling */
-        .operator-table-container {
-            width: 100%;
-            overflow-x: auto;
-        }
-        .operator-table {
-            width: 100%;
-            border-collapse: collapse;
-            text-align: left;
-            font-size: 0.9rem;
-        }
-        .operator-table th {
-            padding: 1rem;
-            background-color: var(--bg-main);
-            color: var(--text-muted);
-            font-weight: 600;
-            border-bottom: 2px solid var(--card-border);
-        }
-        .operator-table td {
-            padding: 1rem;
-            border-bottom: 1px solid var(--card-border);
-            color: var(--text-main);
-            vertical-align: middle;
-        }
-        .operator-table tr:hover td {
-            background-color: rgba(13, 148, 136, 0.02);
-        }
-        .badge {
-            display: inline-flex;
-            align-items: center;
-            padding: 0.25rem 0.75rem;
-            border-radius: var(--radius-full);
-            font-size: 0.8rem;
-            font-weight: 600;
-        }
-        .badge-admin {
-            background-color: rgba(13, 148, 136, 0.1);
-            color: var(--primary);
-        }
-        .badge-staff {
-            background-color: rgba(245, 158, 11, 0.1);
-            color: #d97706;
+        .card-header-flex h3 {
+            font-size: 1.05rem;
+            font-weight: 700;
+            color: var(--text-primary);
         }
         .actions-cell {
             display: flex;
-            gap: 0.5rem;
+            gap: 0.45rem;
         }
-        .btn-small {
-            padding: 0.4rem 0.8rem;
-            font-size: 0.8rem;
-            border-radius: var(--radius-sm);
+        .invite-card {
+            margin-bottom: 1.25rem;
+        }
+        .invite-grid {
+            display: grid;
+            grid-template-columns: 1.35fr 1fr 0.9fr auto;
+            gap: 0.85rem;
+            align-items: end;
+        }
+        @media (max-width: 960px) {
+            .invite-grid {
+                grid-template-columns: 1fr 1fr;
+            }
+        }
+        @media (max-width: 600px) {
+            .invite-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+        .btn-invite-access {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+            height: 44px;
+            padding: 0 1.4rem;
+            border: none;
+            border-radius: var(--radius-md);
+            background-color: #4f46e5;
+            color: #ffffff;
+            font-family: var(--font-bangla);
+            font-size: 0.94rem;
+            font-weight: 700;
+            white-space: nowrap;
+            cursor: pointer;
+            transition: var(--transition);
+        }
+        .btn-invite-access:hover {
+            background-color: #4338ca;
+        }
+        .btn-invite-access:disabled {
+            opacity: 0.65;
+            cursor: not-allowed;
         }
     </style>
 </head>
 <body>
 
     <div class="app-container">
-        
+
+        <!-- Mobile Sidebar Backdrop -->
+        <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+
         <!-- Sidebar Navigation -->
-        <aside class="sidebar">
+        <aside class="sidebar" id="sidebar">
             <div>
                 <div class="sidebar-logo">
-                    <div class="logo-icon">ইউ</div>
-                    <div class="logo-text">
-                        <h2>ইউনিয়ন পরিষদ</h2>
-                        <p>নাগরিক তথ্য ডাটাবেস</p>
-                    </div>
+                    <a href="/dashboard" class="sidebar-brand-group">
+                        <div class="logo-icon">AUP</div>
+                        <div class="logo-text">
+                            <h2>ইউনিয়ন পোর্টাল</h2>
+                            <p>নাগরিক তথ্য ডাটাবেস</p>
+                        </div>
+                    </a>
+                    <button type="button" class="sidebar-collapse-btn" data-sidebar-collapse aria-label="মেনু ছোট করুন" title="মেনু ছোট করুন">
+                        <svg viewBox="0 0 24 24"><polyline points="11 17 6 12 11 7"></polyline><polyline points="18 17 13 12 18 7"></polyline></svg>
+                    </button>
                 </div>
-                
+
                 <nav class="sidebar-nav">
-                    <a href="dashboard.html" class="nav-item">
+                    <a href="/dashboard" class="nav-item">
                         <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1"></rect><rect x="14" y="3" width="7" height="5" rx="1"></rect><rect x="14" y="12" width="7" height="9" rx="1"></rect><rect x="3" y="16" width="7" height="5" rx="1"></rect></svg>
                         ড্যাশবোর্ড
                     </a>
-                    <a href="citizen_list.html" class="nav-item">
+                    <a href="/citizens" class="nav-item">
                         <svg viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
-                        নাগরিক তালিকা
+                        ভোটার এলাকা ও তালিকা
                     </a>
-                    <button class="nav-item" onclick="redirectToNewCitizen()">
+                    <a href="/citizens?action=new" class="nav-item">
                         <svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><line x1="19" y1="8" x2="19" y2="14"></line><line x1="22" y1="11" x2="16" y2="11"></line></svg>
                         নতুন নিবন্ধন
-                    </button>
-                    <a href="send_sms.html" class="nav-item">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="stroke: currentColor;"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path><polyline points="22,6 12,13 2,6"></polyline></svg>
+                    </a>
+                    <a href="/citizens?action=pdf" class="nav-item">
+                        <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="12" y1="18" x2="12" y2="12"></line><polyline points="9 15 12 12 15 15"></polyline></svg>
+                        PDF তালিকা ইমপোর্ট
+                    </a>
+                    <a href="/sms" class="nav-item">
+                        <svg viewBox="0 0 24 24"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path><polyline points="22,6 12,13 2,6"></polyline></svg>
                         শুভেচ্ছা বার্তা (SMS)
                     </a>
-                    <a href="admin_profile.html" class="nav-item active">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="stroke: currentColor;"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
-                        অ্যাডমিন প্রোফাইল
+                    <a href="/profile" class="nav-item">
+                        <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"></circle><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"></path></svg>
+                        প্রোফাইল
+                    </a>
+                    <a href="/admin" class="nav-item active">
+                        <svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
+                        অ্যাডমিন ও রোল ব্যবস্থাপনা
                     </a>
                     <div class="sidebar-dropdown">
-                        <button class="nav-item dropdown-toggle" onclick="this.parentElement.classList.toggle('open')">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="stroke: currentColor;"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path><polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline></svg>
+                        <button type="button" class="nav-item dropdown-toggle" onclick="this.parentElement.classList.toggle('open')">
+                            <svg viewBox="0 0 24 24"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path><polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline></svg>
                             ডাটা ও রিপোর্ট
-                            <svg class="dropdown-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width: 14px; height: 14px; margin-left: auto; transition: transform 0.3s; stroke: currentColor;"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                            <svg class="dropdown-arrow" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"></polyline></svg>
                         </button>
                         <div class="sidebar-submenu">
-                            <a href="citizen_list.html?action=print" class="nav-item">
-                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="stroke: currentColor;"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>
-                                তালিকা প্রিন্ট করুন
-                            </a>
-                            <a href="citizen_list.html?action=exportCSV" class="nav-item">
-                                <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
-                                CSV এক্সপোর্ট
-                            </a>
-                            <a href="citizen_list.html?action=exportJSON" class="nav-item">
-                                <svg viewBox="0 0 24 24"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path><polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline><line x1="12" y1="22.08" x2="12" y2="12"></line></svg>
-                                JSON ব্যাকআপ
-                            </a>
-                            <a href="citizen_list.html?action=import" class="nav-item">
-                                <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
-                                ব্যাকআপ রিস্টোর
-                            </a>
+                            <a href="/citizens?action=print" class="nav-item">তালিকা প্রিন্ট করুন</a>
+                            <a href="/citizens?action=exportCSV" class="nav-item">CSV এক্সপোর্ট</a>
+                            <a href="/citizens?action=exportJSON" class="nav-item">JSON ব্যাকআপ</a>
+                            <a href="/citizens?action=import" class="nav-item">ব্যাকআপ রিস্টোর</a>
                         </div>
                     </div>
-                    <button class="nav-item" onclick="logoutAdmin()" style="margin-top: 2rem; border-top: 1px solid var(--card-border); padding-top: 1rem; color: var(--danger);">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="stroke: currentColor;"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>
-                        লগআউট
-                    </button>
                 </nav>
             </div>
-            
+
             <div class="sidebar-footer">
-                <div class="user-profile">
-                    <div class="user-avatar" id="current-user-avatar">ইউ</div>
-                    <div class="user-info">
-                        <h4 id="current-user-name">ইউনিয়ন সচিব</h4>
-                        <p id="current-user-role">অ্যাডমিন প্যানেল</p>
+                <div class="sidebar-site-wrap">
+                    <a href="/" class="sidebar-site-btn" title="ওয়েবসাইট / ফ্রন্টএন্ড দেখুন">
+                        <svg viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg>
+                        ওয়েবসাইট
+                    </a>
+                </div>
+                <div class="sidebar-footer-row">
+                    <div class="user-profile">
+                        <div class="user-avatar" id="current-user-avatar" data-user-avatar>ইউ</div>
+                        <div class="user-info">
+                            <h4 id="current-user-name" data-user-name>ইউনিয়ন সচিব</h4>
+                            <p data-user-role-short>ADMIN</p>
+                        </div>
                     </div>
+                    <button type="button" class="sidebar-logout-btn" onclick="logoutAdmin()" title="লগআউট করুন" aria-label="লগআউট করুন">
+                        <svg viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>
+                    </button>
                 </div>
             </div>
         </aside>
 
         <!-- Main Content -->
         <main class="main-content">
-            
-            <!-- Top Header -->
+
             <header class="top-header">
-                <div class="header-title">
-                    <h1>অ্যাডমিন প্রোফাইল ও ইউজার ম্যানেজমেন্ট</h1>
-                    <p>সচিব প্রোফাইল আপডেট এবং স্টাফ ও এন্ট্রি অপারেটরদের অ্যাকাউন্ট পরিচালনা</p>
+                <div class="header-left">
+                    <button type="button" class="mobile-menu-btn" id="mobile-menu-btn" aria-label="মেনু খুলুন">
+                        <svg viewBox="0 0 24 24"><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>
+                    </button>
+                    <nav class="topbar-breadcrumb" aria-label="ব্রেডক্রাম্ব">
+                        <a href="/dashboard" class="topbar-crumb-root">ইউনিয়ন পোর্টাল</a>
+                        <span class="topbar-crumb-sep">/</span>
+                        <span class="topbar-crumb-current">অ্যাডমিন ও রোল ব্যবস্থাপনা</span>
+                    </nav>
                 </div>
                 <div class="header-actions">
-                    <button class="btn-icon" id="theme-toggle" title="থিম পরিবর্তন করুন">
-                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:20px;height:20px;"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path></svg>
-                    </button>
+                    <form class="topbar-search" data-topbar-search role="search">
+                        <span class="topbar-search-icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                        </span>
+                        <input type="search" placeholder="যেকোনো কিছু খুঁজুন..." aria-label="যেকোনো কিছু খুঁজুন">
+                    </form>
+                    <div class="notif-menu-wrap">
+                        <button type="button" class="topbar-icon-btn" data-notif-trigger aria-haspopup="true" aria-expanded="false" aria-label="বিজ্ঞপ্তি" title="বিজ্ঞপ্তি">
+                            <svg viewBox="0 0 24 24"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>
+                        </button>
+                        <div class="notif-dropdown-menu" role="region" aria-label="বিজ্ঞপ্তি তালিকা">
+                            <div class="notif-dropdown-title">বিজ্ঞপ্তি</div>
+                            <div class="notif-empty-state">কোনো নতুন বিজ্ঞপ্তি নেই।<br>শীঘ্রই বিজ্ঞপ্তি সুবিধা চালু করা হবে।</div>
+                        </div>
+                    </div>
+                    <div class="profile-menu-wrap">
+                        <button type="button" class="profile-menu-trigger" data-profile-menu-trigger aria-haspopup="true" aria-expanded="false" aria-label="প্রোফাইল মেনু">
+                            <span class="profile-menu-avatar" data-user-avatar>ইউ</span>
+                        </button>
+                        <div class="profile-dropdown-menu" role="menu">
+                            <div class="profile-dropdown-header">
+                                <h4 data-user-name>ইউনিয়ন সচিব</h4>
+                                <p data-user-role>অ্যাডমিন</p>
+                            </div>
+                            <a href="/profile" class="profile-dropdown-item" role="menuitem">
+                                <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"></circle><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"></path></svg>
+                                আমার প্রোফাইল
+                            </a>
+                            <button type="button" class="profile-dropdown-item" data-toggle-theme data-keep-label role="menuitem">
+                                <span data-theme-icon></span>
+                                <span data-theme-label>ডার্ক মোড</span>
+                            </button>
+                            <a href="/admin" class="profile-dropdown-item" role="menuitem">
+                                <svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
+                                অ্যাডমিন ও রোল
+                            </a>
+                            <div class="profile-dropdown-divider"></div>
+                            <button type="button" class="profile-dropdown-item danger" onclick="logoutAdmin()" role="menuitem">
+                                <svg viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>
+                                লগআউট
+                            </button>
+                        </div>
+                    </div>
                 </div>
             </header>
 
-            <div class="profile-grid">
-                
-                <!-- Admin Profile Settings Card -->
+            <div class="page-intro-bar">
+                <div>
+                    <h1>অ্যাডমিন ও রোল ব্যবস্থাপনা</h1>
+                    <p>সচিব প্রোফাইল আপডেট এবং স্টাফ ও অপারেটর অ্যাকাউন্ট পরিচালনা</p>
+                </div>
+            </div>
+
+            <!-- Google Email Access Invite Panel -->
+            <section class="card invite-card">
+                <div class="card-header-flex" style="margin-bottom: 1rem;">
+                    <h3>গুগল ইমেইলে অ্যাক্সেস দিন (Invite Only)</h3>
+                </div>
+                <form id="invite-form" class="invite-grid" onsubmit="handleInviteSubmit(event)">
+                    <div class="form-group">
+                        <label class="form-label" for="invite-email">Gmail / ইমেইল ঠিকানা <span style="color: var(--danger);">*</span></label>
+                        <input type="email" id="invite-email" class="form-control" placeholder="partner@gmail.com" required>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="invite-name">নাম (ঐচ্ছিক)</label>
+                        <input type="text" id="invite-name" class="form-control" placeholder="যেমন: ম্যানেজার রাকিব">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="invite-role">রোল নির্বাচন করুন</label>
+                        <select id="invite-role" class="form-control">
+                            <option value="admin">অ্যাডমিন (Admin)</option>
+                            <option value="co_admin">কো-অ্যাডমিন (Co-Admin)</option>
+                        </select>
+                    </div>
+                    <button type="submit" class="btn-invite-access" id="invite-submit-btn">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:18px;height:18px;flex-shrink:0;"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
+                        অ্যাক্সেস দিন
+                    </button>
+                </form>
+                <p style="font-size: 0.82rem; color: var(--text-muted); margin-top: 0.75rem;">
+                    এখানে ইমেইল যোগ করলে সেই ব্যক্তি <strong>Continue with Google</strong> দিয়ে ভেরিফাই করে প্রথমবার তার নাম, ফোন (ঐচ্ছিক) ও পাসওয়ার্ড সেটআপ করে প্রবেশ করতে পারবেন। অন্য কেউ লগইন করতে পারবেন না।
+                </p>
+            </section>
+
+            <div class="admin-profile-grid">
+
+                <!-- Admin Profile Settings -->
                 <div class="card">
                     <div class="card-header-flex">
                         <h3>সচিব প্রোফাইল সেটিংস</h3>
                     </div>
-                    <form id="admin-profile-form" onsubmit="handleAdminUpdate(event)">
+                    <form id="admin-profile-form" onsubmit="handleAdminUpdate(event)" style="display: flex; flex-direction: column; gap: 1rem;">
                         <div class="form-group">
-                            <label>নাম / পদবি</label>
+                            <label class="form-label" for="admin-name-input">নাম / পদবি</label>
                             <input type="text" id="admin-name-input" class="form-control" placeholder="যেমন: ইউনিয়ন সচিব" required>
                         </div>
                         <div class="form-group">
-                            <label>ইউজারনেম (লগইন আইডি)</label>
-                            <input type="text" id="admin-username-input" class="form-control" required readonly style="background-color: var(--card-border); cursor: not-allowed; opacity: 0.8;">
+                            <label class="form-label" for="admin-username-input">ইউজারনেম / ইমেইল</label>
+                            <input type="text" id="admin-username-input" class="form-control" required readonly style="background-color: var(--bg-subtle); cursor: not-allowed;">
                         </div>
                         <div class="form-group">
-                            <label>পাসওয়ার্ড</label>
-                            <input type="text" id="admin-password-input" class="form-control" placeholder="নতুন পাসওয়ার্ড" required>
+                            <label class="form-label" for="admin-password-input">নতুন পাসওয়ার্ড (পরিবর্তন করতে চাইলে)</label>
+                            <input type="password" id="admin-password-input" class="form-control" placeholder="ফাঁকা রাখলে আগের পাসওয়ার্ডই থাকবে" autocomplete="new-password">
                         </div>
-                        <button type="submit" class="btn-primary" style="width: 100%; justify-content: center; margin-top: 1rem;">
+                        <button type="submit" class="btn-primary" style="width: 100%; margin-top: 0.35rem;">
                             প্রোফাইল আপডেট করুন
                         </button>
                     </form>
                 </div>
 
-                <!-- Operator/Staff Management Card -->
-                <div class="card">
-                    <div class="card-header-flex">
-                        <h3>ইউজার ও স্টাফ তালিকা</h3>
-                        <button class="btn-primary btn-small" onclick="openAddOperatorModal()">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width: 14px; height: 14px; margin-right: 4px;"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
-                            নতুন ইউজার যুক্ত করুন
+                <!-- Users & Staff Table -->
+                <div class="data-table-container">
+                    <div class="table-header-row">
+                        <h3 class="card-title">অনুমোদিত ইউজার ও ইনভাইট তালিকা</h3>
+                        <button type="button" class="btn-primary btn-small" onclick="openAddOperatorModal()">
+                            + ম্যানুয়াল ইউজার
                         </button>
                     </div>
-                    
-                    <div class="operator-table-container">
-                        <table class="operator-table">
+                    <div class="table-responsive">
+                        <table>
                             <thead>
                                 <tr>
                                     <th>নাম</th>
-                                    <th>ইউজারনেম</th>
-                                    <th>পাসওয়ার্ড</th>
+                                    <th>ইমেইল / ইউজারনেম</th>
                                     <th>রোল</th>
-                                    <th style="width: 120px;">অ্যাকশন</th>
+                                    <th>স্থিতি</th>
+                                    <th style="width: 160px;">অ্যাকশন</th>
                                 </tr>
                             </thead>
-                            <tbody id="operators-list-body">
-                                <!-- Loaded dynamically -->
-                            </tbody>
+                            <tbody id="operators-list-body"></tbody>
                         </table>
+                    </div>
+                    <div class="form-section-note" style="margin: 1rem 1.25rem 1.25rem;">
+                        <strong>নাগরিককে অ্যাডমিন / কো-অ্যাডমিন বানাতে:</strong> "ভোটার এলাকা ও তালিকা" পাতায় গিয়ে যেকোনো নাগরিকের <strong>সম্পাদনা</strong> বাটনে ক্লিক করে ধাপ ৩ ("পরিচয়পত্র ও পরিবার") থেকে <strong>লগইন রোল</strong> পরিবর্তন করুন।
                     </div>
                 </div>
 
@@ -267,220 +332,315 @@
 
     <!-- Add/Edit Operator Modal -->
     <div class="modal" id="operator-modal">
-        <div class="modal-content" style="max-width: 450px;">
+        <form id="operator-form" class="modal-content" style="max-width: 460px;" onsubmit="handleOperatorSubmit(event)">
             <div class="modal-header">
                 <h3 class="modal-title" id="modal-title">নতুন ইউজার যুক্ত করুন</h3>
-                <button class="modal-close" onclick="closeOperatorModal()">&times;</button>
+                <button type="button" class="modal-close" onclick="closeOperatorModal()" aria-label="বন্ধ করুন">&times;</button>
             </div>
-            <form id="operator-form" onsubmit="handleOperatorSubmit(event)">
-                <div class="modal-body">
-                    <input type="hidden" id="operator-edit-index">
-                    <div class="form-group">
-                        <label>সম্পূর্ণ নাম</label>
-                        <input type="text" id="operator-name" class="form-control" placeholder="যেমন: মোঃ হাছান আলী" required>
-                    </div>
-                    <div class="form-group">
-                        <label>ইউজারনেম (লগইন আইডি)</label>
-                        <input type="text" id="operator-username" class="form-control" placeholder="যেমন: hasan99" required>
-                    </div>
-                    <div class="form-group">
-                        <label>পাসওয়ার্ড</label>
-                        <input type="text" id="operator-password" class="form-control" placeholder="লগইন পাসওয়ার্ড" required>
-                    </div>
-                    <div class="form-group">
-                        <label>রোল / কাজের দায়িত্ব</label>
-                        <select id="operator-role" class="form-control" required>
-                            <option value="staff">ইউনিয়ন সহকারী (ডাটা এন্ট্রি)</option>
-                            <option value="admin">ইউনিয়ন সচিব (অ্যাডমিন)</option>
-                        </select>
-                    </div>
+            <div class="modal-body" style="display: flex; flex-direction: column; gap: 1rem;">
+                <input type="hidden" id="operator-edit-index">
+                <div class="form-group">
+                    <label class="form-label" for="operator-name">সম্পূর্ণ নাম</label>
+                    <input type="text" id="operator-name" class="form-control" placeholder="যেমন: মোঃ হাছান আলী" required>
                 </div>
-                <div class="modal-footer">
+                <div class="form-group">
+                    <label class="form-label" for="operator-username">ইউজারনেম (লগইন আইডি)</label>
+                    <input type="text" id="operator-username" class="form-control" placeholder="যেমন: hasan99" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="operator-password">পাসওয়ার্ড (সম্পাদনায় ফাঁকা রাখলে আগেরটাই থাকবে)</label>
+                    <input type="password" id="operator-password" class="form-control" placeholder="লগইন পাসওয়ার্ড">
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="operator-role">রোল / কাজের দায়িত্ব</label>
+                    <select id="operator-role" class="form-control" required>
+                        <option value="co_admin">কো-অ্যাডমিন (Co-Admin)</option>
+                        <option value="admin">অ্যাডমিন (Admin)</option>
+                    </select>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <div class="modal-footer-actions">
                     <button type="button" class="btn-secondary" onclick="closeOperatorModal()">বাতিল</button>
                     <button type="submit" class="btn-primary">সংরক্ষণ করুন</button>
                 </div>
-            </form>
+            </div>
+        </form>
+    </div>
+
+    <!-- Confirm Delete Modal -->
+    <div class="modal" id="confirm-delete-modal">
+        <div class="modal-content" style="max-width: 420px; text-align: center; padding: 2rem;">
+            <h3 style="font-size: 1.2rem; font-weight: 700; color: var(--text-primary); margin-bottom: 0.6rem;">ইউজার মুছে ফেলুন</h3>
+            <p id="confirm-delete-text" style="font-size: 0.94rem; color: var(--text-secondary); margin-bottom: 1.5rem;"></p>
+            <div style="display: flex; gap: 0.65rem; justify-content: center;">
+                <button type="button" class="btn-secondary" onclick="closeDeleteModal()">বাতিল</button>
+                <button type="button" class="btn-danger" id="confirm-delete-ok">মুছে ফেলুন</button>
+            </div>
         </div>
     </div>
 
-    <!-- Toast Notification -->
     <div class="toast-container" id="toast-container"></div>
 
     <script>
-        // Global variables
         let usersArray = [];
         let currentAdminUser = null;
+        let pendingDeleteIndex = null;
 
-        // Initialize Theme & Fetch Data
-        document.addEventListener("DOMContentLoaded", () => {
-            initTheme();
-            setupThemeToggle();
-            loadUsers();
-            
-            // Check if admin is logged in
-            if (sessionStorage.getItem("admin_logged_in") !== "true" || sessionStorage.getItem("admin_role") !== "admin") {
-                window.location.href = "admin_login.html";
+        document.addEventListener("DOMContentLoaded", async () => {
+            if (window.UnionUI && typeof window.UnionUI.syncSessionFromServer === "function") {
+                const info = await window.UnionUI.syncSessionFromServer();
+                if (!info || !info.authenticated || info.role !== "admin") {
+                    window.location.href = "/login";
+                    return;
+                }
             }
+            initTheme();
+            setupSidebarDrawer();
+            loadUsers();
+
+            document.getElementById("operator-modal").addEventListener("click", e => {
+                if (e.target.id === "operator-modal") closeOperatorModal();
+            });
+            document.getElementById("confirm-delete-modal").addEventListener("click", e => {
+                if (e.target.id === "confirm-delete-modal") closeDeleteModal();
+            });
+            document.getElementById("confirm-delete-ok").addEventListener("click", () => {
+                if (pendingDeleteIndex !== null) {
+                    usersArray.splice(pendingDeleteIndex, 1);
+                    pendingDeleteIndex = null;
+                    closeDeleteModal();
+                    saveUsersListToServer();
+                }
+            });
         });
 
-        // Theme Handling
-        function initTheme() {
-            const savedTheme = localStorage.getItem("theme") || "light";
-            document.documentElement.setAttribute("data-theme", savedTheme);
-            updateThemeIcon(savedTheme);
+        function setupSidebarDrawer() {
+            const btn = document.getElementById("mobile-menu-btn");
+            const sidebar = document.getElementById("sidebar");
+            const backdrop = document.getElementById("sidebar-backdrop");
+            if (btn && sidebar) {
+                btn.addEventListener("click", () => {
+                    const open = sidebar.classList.toggle("open");
+                    if (backdrop) backdrop.classList.toggle("show", open);
+                });
+            }
+            if (backdrop && sidebar) {
+                backdrop.addEventListener("click", () => {
+                    sidebar.classList.remove("open");
+                    backdrop.classList.remove("show");
+                });
+            }
         }
 
-        function setupThemeToggle() {
-            const toggleBtn = document.getElementById("theme-toggle");
-            if (toggleBtn) {
-                toggleBtn.addEventListener("click", () => {
-                    const currentTheme = document.documentElement.getAttribute("data-theme");
-                    const newTheme = currentTheme === "dark" ? "light" : "dark";
-                    document.documentElement.setAttribute("data-theme", newTheme);
-                    localStorage.setItem("theme", newTheme);
-                    updateThemeIcon(newTheme);
+        function initTheme() {
+            const saved = localStorage.getItem("theme") || "light";
+            document.documentElement.setAttribute("data-theme", saved);
+            if (window.UnionUI) window.UnionUI.updateThemeControls(saved);
+            const btn = document.getElementById("theme-toggle");
+            if (btn) {
+                btn.addEventListener("click", () => {
+                    const active = document.documentElement.getAttribute("data-theme");
+                    const next = active === "dark" ? "light" : "dark";
+                    document.documentElement.setAttribute("data-theme", next);
+                    localStorage.setItem("theme", next);
+                    updateThemeIcon(next);
                 });
             }
         }
 
         function updateThemeIcon(theme) {
-            const toggleBtn = document.getElementById("theme-toggle");
-            if (!toggleBtn) return;
-            if (theme === "dark") {
-                toggleBtn.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:20px;height:20px;"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg>`;
-            } else {
-                toggleBtn.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:20px;height:20px;"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path></svg>`;
+            if (window.UnionUI) window.UnionUI.updateThemeControls(theme);
+        }
+
+        async function handleInviteSubmit(e) {
+            e.preventDefault();
+            const email = document.getElementById("invite-email").value.trim().toLowerCase();
+            const name = document.getElementById("invite-name").value.trim();
+            const role = document.getElementById("invite-role").value;
+            const btn = document.getElementById("invite-submit-btn");
+
+            if (!email) {
+                showToast("অনুগ্রহ করে Gmail / ইমেইল ঠিকানা লিখুন।", "error");
+                return;
+            }
+            btn.disabled = true;
+            try {
+                const res = await fetch("/api/users/invite", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    credentials: "same-origin",
+                    body: JSON.stringify({ email, name, role })
+                });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.error || "অ্যাক্সেস দেওয়া যায়নি।");
+                document.getElementById("invite-email").value = "";
+                document.getElementById("invite-name").value = "";
+                showToast(
+                    data.updated
+                        ? `${email} এর রোল সফলভাবে আপডেট করা হয়েছে।`
+                        : `${email} কে Google লগইনের অ্যাক্সেস দেওয়া হয়েছে।`,
+                    "success"
+                );
+                loadUsers();
+            } catch (err) {
+                showToast(err.message, "error");
+            } finally {
+                btn.disabled = false;
             }
         }
 
-        // Fetch Users API
         async function loadUsers() {
             try {
-                const response = await fetch("/api/users", {
-                    headers: {
-                        'x-session-role': sessionStorage.getItem("admin_role") || ""
-                    }
-                });
-                
-                if (!response.ok) {
-                    throw new Error("ব্যবহারকারী তালিকা লোড করা যায়নি।");
-                }
-                
-                usersArray = await response.ok ? await response.json() : [];
-                
-                // Find current logged in admin user configuration
-                const currentUsername = sessionStorage.getItem("admin_username") || "admin";
-                currentAdminUser = usersArray.find(u => u.username === currentUsername);
-                
+                const response = await fetch("/api/users", { credentials: "same-origin" });
+                if (!response.ok) throw new Error("ব্যবহারকারী তালিকা লোড করা যায়নি।");
+                usersArray = response.ok ? await response.json() : [];
+
+                const currentUsername = localStorage.getItem("admin_username") || sessionStorage.getItem("admin_username") || "admin";
+                currentAdminUser = usersArray.find(u => u.username === currentUsername || (u.email && u.email === currentUsername)) || usersArray.find(u => u.role === "admin");
+
                 if (currentAdminUser) {
-                    document.getElementById("admin-name-input").value = currentAdminUser.name;
-                    document.getElementById("admin-username-input").value = currentAdminUser.username;
-                    document.getElementById("admin-password-input").value = currentAdminUser.password;
-                    
-                    // Update user profile display
-                    document.getElementById("current-user-name").innerText = currentAdminUser.name;
+                    document.getElementById("admin-name-input").value = currentAdminUser.name || "";
+                    document.getElementById("admin-username-input").value = currentAdminUser.email || currentAdminUser.username || "";
+                    document.getElementById("admin-password-input").value = "";
+                    localStorage.setItem("admin_name", currentAdminUser.name || "ইউনিয়ন সচিব");
+                    if (window.UnionUI) window.UnionUI.syncUserBadges();
                 }
-                
                 renderUsersTable();
             } catch (err) {
-                showToast(err.message, "danger");
+                showToast(err.message, "error");
             }
         }
 
-        // Render Users Table
         function renderUsersTable() {
             const tbody = document.getElementById("operators-list-body");
             tbody.innerHTML = "";
-            
+
             usersArray.forEach((user, index) => {
                 const tr = document.createElement("tr");
-                tr.innerHTML = `
-                    <td style="font-weight: 600;">${user.name}</td>
-                    <td><code>${user.username}</code></td>
-                    <td><code>${user.password}</code></td>
-                    <td>
-                        <span class="badge ${user.role === 'admin' ? 'badge-admin' : 'badge-staff'}">
-                            ${user.role === 'admin' ? 'সচিব (Admin)' : 'সহকারী (Staff)'}
-                        </span>
-                    </td>
-                    <td>
-                        <div class="actions-cell">
-                            <button class="btn-secondary btn-small" onclick="openEditOperatorModal(${index})">সম্পাদনা</button>
-                            ${user.username === currentAdminUser.username ? '' : `<button class="btn-danger btn-small" onclick="deleteOperator(${index})">মুছুন</button>`}
-                        </div>
-                    </td>
-                `;
+
+                const tdName = document.createElement("td");
+                tdName.style.fontWeight = "600";
+                tdName.textContent = user.name || "";
+
+                const tdUser = document.createElement("td");
+                tdUser.className = "tabular-nums";
+                tdUser.textContent = user.email || user.username || "";
+                if (user.mobile) {
+                    const m = document.createElement("div");
+                    m.style.fontSize = "0.78rem";
+                    m.style.color = "var(--text-muted)";
+                    m.textContent = user.mobile;
+                    tdUser.appendChild(m);
+                }
+
+                const tdRole = document.createElement("td");
+                const roleSpan = document.createElement("span");
+                roleSpan.className = `status-label ${user.role === "admin" ? "verified" : "pending"}`;
+                roleSpan.textContent = user.role === "admin" ? "অ্যাডমিন" : "কো-অ্যাডমিন";
+                tdRole.appendChild(roleSpan);
+
+                const tdStatus = document.createElement("td");
+                const stSpan = document.createElement("span");
+                const isPending = Boolean(user.needsSetup || user.inviteStatus === "pending");
+                stSpan.className = `status-label ${isPending ? "pending" : "verified"}`;
+                stSpan.textContent = isPending ? "সেটআপ অপেক্ষমান" : "সক্রিয়";
+                tdStatus.appendChild(stSpan);
+
+                const tdActions = document.createElement("td");
+                const actDiv = document.createElement("div");
+                actDiv.className = "actions-cell";
+
+                const editBtn = document.createElement("button");
+                editBtn.type = "button";
+                editBtn.className = "btn-secondary btn-small";
+                editBtn.textContent = "সম্পাদনা";
+                editBtn.addEventListener("click", () => openEditOperatorModal(index));
+                actDiv.appendChild(editBtn);
+
+                if (!currentAdminUser || user.username !== currentAdminUser.username) {
+                    const delBtn = document.createElement("button");
+                    delBtn.type = "button";
+                    delBtn.className = "btn-danger btn-small";
+                    delBtn.textContent = "মুছুন";
+                    delBtn.addEventListener("click", () => openDeleteModal(index));
+                    actDiv.appendChild(delBtn);
+                }
+
+                tdActions.appendChild(actDiv);
+                tr.append(tdName, tdUser, tdRole, tdStatus, tdActions);
                 tbody.appendChild(tr);
             });
         }
 
-        // Save Users list back to Server
         async function saveUsersListToServer() {
             try {
                 const response = await fetch("/api/users", {
                     method: "POST",
-                    headers: {
-                        "Content-Type": "application/json",
-                        'x-session-role': sessionStorage.getItem("admin_role") || ""
-                    },
+                    headers: { "Content-Type": "application/json" },
+                    credentials: "same-origin",
                     body: JSON.stringify(usersArray)
                 });
-                
-                if (!response.ok) {
-                    throw new Error("তথ্য সার্ভারে সংরক্ষণ করা যায়নি।");
-                }
-                
-                showToast("ব্যবহারকারী তালিকা সফলভাবে আপডেট হয়েছে!", "success");
-                loadUsers(); // Refresh
+                if (!response.ok) throw new Error("তথ্য সার্ভারে সংরক্ষণ করা যায়নি।");
+                showToast("ব্যবহারকারী তালিকা সফলভাবে আপডেট হয়েছে।", "success");
+                loadUsers();
             } catch (err) {
-                showToast(err.message, "danger");
+                showToast(err.message, "error");
             }
         }
 
-        // Handle Admin Profile Form Update
         function handleAdminUpdate(e) {
             e.preventDefault();
-            const name = document.getElementById("admin-name-input").value.trim();
-            const password = document.getElementById("admin-password-input").value.trim();
-            
-            if (currentAdminUser) {
-                currentAdminUser.name = name;
-                currentAdminUser.password = password;
-                saveUsersListToServer();
+            if (!currentAdminUser) return;
+            currentAdminUser.name = document.getElementById("admin-name-input").value.trim();
+            const newPass = document.getElementById("admin-password-input").value.trim();
+            if (newPass) {
+                if (newPass.length < 6) {
+                    showToast("পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।", "error");
+                    return;
+                }
+                currentAdminUser.password = newPass;
             }
+            saveUsersListToServer();
         }
 
-        // Open Add Operator Modal
         function openAddOperatorModal() {
-            document.getElementById("modal-title").innerText = "নতুন ইউজার যুক্ত করুন";
+            document.getElementById("modal-title").textContent = "নতুন ইউজার যুক্ত করুন";
             document.getElementById("operator-edit-index").value = "";
             document.getElementById("operator-name").value = "";
             document.getElementById("operator-username").value = "";
             document.getElementById("operator-password").value = "";
-            document.getElementById("operator-role").value = "staff";
-            
-            document.getElementById("operator-modal").style.display = "flex";
+            document.getElementById("operator-role").value = "co_admin";
+            document.getElementById("operator-modal").classList.add("show");
         }
 
-        // Open Edit Operator Modal
         function openEditOperatorModal(index) {
             const user = usersArray[index];
-            document.getElementById("modal-title").innerText = "ইউজার তথ্য সম্পাদনা";
+            document.getElementById("modal-title").textContent = "ইউজার তথ্য সম্পাদনা";
             document.getElementById("operator-edit-index").value = index;
-            document.getElementById("operator-name").value = user.name;
-            document.getElementById("operator-username").value = user.username;
-            document.getElementById("operator-password").value = user.password;
-            document.getElementById("operator-role").value = user.role;
-            
-            document.getElementById("operator-modal").style.display = "flex";
+            document.getElementById("operator-name").value = user.name || "";
+            document.getElementById("operator-username").value = user.username || user.email || "";
+            document.getElementById("operator-password").value = "";
+            document.getElementById("operator-role").value = user.role === "admin" ? "admin" : "co_admin";
+            document.getElementById("operator-modal").classList.add("show");
         }
 
-        // Close Operator Modal
         function closeOperatorModal() {
-            document.getElementById("operator-modal").style.display = "none";
+            document.getElementById("operator-modal").classList.remove("show");
         }
 
-        // Handle Operator Submit (Add/Edit)
+        function openDeleteModal(index) {
+            const user = usersArray[index];
+            pendingDeleteIndex = index;
+            document.getElementById("confirm-delete-text").textContent = `আপনি কি "${user.name}" ইউজারটি স্থায়ীভাবে মুছে ফেলতে চান?`;
+            document.getElementById("confirm-delete-modal").classList.add("show");
+        }
+
+        function closeDeleteModal() {
+            pendingDeleteIndex = null;
+            document.getElementById("confirm-delete-modal").classList.remove("show");
+        }
+
         function handleOperatorSubmit(e) {
             e.preventDefault();
             const indexVal = document.getElementById("operator-edit-index").value;
@@ -488,80 +648,62 @@
             const username = document.getElementById("operator-username").value.trim().toLowerCase();
             const password = document.getElementById("operator-password").value.trim();
             const role = document.getElementById("operator-role").value;
-            
-            // Check username uniqueness (excluding current index if editing)
-            const duplicate = usersArray.some((u, i) => u.username === username && i.toString() !== indexVal);
+
+            const duplicate = usersArray.some((u, i) => u.username.toLowerCase() === username && i.toString() !== indexVal);
             if (duplicate) {
-                showToast("এই ইউজারনেমটি ইতিমধ্যে ব্যবহৃত হচ্ছে!", "danger");
+                showToast("এই ইউজারনেমটি ইতিমধ্যে ব্যবহৃত হচ্ছে।", "error");
                 return;
             }
 
             if (indexVal === "") {
-                // Add new
-                const newUser = {
-                    id: "user-" + (Date.now()),
-                    username,
-                    password,
-                    name,
-                    role
-                };
-                usersArray.push(newUser);
+                if (!password || password.length < 6) {
+                    showToast("নতুন ইউজারের জন্য কমপক্ষে ৬ অক্ষরের পাসওয়ার্ড দিন।", "error");
+                    return;
+                }
+                usersArray.push({ id: "user-" + Date.now(), username, email: username.includes("@") ? username : "", password, name, role, needsSetup: false, inviteStatus: "active" });
             } else {
-                // Edit existing
-                const index = parseInt(indexVal);
-                usersArray[index].name = name;
-                usersArray[index].username = username;
-                usersArray[index].password = password;
-                usersArray[index].role = role;
+                const idx = parseInt(indexVal, 10);
+                const updated = { ...usersArray[idx], name, username, role };
+                if (password) {
+                    if (password.length < 6) {
+                        showToast("পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।", "error");
+                        return;
+                    }
+                    updated.password = password;
+                }
+                usersArray[idx] = updated;
             }
-            
+
             closeOperatorModal();
             saveUsersListToServer();
         }
 
-        // Delete Operator
-        function deleteOperator(index) {
-            const user = usersArray[index];
-            if (confirm(`আপনি কি নিশ্চিতভাবে "${user.name}" ইউজারটি মুছে ফেলতে চান?`)) {
-                usersArray.splice(index, 1);
-                saveUsersListToServer();
-            }
-        }
-
-        // Redirect helper for new citizen list
-        function redirectToNewCitizen() {
-            window.location.href = "citizen_list.html?action=new";
-        }
-
-        // Logout
         async function logoutAdmin() {
-            try {
-                await fetch("/api/admin/logout");
-                sessionStorage.clear();
-                window.location.href = "admin_login.html";
-            } catch (e) {
-                window.location.href = "admin_login.html";
+            if (window.UnionUI) window.UnionUI.clearAuth();
+            else {
+                ["admin_logged_in", "admin_role", "admin_name", "admin_username", "citizen_logged_in"].forEach(k => {
+                    localStorage.removeItem(k);
+                    sessionStorage.removeItem(k);
+                });
             }
+            try {
+                await fetch("/api/logout", { method: "POST", credentials: "same-origin" });
+            } catch (e) {}
+            window.location.href = "/login";
         }
 
-        // Show Toast Notification
         function showToast(message, type = "success") {
             const container = document.getElementById("toast-container");
+            if (!container) return;
             const toast = document.createElement("div");
             toast.className = `toast toast-${type}`;
-            toast.innerText = message;
+            toast.textContent = message;
             container.appendChild(toast);
-            
-            setTimeout(() => {
-                toast.classList.add("show");
-            }, 10);
-            
+            setTimeout(() => toast.classList.add("show"), 10);
             setTimeout(() => {
                 toast.classList.remove("show");
-                setTimeout(() => {
-                    toast.remove();
-                }, 300);
-            }, 3000);
+                setTimeout(() => toast.remove(), 260);
+            }, 3200);
         }
     </script>
 </body>

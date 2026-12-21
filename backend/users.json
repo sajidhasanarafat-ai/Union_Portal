@@ -1,16 +1,16 @@
 [
-    {
-        "id": "user-1",
-        "username": "admin",
-        "password": "admin123",
-        "name": "ইউনিয়ন সচিব",
-        "role": "admin"
-    },
-    {
-        "id": "user-2",
-        "username": "staff",
-        "password": "staff123",
-        "name": "ইউনিয়ন সহকারী",
-        "role": "staff"
-    }
+  {
+    "id": "user-1",
+    "username": "admin",
+    "name": "ইউনিয়ন সচিব",
+    "role": "admin",
+    "passwordHash": "scrypt:ed65b91c2cdaf49f2557d167e3a0f863:f67a7190c16d929e5d4cb872aa5ca89ef04a1ced9087af1b4e098cdf83766c4c426f33ac60e455e1deb9aa2e7c7d518820cab84a00c7ffa5f7e6dc08ad7223b1"
+  },
+  {
+    "id": "user-2",
+    "username": "staff",
+    "password": "staff123",
+    "name": "ইউনিয়ন সহকারী",
+    "role": "staff"
+  }
 ]

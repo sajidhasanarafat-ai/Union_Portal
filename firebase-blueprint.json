@@ -1,0 +1,84 @@
+{
+  "entities": {
+    "Invite": {
+      "title": "Invite",
+      "description": "Pre-authorized admin or co-admin Google email invite record managed by administrators.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 200,
+          "description": "Lowercase email address authorized for Google sign-in."
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Optional display name for the invited user."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin", "co_admin"],
+          "description": "Assigned portal role."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "active"],
+          "description": "Whether the invitee has completed first-time account setup."
+        },
+        "invitedBy": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "UID or identifier of the admin who created the invite."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last update timestamp."
+        }
+      },
+      "required": ["email", "role", "status", "invitedBy", "createdAt", "updatedAt"]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Bootstrap admin role marker keyed by Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 200
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "role", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/invites/{inviteId}": {
+      "schema": { "$ref": "#/entities/Invite" },
+      "description": "Admin-managed invite allowlist for Google Sign-In onboarding."
+    },
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Admin role records verified server-side or via rules."
+    }
+  }
+}
