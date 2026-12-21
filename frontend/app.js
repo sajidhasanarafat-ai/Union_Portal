@@ -2,12 +2,11 @@
 
 // Constants
 const MEDIA_SLOTS = ["photo", "nidFront", "nidBack", "birthCert", "signature"];
-const WIZARD_TABS = ["tab-personal", "tab-address", "tab-family", "tab-media"];
+const WIZARD_TABS = ["tab-personal", "tab-address", "tab-family"];
 const WIZARD_HINTS = [
     "ধাপ ১: PDF-এর তথ্য দিয়ে সরাসরি সংরক্ষণ করতে পারেন",
     "ধাপ ২: যোগাযোগ ও ঠিকানা (ঐচ্ছিক)",
-    "ধাপ ৩: এনআইডি, রোল, পরিবার ও ভাতা (ঐচ্ছিক)",
-    "ধাপ ৪: ছবি ও ডকুমেন্ট সংযুক্তি (ঐচ্ছিক)"
+    "ধাপ ৩: এনআইডি, রোল, পরিবার ও ভাতা (ঐচ্ছিক)"
 ];
 
 // Helper role checks
@@ -1189,7 +1188,8 @@ function setupEventListeners() {
 }
 
 function goToModalStep(stepNum) {
-    const clamped = Math.max(1, Math.min(4, stepNum));
+    const totalSteps = WIZARD_TABS.length;
+    const clamped = Math.max(1, Math.min(totalSteps, stepNum));
     state.currentStep = clamped;
     const targetTabId = WIZARD_TABS[clamped - 1];
 
@@ -1207,12 +1207,12 @@ function goToModalStep(stepNum) {
     const saveNowBtn = document.getElementById("btn-wizard-save-now");
     const submitBtn = document.getElementById("btn-wizard-submit");
 
-    if (badge) badge.textContent = `ধাপ ${toBanglaNums(clamped)} / ৪`;
+    if (badge) badge.textContent = `ধাপ ${toBanglaNums(clamped)} / ${toBanglaNums(totalSteps)}`;
     if (hint) hint.textContent = WIZARD_HINTS[clamped - 1] || "";
     if (prevBtn) prevBtn.style.display = clamped > 1 ? "inline-flex" : "none";
-    if (nextBtn) nextBtn.style.display = clamped < 4 ? "inline-flex" : "none";
-    if (saveNowBtn) saveNowBtn.style.display = clamped < 4 ? "inline-flex" : "none";
-    if (submitBtn) submitBtn.style.display = clamped === 4 ? "inline-flex" : "none";
+    if (nextBtn) nextBtn.style.display = clamped < totalSteps ? "inline-flex" : "none";
+    if (saveNowBtn) saveNowBtn.style.display = clamped < totalSteps ? "inline-flex" : "none";
+    if (submitBtn) submitBtn.style.display = clamped === totalSteps ? "inline-flex" : "none";
 
     // Scroll modal body back to top on step change
     const modalBody = document.querySelector("#form-modal .modal-body");

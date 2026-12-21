@@ -868,41 +868,6 @@
             setText("p-welfare", c.socialWelfare === "None" || !c.socialWelfare ? "কোনো সুবিধা পান না" : c.socialWelfare);
             setText("p-allowanceCardNo", c.allowanceCardNo);
             setText("p-notes", c.notes);
-
-            // Documents Gallery
-            const gallery = document.getElementById("docs-gallery");
-            if (gallery) {
-                const slots = [
-                    { title: "নাগরিকের ছবি", url: c.photoUrl },
-                    { title: "NID সামনের অংশ", url: c.nidFrontUrl },
-                    { title: "NID পিছনের অংশ", url: c.nidBackUrl },
-                    { title: "জন্ম নিবন্ধন কপি", url: c.birthCertUrl },
-                    { title: "স্বাক্ষর", url: c.signatureUrl }
-                ];
-                gallery.innerHTML = "";
-                slots.forEach(s => {
-                    const safe = safeImageUrl(s.url);
-                    const card = document.createElement("div");
-                    card.className = `doc-gallery-card ${safe ? "" : "is-empty"}`;
-                    const wrap = document.createElement("div");
-                    wrap.className = "doc-gallery-img-wrap";
-                    if (safe) {
-                        const img = document.createElement("img");
-                        img.src = safe;
-                        img.alt = s.title;
-                        img.setAttribute("referrerpolicy", "no-referrer");
-                        wrap.appendChild(img);
-                        card.addEventListener("click", () => openDocLightbox(s.title, safe));
-                    } else {
-                        wrap.textContent = "সংযুক্ত করা হয়নি";
-                    }
-                    const cap = document.createElement("div");
-                    cap.className = "doc-gallery-caption";
-                    cap.textContent = s.title;
-                    card.append(wrap, cap);
-                    gallery.appendChild(card);
-                });
-            }
         }
     </script>
 </head>
@@ -1153,11 +1118,7 @@
                                     <h4 class="text-sm font-bold text-slate-900 dark:text-slate-100 mb-1">তথ্য হালনাগাদ ও পরিবর্তন</h4>
                                     <p class="text-sm text-slate-600 dark:text-slate-400">মোবাইল নম্বর, ইমেইল, পেশা, রক্তের গ্রুপ, বর্তমান ঠিকানা ও পারিবারিক তথ্য পরিবর্তন করা যাবে।</p>
                                 </div>
-                                <div class="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/50">
-                                    <h4 class="text-sm font-bold text-slate-900 dark:text-slate-100 mb-1">ছবি ও ডকুমেন্ট সংযুক্তি</h4>
-                                    <p class="text-sm text-slate-600 dark:text-slate-400">নাগরিকের ছবি, NID (সামনে ও পিছনে), জন্ম নিবন্ধন কপি ও স্বাক্ষর আপলোড করার সুবিধা যুক্ত হবে।</p>
-                                </div>
-                                <div class="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/50">
+                                <div class="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/50 md:col-span-2">
                                     <h4 class="text-sm font-bold text-slate-900 dark:text-slate-100 mb-1">নিরাপদ অনুমোদন ব্যবস্থা</h4>
                                     <p class="text-sm text-slate-600 dark:text-slate-400">নাগরিকের করা যেকোনো তথ্য পরিবর্তনের আবেদন অ্যাডমিন যাচাই করে অনুমোদন করলে তবেই চূড়ান্ত হবে।</p>
                                 </div>
@@ -1291,12 +1252,6 @@
                                     <div class="detail-item"><span class="detail-label">কার্ড নম্বর</span><span class="detail-value tabular-nums" id="p-allowanceCardNo">—</span></div>
                                     <div class="detail-item full-width"><span class="detail-label">অতিরিক্ত মন্তব্য</span><span class="detail-value" id="p-notes">—</span></div>
                                 </div>
-                            </section>
-
-                            <!-- Documents Gallery -->
-                            <section class="profile-section-card docs-section-card">
-                                <h3 class="profile-section-header">সংযুক্ত ছবি ও ডকুমেন্টসমূহ</h3>
-                                <div class="docs-gallery-grid" id="docs-gallery"></div>
                             </section>
 
                             <!-- Signatures (clean for print & formal record) -->
