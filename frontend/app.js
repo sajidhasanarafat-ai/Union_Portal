@@ -30,7 +30,7 @@ function isPanelRole() {
 let state = {
     citizens: [],
     currentPage: 1,
-    itemsPerPage: 12,
+    itemsPerPage: 100,
     selectedAreaKey: null,
     viewMode: "table", // "table" | "grid"
     currentStep: 1,
@@ -883,16 +883,20 @@ function renderPagination(current, total) {
 
     container.innerHTML = "";
 
+    const goToPage = (p) => {
+        state.currentPage = p;
+        renderAreaDetail();
+        const sec = document.getElementById("area-detail-section");
+        if (sec) sec.scrollIntoView({ behavior: "smooth", block: "start" });
+    };
+
     const prevBtn = document.createElement("button");
     prevBtn.type = "button";
     prevBtn.className = "btn-page";
     prevBtn.innerHTML = "&laquo;";
     prevBtn.disabled = current === 1;
     prevBtn.onclick = () => {
-        if (state.currentPage > 1) {
-            state.currentPage--;
-            renderAreaDetail();
-        }
+        if (state.currentPage > 1) goToPage(state.currentPage - 1);
     };
     container.appendChild(prevBtn);
 
@@ -901,10 +905,7 @@ function renderPagination(current, total) {
         pBtn.type = "button";
         pBtn.className = `btn-page ${i === current ? "active" : ""}`;
         pBtn.textContent = toBanglaNums(i);
-        pBtn.onclick = () => {
-            state.currentPage = i;
-            renderAreaDetail();
-        };
+        pBtn.onclick = () => goToPage(i);
         container.appendChild(pBtn);
     }
 
@@ -914,10 +915,7 @@ function renderPagination(current, total) {
     nextBtn.innerHTML = "&raquo;";
     nextBtn.disabled = current === total;
     nextBtn.onclick = () => {
-        if (state.currentPage < total) {
-            state.currentPage++;
-            renderAreaDetail();
-        }
+        if (state.currentPage < total) goToPage(state.currentPage + 1);
     };
     container.appendChild(nextBtn);
 }

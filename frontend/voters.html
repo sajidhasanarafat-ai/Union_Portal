@@ -20,8 +20,9 @@
             justify-content: space-between;
             align-items: center;
             gap: 1.25rem;
-            padding: 0.85rem 1.5rem;
-            max-width: 1240px;
+            padding: 0.85rem 0;
+            width: 85%;
+            max-width: none;
             margin: 0 auto;
         }
         .public-logo {
@@ -56,9 +57,10 @@
             flex-shrink: 0;
         }
         .voters-page-container {
-            max-width: 1240px;
+            width: 85%;
+            max-width: none;
             margin: 0 auto;
-            padding: 1.15rem 1.25rem 2.75rem;
+            padding: 1.15rem 0 2.75rem;
             display: flex;
             flex-direction: column;
             gap: 0.9rem;
@@ -171,8 +173,23 @@
             gap: 0.2rem;
             font-size: 0.8rem;
         }
-        @media (max-width: 768px) {
+        @media (min-width: 768px) {
+            .voter-search-compact {
+                display: grid;
+                grid-template-columns: minmax(0, 0.85fr) minmax(0, 0.8fr) minmax(0, 1.45fr) minmax(0, 1.05fr);
+                gap: 0.65rem;
+                align-items: end;
+            }
+            .voter-search-compact .form-group {
+                min-width: 0;
+            }
+            .voter-search-row-half {
+                display: contents;
+            }
+        }
+        @media (max-width: 767px) {
             .public-header {
+                width: 100%;
                 padding: 0.55rem 0.9rem;
                 gap: 0.5rem;
             }
@@ -180,6 +197,7 @@
                 display: none;
             }
             .voters-page-container {
+                width: 100%;
                 padding: 0.75rem 0.8rem 2rem;
                 gap: 0.65rem;
             }
@@ -438,7 +456,7 @@
             selectedAreaKey: null,
             viewMode: "table",
             currentPage: 1,
-            pageSize: 15,
+            pageSize: 100,
             searchQuery: "",
             occupationFilter: "",
             wardFilter: "",
@@ -608,12 +626,23 @@
                 return true;
             });
 
-            document.getElementById("table-count-info").textContent = `${toBn(items.length)} জন ভোটার`;
+            items.sort((a, b) => {
+                const toNum = (v) => {
+                    const n = parseInt(normDigits(v).replace(/\D/g, ""), 10);
+                    return Number.isNaN(n) ? Number.MAX_SAFE_INTEGER : n;
+                };
+                return toNum(a.serialNo) - toNum(b.serialNo);
+            });
 
             const totalPages = Math.max(1, Math.ceil(items.length / state.pageSize));
             if (state.currentPage > totalPages) state.currentPage = totalPages;
             const start = (state.currentPage - 1) * state.pageSize;
-            const pageItems = items.slice(start, start + state.pageSize);
+            const end = Math.min(start + state.pageSize, items.length);
+            const pageItems = items.slice(start, end);
+
+            document.getElementById("table-count-info").textContent = items.length === 0
+                ? "০ জন ভোটার"
+                : `মোট ${toBn(items.length)} জনের মধ্যে ${toBn(start + 1)}–${toBn(end)}`;
 
             const tbody = document.getElementById("citizen-table-body");
             const grid = document.getElementById("voter-grid-container");
@@ -665,12 +694,14 @@
                 const mkBtn = (label, page, disabled, active) => {
                     const b = document.createElement("button");
                     b.type = "button";
-                    b.className = `page-btn${active ? " active" : ""}`;
+                    b.className = `btn-page${active ? " active" : ""}`;
                     b.textContent = label;
                     b.disabled = disabled;
                     b.addEventListener("click", () => {
                         state.currentPage = page;
                         renderAreaDetail();
+                        const sec = document.getElementById("area-detail-section");
+                        if (sec) sec.scrollIntoView({ behavior: "smooth", block: "start" });
                     });
                     return b;
                 };

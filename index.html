@@ -22,8 +22,9 @@
             justify-content: space-between;
             align-items: center;
             gap: 1.5rem;
-            padding: 0.9rem 2rem;
-            max-width: 1200px;
+            padding: 0.9rem 0;
+            width: 85%;
+            max-width: none;
             margin: 0 auto;
         }
 
@@ -124,9 +125,10 @@
 
         /* Floating KPI Stats Strip */
         .landing-stats-wrap {
-            max-width: 1200px;
+            width: 85%;
+            max-width: none;
             margin: -3.5rem auto 0;
-            padding: 0 2rem;
+            padding: 0;
             position: relative;
             z-index: 10;
         }
@@ -170,8 +172,9 @@
 
         /* Chairman's Desk Section */
         .chairman-section {
-            padding: 5rem 2rem;
-            max-width: 1200px;
+            padding: 5rem 0;
+            width: 85%;
+            max-width: none;
             margin: 0 auto;
         }
 
@@ -247,7 +250,8 @@
         }
 
         .services-container {
-            max-width: 1200px;
+            width: 85%;
+            max-width: none;
             margin: 0 auto;
         }
 
@@ -325,8 +329,9 @@
 
         /* Quick Portal Links Strip */
         .quick-access-section {
-            padding: 4rem 2rem;
-            max-width: 1200px;
+            padding: 4rem 0;
+            width: 85%;
+            max-width: none;
             margin: 0 auto;
         }
 
@@ -368,7 +373,8 @@
         }
 
         .footer-container {
-            max-width: 1200px;
+            width: 85%;
+            max-width: none;
             margin: 0 auto;
             display: grid;
             grid-template-columns: 1.5fr 1fr 1.2fr;
@@ -426,7 +432,8 @@
         }
 
         .footer-bottom {
-            max-width: 1200px;
+            width: 85%;
+            max-width: none;
             margin: 2.5rem auto 0;
             padding-top: 1.25rem;
             border-top: 1px solid rgba(255, 255, 255, 0.1);
@@ -457,8 +464,9 @@
             }
         }
 
-        @media (max-width: 768px) {
+        @media (max-width: 767px) {
             .landing-header {
+                width: 100%;
                 padding: 0.85rem 1rem;
                 gap: 0.75rem;
             }
@@ -469,12 +477,19 @@
                 padding: 3.75rem 1.25rem 5.5rem;
             }
             .landing-stats-wrap {
+                width: 100%;
                 padding: 0 1.25rem;
             }
             .chairman-section,
             .services-section,
             .quick-access-section {
+                width: 100%;
                 padding: 3.5rem 1.25rem;
+            }
+            .services-container,
+            .footer-container,
+            .footer-bottom {
+                width: 100%;
             }
             .services-grid {
                 grid-template-columns: 1fr;
