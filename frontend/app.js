@@ -850,8 +850,13 @@ function renderAreaGrid(rows, startIndex) {
             </div>
             <a href="${profileHref}" class="voter-card-name">${escapeHtml(c.nameBn || "নামহীন")}</a>
             <div class="voter-card-fields">
-                <div>পিতার নাম: <strong>${escapeHtml(c.fatherName || "—")}</strong></div>
-                <div>মাতার নাম: <strong>${escapeHtml(c.motherName || "—")}</strong></div>
+                <div class="voter-card-split">
+                    <div class="voter-card-parents">
+                        <div>পিতার নাম: <strong>${escapeHtml(c.fatherName || "—")}</strong></div>
+                        <div>মাতার নাম: <strong>${escapeHtml(c.motherName || "—")}</strong></div>
+                    </div>
+                    <div class="voter-card-area">${escapeHtml(c.voterAreaName || c.village || "—")}</div>
+                </div>
                 <div>পেশা: <strong>${escapeHtml(c.occupation || "—")}</strong></div>
                 <div>জন্ম তারিখ: <strong class="tabular-nums">${escapeHtml(c.dob || "—")}</strong></div>
                 <div>ঠিকানা: <strong>${escapeHtml(formatDisplayAddress(c))}</strong></div>
