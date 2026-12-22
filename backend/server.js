@@ -3,11 +3,27 @@ const https = require('https');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const db = require('./db');
 
 const PORT = 3000;
 const DATA_FILE = path.join(__dirname, 'citizens.json');
 const FIREBASE_CONFIG_FILE = path.join(__dirname, '..', 'firebase-applet-config.json');
 const SESSION_SECRET = process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex');
+
+function sendJson(res, statusCode, payload, extraHeaders = {}) {
+    res.writeHead(statusCode, { 'Content-Type': 'application/json', ...extraHeaders });
+    res.end(JSON.stringify(payload));
+}
+
+function sendDbError(res, err) {
+    console.error('Database error:', err && err.code ? err.code : 'UNKNOWN', err && err.message ? err.message : err);
+    if (db.isDatabaseEnabled()) {
+        const mapped = db.mapPgError(err);
+        sendJson(res, mapped.status, { error: mapped.message });
+        return;
+    }
+    sendJson(res, 500, { error: 'Database error' });
+}
 
 function hashPassword(password) {
     const salt = crypto.randomBytes(16).toString('hex');
@@ -349,9 +365,10 @@ function getCookieAttrs(req, persistent = true) {
 
 const server = http.createServer((req, res) => {
     const origin = req.headers.origin;
-    if (origin) {
+    if (origin && isSameOriginRequest(req)) {
         res.setHeader('Access-Control-Allow-Origin', origin);
         res.setHeader('Access-Control-Allow-Credentials', 'true');
+        res.setHeader('Vary', 'Origin');
     }
     res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
     res.setHeader('Access-Control-Allow-Headers', 'Content-Type, x-session-role');
@@ -376,22 +393,93 @@ const server = http.createServer((req, res) => {
 
     // 1. API: Unified Login (Citizen, Co-Admin, Admin) + Legacy Aliases
     if ((pathname === '/api/login' || pathname === '/api/citizen/login' || pathname === '/api/admin/login') && req.method === 'POST') {
-        let body = '';
-        req.on('data', chunk => body += chunk.toString());
-        req.on('end', () => {
+        if (!isSameOriginRequest(req)) {
+            sendJson(res, 403, { error: "অবৈধ রিকোয়েস্ট উৎস (Invalid Origin)" });
+            return;
+        }
+        (async () => {
             try {
-                const payload = JSON.parse(body);
+                const payload = await readJsonBody(req, 64 * 1024);
                 const identifier = String(payload.identifier || payload.username || payload.mobile || '').trim();
                 const credential = String(payload.credential || payload.password || '').trim();
 
                 if (!identifier || !credential) {
-                    res.writeHead(400, { 'Content-Type': 'application/json' });
-                    res.end(JSON.stringify({ error: "লগইন তথ্য ও পাসওয়ার্ড/পরিচয় নম্বর উভয়ই দিন।" }));
+                    sendJson(res, 400, { error: "লগইন তথ্য ও পাসওয়ার্ড/পরিচয় নম্বর উভয়ই দিন।" });
                     return;
                 }
 
                 const cookieAttrs = getCookieAttrs(req);
 
+                if (db.isDatabaseEnabled()) {
+                    const matchedUser = await db.findUserByIdentifier(identifier);
+                    if (matchedUser) {
+                        if (matchedUser.needsSetup) {
+                            sendJson(res, 403, { error: "প্রথমে 'Continue with Google' দিয়ে যাচাই করে আপনার নাম ও পাসওয়ার্ড সেটআপ করুন।" });
+                            return;
+                        }
+                        if (verifyPassword(credential, matchedUser)) {
+                            const normalizedRole = matchedUser.role === 'admin' ? 'admin' : 'co_admin';
+                            const displayName = matchedUser.name || matchedUser.username || matchedUser.email;
+                            const displayUsername = matchedUser.username || matchedUser.email || '';
+                            await db.updateUserLoginMeta(matchedUser.id, null).catch(() => {});
+                            setPanelSessionCookies(req, res, {
+                                role: normalizedRole,
+                                name: displayName,
+                                username: displayUsername,
+                                citizenId: null
+                            });
+                            sendJson(res, 200, {
+                                success: true,
+                                accountType: 'panel',
+                                role: normalizedRole,
+                                name: displayName,
+                                username: displayUsername,
+                                redirect: '/dashboard'
+                            });
+                            return;
+                        }
+                    }
+
+                    const candidates = await db.findCitizenForLogin(identifier);
+                    const citizen = (candidates || []).find(c =>
+                        (c.password && c.password === credential) ||
+                        (c.passwordHash && verifyPassword(credential, c)) ||
+                        (c.nid && c.nid === credential) ||
+                        (c.birthReg && c.birthReg === credential) ||
+                        (c.voterNo && c.voterNo === credential) ||
+                        (c.dob && c.dob === credential)
+                    );
+
+                    if (citizen) {
+                        const role = citizen.role === 'admin'
+                            ? 'admin'
+                            : (citizen.role === 'co_admin' || citizen.role === 'staff' ? 'co_admin' : 'citizen');
+                        const isElevated = role === 'admin' || role === 'co_admin';
+                        const displayName = citizen.nameBn || citizen.nameEn || 'নাগরিক';
+                        const displayUsername = citizen.mobile || citizen.voterNo || citizen.id;
+                        sendJson(res, 200, {
+                            success: true,
+                            accountType: isElevated ? 'panel' : 'citizen',
+                            role,
+                            name: displayName,
+                            username: displayUsername,
+                            citizenId: citizen.id,
+                            redirect: isElevated ? '/dashboard' : `/profile?id=${encodeURIComponent(citizen.id)}`
+                        }, {
+                            'Set-Cookie': [
+                                `session_role=${encodeURIComponent(role)}; ${cookieAttrs}`,
+                                `session_name=${encodeURIComponent(displayName)}; ${cookieAttrs}`,
+                                `session_username=${encodeURIComponent(displayUsername)}; ${cookieAttrs}`,
+                                `session_citizen_id=${encodeURIComponent(citizen.id)}; ${cookieAttrs}`
+                            ]
+                        });
+                    } else {
+                        sendJson(res, 401, { error: "প্রদত্ত তথ্য বা পাসওয়ার্ড সঠিক নয়!" });
+                    }
+                    return;
+                }
+
+                // Local JSON fallback (only when DATABASE_URL is unset)
                 readUsersFile((uErr, users) => {
                     const userList = (!uErr && Array.isArray(users)) ? users : [];
                     const matchedUser = userList.find(u =>
@@ -402,15 +490,13 @@ const server = http.createServer((req, res) => {
 
                     if (matchedUser) {
                         if (matchedUser.needsSetup) {
-                            res.writeHead(403, { 'Content-Type': 'application/json' });
-                            res.end(JSON.stringify({ error: "প্রথমে 'Continue with Google' দিয়ে যাচাই করে আপনার নাম ও পাসওয়ার্ড সেটআপ করুন।" }));
+                            sendJson(res, 403, { error: "প্রথমে 'Continue with Google' দিয়ে যাচাই করে আপনার নাম ও পাসওয়ার্ড সেটআপ করুন।" });
                             return;
                         }
                         if (verifyPassword(credential, matchedUser)) {
                             const normalizedRole = matchedUser.role === 'admin' ? 'admin' : 'co_admin';
                             const displayName = matchedUser.name || matchedUser.username || matchedUser.email;
                             const displayUsername = matchedUser.username || matchedUser.email || '';
-                            // Silently upgrade legacy plaintext password to scrypt hash on login
                             if (!matchedUser.passwordHash && matchedUser.password) {
                                 matchedUser.passwordHash = hashPassword(credential);
                                 delete matchedUser.password;
@@ -422,24 +508,21 @@ const server = http.createServer((req, res) => {
                                 username: displayUsername,
                                 citizenId: null
                             });
-                            res.writeHead(200, { 'Content-Type': 'application/json' });
-                            res.end(JSON.stringify({
+                            sendJson(res, 200, {
                                 success: true,
                                 accountType: 'panel',
                                 role: normalizedRole,
                                 name: displayName,
                                 username: displayUsername,
                                 redirect: '/dashboard'
-                            }));
+                            });
                             return;
                         }
                     }
 
-                    // Otherwise check citizens.json
                     readDataFile((cErr, citizens) => {
                         if (cErr) {
-                            res.writeHead(500, { 'Content-Type': 'application/json' });
-                            res.end(JSON.stringify({ error: "Database error" }));
+                            sendJson(res, 500, { error: "Database error" });
                             return;
                         }
 
@@ -465,8 +548,15 @@ const server = http.createServer((req, res) => {
                             const isElevated = role === 'admin' || role === 'co_admin';
                             const displayName = citizen.nameBn || citizen.nameEn || 'নাগরিক';
                             const displayUsername = citizen.mobile || citizen.voterNo || citizen.id;
-                            res.writeHead(200, {
-                                'Content-Type': 'application/json',
+                            sendJson(res, 200, {
+                                success: true,
+                                accountType: isElevated ? 'panel' : 'citizen',
+                                role,
+                                name: displayName,
+                                username: displayUsername,
+                                citizenId: citizen.id,
+                                redirect: isElevated ? '/dashboard' : `/profile?id=${encodeURIComponent(citizen.id)}`
+                            }, {
                                 'Set-Cookie': [
                                     `session_role=${encodeURIComponent(role)}; ${cookieAttrs}`,
                                     `session_name=${encodeURIComponent(displayName)}; ${cookieAttrs}`,
@@ -474,26 +564,19 @@ const server = http.createServer((req, res) => {
                                     `session_citizen_id=${encodeURIComponent(citizen.id)}; ${cookieAttrs}`
                                 ]
                             });
-                            res.end(JSON.stringify({
-                                success: true,
-                                accountType: isElevated ? 'panel' : 'citizen',
-                                role,
-                                name: citizen.nameBn || citizen.nameEn || 'নাগরিক',
-                                username: citizen.mobile || citizen.voterNo || citizen.id,
-                                citizenId: citizen.id,
-                                redirect: isElevated ? '/dashboard' : `/profile?id=${encodeURIComponent(citizen.id)}`
-                            }));
                         } else {
-                            res.writeHead(401, { 'Content-Type': 'application/json' });
-                            res.end(JSON.stringify({ error: "প্রদত্ত তথ্য বা পাসওয়ার্ড সঠিক নয়!" }));
+                            sendJson(res, 401, { error: "প্রদত্ত তথ্য বা পাসওয়ার্ড সঠিক নয়!" });
                         }
                     });
                 });
             } catch (e) {
-                res.writeHead(400, { 'Content-Type': 'application/json' });
-                res.end(JSON.stringify({ error: "Invalid JSON input" }));
+                if (e && (e.message === 'INVALID_JSON' || e.message === 'PAYLOAD_TOO_LARGE')) {
+                    sendJson(res, e.message === 'PAYLOAD_TOO_LARGE' ? 413 : 400, { error: "Invalid JSON input" });
+                } else {
+                    sendDbError(res, e);
+                }
             }
-        });
+        })();
         return;
     }
 
@@ -549,24 +632,21 @@ const server = http.createServer((req, res) => {
                     return;
                 }
 
-                readUsersFile((uErr, users) => {
-                    const userList = (!uErr && Array.isArray(users)) ? users : [];
-                    const matched = userList.find(u =>
-                        (u.email && u.email.toLowerCase() === verifiedEmail) ||
-                        (u.username && u.username.toLowerCase() === verifiedEmail)
-                    );
-
+                const handleGoogleMatch = async (matched) => {
                     if (!matched) {
-                        res.writeHead(403, { 'Content-Type': 'application/json' });
-                        res.end(JSON.stringify({
+                        sendJson(res, 403, {
                             error: `এই ইমেইল (${verifiedEmail}) অনুমোদিত নয়। অ্যাডমিন অ্যাক্সেস দিলে তবেই লগইন করতে পারবেন।`
-                        }));
+                        });
                         return;
                     }
 
                     const normalizedRole = matched.role === 'admin' ? 'admin' : 'co_admin';
                     const hasPassword = Boolean((matched.passwordHash && matched.passwordHash.startsWith('scrypt:')) || (matched.password && String(matched.password).length > 0));
                     const requiresSetup = Boolean(matched.needsSetup || !hasPassword);
+
+                    if (db.isDatabaseEnabled()) {
+                        await db.updateUserLoginMeta(matched.id, fbUser.localId || null).catch(() => {});
+                    }
 
                     if (requiresSetup) {
                         const setupToken = signSetupToken({
@@ -575,18 +655,16 @@ const server = http.createServer((req, res) => {
                             exp: Date.now() + 15 * 60 * 1000
                         });
                         const setupAttrs = `${getCookieAttrs(req, false)}; Max-Age=900`;
-                        res.writeHead(200, {
-                            'Content-Type': 'application/json',
-                            'Set-Cookie': `pending_setup=${encodeURIComponent(setupToken)}; ${setupAttrs}`
-                        });
-                        res.end(JSON.stringify({
+                        sendJson(res, 200, {
                             success: true,
                             needsSetup: true,
                             email: verifiedEmail,
                             name: matched.name || fbUser.displayName || '',
                             mobile: matched.mobile || '',
                             role: normalizedRole
-                        }));
+                        }, {
+                            'Set-Cookie': `pending_setup=${encodeURIComponent(setupToken)}; ${setupAttrs}`
+                        });
                         return;
                     }
 
@@ -598,19 +676,45 @@ const server = http.createServer((req, res) => {
                         username: displayUsername,
                         citizenId: null
                     });
-                    res.writeHead(200, { 'Content-Type': 'application/json' });
-                    res.end(JSON.stringify({
+                    sendJson(res, 200, {
                         success: true,
                         needsSetup: false,
                         role: normalizedRole,
                         name: displayName,
                         username: displayUsername,
                         redirect: '/dashboard'
-                    }));
+                    });
+                };
+
+                if (db.isDatabaseEnabled()) {
+                    let matched = await db.findUserByEmail(verifiedEmail);
+                    if (!matched) {
+                        const initialAdminEmail = String(process.env.INITIAL_ADMIN_EMAIL || '').trim().toLowerCase();
+                        const userCount = await db.getUserCount();
+                        if (userCount === 0 && initialAdminEmail && initialAdminEmail === verifiedEmail) {
+                            const created = await db.upsertInvitedUser({
+                                email: verifiedEmail,
+                                name: fbUser.displayName || verifiedEmail.split('@')[0],
+                                role: 'admin',
+                                invitedById: null
+                            });
+                            matched = created.user;
+                        }
+                    }
+                    await handleGoogleMatch(matched);
+                    return;
+                }
+
+                readUsersFile((uErr, users) => {
+                    const userList = (!uErr && Array.isArray(users)) ? users : [];
+                    const matched = userList.find(u =>
+                        (u.email && u.email.toLowerCase() === verifiedEmail) ||
+                        (u.username && u.username.toLowerCase() === verifiedEmail)
+                    );
+                    handleGoogleMatch(matched).catch((err) => sendDbError(res, err));
                 });
             } catch (e) {
-                res.writeHead(401, { 'Content-Type': 'application/json' });
-                res.end(JSON.stringify({ error: "গুগল ভেরিফিকেশন ব্যর্থ হয়েছে। অনুগ্রহ করে আবার চেষ্টা করুন।" }));
+                sendJson(res, 401, { error: "গুগল ভেরিফিকেশন ব্যর্থ হয়েছে। অনুগ্রহ করে আবার চেষ্টা করুন।" });
             }
         })();
         return;
@@ -647,6 +751,37 @@ const server = http.createServer((req, res) => {
                     return;
                 }
 
+                const newHash = hashPassword(password);
+
+                if (db.isDatabaseEnabled()) {
+                    const updated = await db.completeUserSetup({
+                        userId: setupData.userId,
+                        email: setupData.email,
+                        name,
+                        mobile,
+                        passwordHash: newHash
+                    });
+                    if (!updated) {
+                        sendJson(res, 404, { error: "অ্যাকাউন্টটি পাওয়া যায়নি। অ্যাডমিনের সাথে যোগাযোগ করুন।" });
+                        return;
+                    }
+                    const normalizedRole = updated.role === 'admin' ? 'admin' : 'co_admin';
+                    setPanelSessionCookies(req, res, {
+                        role: normalizedRole,
+                        name: updated.name,
+                        username: updated.username || updated.email,
+                        citizenId: null
+                    });
+                    sendJson(res, 200, {
+                        success: true,
+                        role: normalizedRole,
+                        name: updated.name,
+                        username: updated.username || updated.email,
+                        redirect: '/dashboard'
+                    });
+                    return;
+                }
+
                 readUsersFile((uErr, users) => {
                     const userList = (!uErr && Array.isArray(users)) ? users : [];
                     const idx = userList.findIndex(u =>
@@ -654,8 +789,7 @@ const server = http.createServer((req, res) => {
                         (u.email && u.email.toLowerCase() === setupData.email)
                     );
                     if (idx === -1) {
-                        res.writeHead(404, { 'Content-Type': 'application/json' });
-                        res.end(JSON.stringify({ error: "অ্যাকাউন্টটি পাওয়া যায়নি। অ্যাডমিনের সাথে যোগাযোগ করুন।" }));
+                        sendJson(res, 404, { error: "অ্যাকাউন্টটি পাওয়া যায়নি। অ্যাডমিনের সাথে যোগাযোগ করুন।" });
                         return;
                     }
                     const target = userList[idx];
@@ -663,7 +797,7 @@ const server = http.createServer((req, res) => {
                     target.mobile = mobile;
                     target.email = setupData.email;
                     if (!target.username) target.username = setupData.email;
-                    target.passwordHash = hashPassword(password);
+                    target.passwordHash = newHash;
                     delete target.password;
                     target.needsSetup = false;
                     target.inviteStatus = 'active';
@@ -671,8 +805,7 @@ const server = http.createServer((req, res) => {
 
                     writeUsersFile(userList, (wErr) => {
                         if (wErr) {
-                            res.writeHead(500, { 'Content-Type': 'application/json' });
-                            res.end(JSON.stringify({ error: "তথ্য সংরক্ষণ করা যায়নি।" }));
+                            sendJson(res, 500, { error: "তথ্য সংরক্ষণ করা যায়নি।" });
                             return;
                         }
                         const normalizedRole = target.role === 'admin' ? 'admin' : 'co_admin';
@@ -682,19 +815,21 @@ const server = http.createServer((req, res) => {
                             username: target.username || target.email,
                             citizenId: null
                         });
-                        res.writeHead(200, { 'Content-Type': 'application/json' });
-                        res.end(JSON.stringify({
+                        sendJson(res, 200, {
                             success: true,
                             role: normalizedRole,
                             name: target.name,
                             username: target.username || target.email,
                             redirect: '/dashboard'
-                        }));
+                        });
                     });
                 });
             } catch (e) {
-                res.writeHead(400, { 'Content-Type': 'application/json' });
-                res.end(JSON.stringify({ error: "Invalid JSON" }));
+                if (e && (e.message === 'INVALID_JSON' || e.message === 'PAYLOAD_TOO_LARGE')) {
+                    sendJson(res, 400, { error: "Invalid JSON" });
+                } else {
+                    sendDbError(res, e);
+                }
             }
         })();
         return;
@@ -703,19 +838,23 @@ const server = http.createServer((req, res) => {
     // 1b. API: Get all users/staff (Admin only, sanitized without password/hash)
     if (pathname === '/api/users' && req.method === 'GET') {
         if (sessionRole !== 'admin') {
-            res.writeHead(403, { 'Content-Type': 'application/json' });
-            res.end(JSON.stringify({ error: "অনাধিকার প্রবেশ নিষিদ্ধ (Access Denied)" }));
+            sendJson(res, 403, { error: "অনাধিকার প্রবেশ নিষিদ্ধ (Access Denied)" });
+            return;
+        }
+
+        if (db.isDatabaseEnabled()) {
+            db.getUsers()
+                .then((users) => sendJson(res, 200, users.map(sanitizeUserForClient)))
+                .catch((err) => sendDbError(res, err));
             return;
         }
 
         readUsersFile((err, users) => {
             if (err) {
-                res.writeHead(500, { 'Content-Type': 'application/json' });
-                res.end(JSON.stringify({ error: "Database error" }));
+                sendJson(res, 500, { error: "Database error" });
             } else {
                 const safeList = (Array.isArray(users) ? users : []).map(sanitizeUserForClient);
-                res.writeHead(200, { 'Content-Type': 'application/json' });
-                res.end(JSON.stringify(safeList));
+                sendJson(res, 200, safeList);
             }
         });
         return;
@@ -746,6 +885,17 @@ const server = http.createServer((req, res) => {
                     return;
                 }
 
+                if (db.isDatabaseEnabled()) {
+                    const invitedById = await db.findUserIdBySessionUsername(sessionUsername).catch(() => null);
+                    const result = await db.upsertInvitedUser({ email, name, role, invitedById });
+                    sendJson(res, 200, {
+                        success: true,
+                        updated: result.updated,
+                        user: sanitizeUserForClient(result.user)
+                    });
+                    return;
+                }
+
                 readUsersFile((uErr, users) => {
                     const userList = (!uErr && Array.isArray(users)) ? users : [];
                     const existing = userList.find(u =>
@@ -759,12 +909,10 @@ const server = http.createServer((req, res) => {
                         if (name) existing.name = name;
                         writeUsersFile(userList, (wErr) => {
                             if (wErr) {
-                                res.writeHead(500, { 'Content-Type': 'application/json' });
-                                res.end(JSON.stringify({ error: "Database save error" }));
+                                sendJson(res, 500, { error: "Database save error" });
                                 return;
                             }
-                            res.writeHead(200, { 'Content-Type': 'application/json' });
-                            res.end(JSON.stringify({ success: true, updated: true, user: sanitizeUserForClient(existing) }));
+                            sendJson(res, 200, { success: true, updated: true, user: sanitizeUserForClient(existing) });
                         });
                         return;
                     }
@@ -784,17 +932,18 @@ const server = http.createServer((req, res) => {
                     userList.push(newUser);
                     writeUsersFile(userList, (wErr) => {
                         if (wErr) {
-                            res.writeHead(500, { 'Content-Type': 'application/json' });
-                            res.end(JSON.stringify({ error: "Database save error" }));
+                            sendJson(res, 500, { error: "Database save error" });
                             return;
                         }
-                        res.writeHead(200, { 'Content-Type': 'application/json' });
-                        res.end(JSON.stringify({ success: true, updated: false, user: sanitizeUserForClient(newUser) }));
+                        sendJson(res, 200, { success: true, updated: false, user: sanitizeUserForClient(newUser) });
                     });
                 });
             } catch (e) {
-                res.writeHead(400, { 'Content-Type': 'application/json' });
-                res.end(JSON.stringify({ error: "Invalid JSON" }));
+                if (e && (e.message === 'INVALID_JSON' || e.message === 'PAYLOAD_TOO_LARGE')) {
+                    sendJson(res, 400, { error: "Invalid JSON" });
+                } else {
+                    sendDbError(res, e);
+                }
             }
         })();
         return;
@@ -813,70 +962,77 @@ const server = http.createServer((req, res) => {
             return;
         }
 
-        let body = '';
-        req.on('data', chunk => body += chunk.toString());
-        req.on('end', () => {
+        (async () => {
             try {
-                const incomingUsers = JSON.parse(body);
+                const incomingUsers = await readJsonBody(req, 2 * 1024 * 1024);
                 if (!Array.isArray(incomingUsers)) {
-                    res.writeHead(400, { 'Content-Type': 'application/json' });
-                    res.end(JSON.stringify({ error: "Invalid users format" }));
+                    sendJson(res, 400, { error: "Invalid users format" });
+                    return;
+                }
+
+                const mergeUsers = (prevList) => incomingUsers.map((u) => {
+                    const prev = prevList.find(p =>
+                        (u.id && p.id === u.id) ||
+                        (u.username && p.username && p.username.toLowerCase() === String(u.username).toLowerCase()) ||
+                        (u.email && p.email && p.email.toLowerCase() === String(u.email).toLowerCase())
+                    );
+                    const email = String(u.email || (prev && prev.email) || '').trim().toLowerCase();
+                    const username = String(u.username || email || (prev && prev.username) || '').trim();
+                    const role = u.role === 'admin' ? 'admin' : 'co_admin';
+                    const record = {
+                        id: u.id || (prev && prev.id) || `user-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+                        username,
+                        email,
+                        name: String(u.name || '').trim() || username || email,
+                        mobile: String(u.mobile !== undefined ? u.mobile : ((prev && prev.mobile) || '')).trim(),
+                        role,
+                        needsSetup: u.needsSetup !== undefined ? Boolean(u.needsSetup) : Boolean(prev && prev.needsSetup),
+                        inviteStatus: u.inviteStatus || (prev && prev.inviteStatus) || (u.needsSetup ? 'pending' : 'active'),
+                        invitedBy: (prev && prev.invitedBy) || u.invitedBy || undefined,
+                        invitedAt: (prev && prev.invitedAt) || u.invitedAt || undefined,
+                        activatedAt: (prev && prev.activatedAt) || u.activatedAt || undefined
+                    };
+
+                    const newPass = typeof u.password === 'string' ? u.password.trim() : '';
+                    if (newPass.length > 0) {
+                        record.passwordHash = hashPassword(newPass);
+                        record.needsSetup = false;
+                        record.inviteStatus = 'active';
+                    } else if (prev && prev.passwordHash) {
+                        record.passwordHash = prev.passwordHash;
+                    } else if (prev && prev.password) {
+                        record.password = prev.password;
+                    }
+                    return record;
+                });
+
+                if (db.isDatabaseEnabled()) {
+                    const prevList = await db.getUsers();
+                    const merged = mergeUsers(prevList);
+                    await db.syncUsers(merged);
+                    sendJson(res, 200, { success: true, count: merged.length });
                     return;
                 }
 
                 readUsersFile((rErr, existingUsers) => {
                     const prevList = (!rErr && Array.isArray(existingUsers)) ? existingUsers : [];
-                    const merged = incomingUsers.map((u) => {
-                        const prev = prevList.find(p =>
-                            (u.id && p.id === u.id) ||
-                            (u.username && p.username && p.username.toLowerCase() === String(u.username).toLowerCase()) ||
-                            (u.email && p.email && p.email.toLowerCase() === String(u.email).toLowerCase())
-                        );
-                        const email = String(u.email || (prev && prev.email) || '').trim().toLowerCase();
-                        const username = String(u.username || email || (prev && prev.username) || '').trim();
-                        const role = u.role === 'admin' ? 'admin' : 'co_admin';
-                        const record = {
-                            id: u.id || (prev && prev.id) || `user-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-                            username,
-                            email,
-                            name: String(u.name || '').trim() || username || email,
-                            mobile: String(u.mobile !== undefined ? u.mobile : ((prev && prev.mobile) || '')).trim(),
-                            role,
-                            needsSetup: u.needsSetup !== undefined ? Boolean(u.needsSetup) : Boolean(prev && prev.needsSetup),
-                            inviteStatus: u.inviteStatus || (prev && prev.inviteStatus) || (u.needsSetup ? 'pending' : 'active'),
-                            invitedBy: (prev && prev.invitedBy) || u.invitedBy || undefined,
-                            invitedAt: (prev && prev.invitedAt) || u.invitedAt || undefined,
-                            activatedAt: (prev && prev.activatedAt) || u.activatedAt || undefined
-                        };
-
-                        const newPass = typeof u.password === 'string' ? u.password.trim() : '';
-                        if (newPass.length > 0) {
-                            record.passwordHash = hashPassword(newPass);
-                            record.needsSetup = false;
-                            record.inviteStatus = 'active';
-                        } else if (prev && prev.passwordHash) {
-                            record.passwordHash = prev.passwordHash;
-                        } else if (prev && prev.password) {
-                            record.password = prev.password;
-                        }
-                        return record;
-                    });
-
+                    const merged = mergeUsers(prevList);
                     writeUsersFile(merged, (err) => {
                         if (err) {
-                            res.writeHead(500, { 'Content-Type': 'application/json' });
-                            res.end(JSON.stringify({ error: "Database save error" }));
+                            sendJson(res, 500, { error: "Database save error" });
                         } else {
-                            res.writeHead(200, { 'Content-Type': 'application/json' });
-                            res.end(JSON.stringify({ success: true, count: merged.length }));
+                            sendJson(res, 200, { success: true, count: merged.length });
                         }
                     });
                 });
             } catch (e) {
-                res.writeHead(400, { 'Content-Type': 'application/json' });
-                res.end(JSON.stringify({ error: "Invalid JSON" }));
+                if (e && (e.message === 'INVALID_JSON' || e.message === 'PAYLOAD_TOO_LARGE')) {
+                    sendJson(res, 400, { error: "Invalid JSON" });
+                } else {
+                    sendDbError(res, e);
+                }
             }
-        });
+        })();
         return;
     }
 
@@ -918,13 +1074,17 @@ const server = http.createServer((req, res) => {
 
     // 4. API: Public Live Stats Count
     if (pathname === '/api/stats' && req.method === 'GET') {
+        if (db.isDatabaseEnabled()) {
+            db.getCitizenCount()
+                .then((count) => sendJson(res, 200, { count }))
+                .catch((err) => sendDbError(res, err));
+            return;
+        }
         readDataFile((err, citizens) => {
             if (err) {
-                res.writeHead(500, { 'Content-Type': 'application/json' });
-                res.end(JSON.stringify({ error: "Database error" }));
+                sendJson(res, 500, { error: "Database error" });
             } else {
-                res.writeHead(200, { 'Content-Type': 'application/json' });
-                res.end(JSON.stringify({ count: citizens.length }));
+                sendJson(res, 200, { count: citizens.length });
             }
         });
         return;
@@ -932,10 +1092,15 @@ const server = http.createServer((req, res) => {
 
     // 4b. API: Public Read-Only Voter List (strictly PDF voter-list fields, NO private PII)
     if (pathname === '/api/public/voters' && req.method === 'GET') {
+        if (db.isDatabaseEnabled()) {
+            db.getPublicVoters()
+                .then((publicList) => sendJson(res, 200, publicList, { 'Cache-Control': 'no-cache' }))
+                .catch((err) => sendDbError(res, err));
+            return;
+        }
         readDataFile((err, citizens) => {
             if (err) {
-                res.writeHead(500, { 'Content-Type': 'application/json' });
-                res.end(JSON.stringify({ error: "Database error" }));
+                sendJson(res, 500, { error: "Database error" });
                 return;
             }
             const publicList = (Array.isArray(citizens) ? citizens : [])
@@ -958,8 +1123,7 @@ const server = http.createServer((req, res) => {
                     village: c.village || '',
                     approved: true
                 }));
-            res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-cache' });
-            res.end(JSON.stringify(publicList));
+            sendJson(res, 200, publicList, { 'Cache-Control': 'no-cache' });
         });
         return;
     }
@@ -968,32 +1132,39 @@ const server = http.createServer((req, res) => {
     if (pathname === '/api/citizen/profile' && req.method === 'GET') {
         const id = parsedUrl.searchParams.get('id');
         if (!id) {
-            res.writeHead(400, { 'Content-Type': 'application/json' });
-            res.end(JSON.stringify({ error: "ID missing" }));
+            sendJson(res, 400, { error: "ID missing" });
             return;
         }
 
-        // Authorization check: Admin, Co-Admin/Staff, or the Citizen themselves
         const isAuthorized = (isPanelUser || (sessionRole === 'citizen' && sessionCitizenId === id));
         if (!isAuthorized) {
-            res.writeHead(403, { 'Content-Type': 'application/json' });
-            res.end(JSON.stringify({ error: "অনাধিকার প্রবেশ নিষিদ্ধ (Access Denied)" }));
+            sendJson(res, 403, { error: "অনাধিকার প্রবেশ নিষিদ্ধ (Access Denied)" });
+            return;
+        }
+
+        if (db.isDatabaseEnabled()) {
+            db.getCitizenById(id)
+                .then((citizen) => {
+                    if (citizen) sendJson(res, 200, citizen);
+                    else sendJson(res, 404, { error: "নাগরিক পাওয়া যায়নি" });
+                })
+                .catch((err) => sendDbError(res, err));
             return;
         }
 
         readDataFile((err, citizens) => {
             if (err) {
-                res.writeHead(500, { 'Content-Type': 'application/json' });
-                res.end(JSON.stringify({ error: "Database error" }));
+                sendJson(res, 500, { error: "Database error" });
                 return;
             }
             const citizen = citizens.find(c => c.id === id);
             if (citizen) {
-                res.writeHead(200, { 'Content-Type': 'application/json' });
-                res.end(JSON.stringify(citizen));
+                const safe = { ...citizen };
+                delete safe.password;
+                delete safe.passwordHash;
+                sendJson(res, 200, safe);
             } else {
-                res.writeHead(404, { 'Content-Type': 'application/json' });
-                res.end(JSON.stringify({ error: "নাগরিক পাওয়া যায়নি" }));
+                sendJson(res, 404, { error: "নাগরিক পাওয়া যায়নি" });
             }
         });
         return;
@@ -1002,18 +1173,27 @@ const server = http.createServer((req, res) => {
     // 6. API: Get all citizens (Admin & Co-Admin/Staff only)
     if (pathname === '/api/citizens' && req.method === 'GET') {
         if (!isPanelUser) {
-            res.writeHead(403, { 'Content-Type': 'application/json' });
-            res.end(JSON.stringify({ error: "অনাধিকার প্রবেশ নিষিদ্ধ (Access Denied)" }));
+            sendJson(res, 403, { error: "অনাধিকার প্রবেশ নিষিদ্ধ (Access Denied)" });
+            return;
+        }
+
+        if (db.isDatabaseEnabled()) {
+            db.getCitizens()
+                .then((data) => sendJson(res, 200, data))
+                .catch((err) => sendDbError(res, err));
             return;
         }
 
         readDataFile((err, data) => {
             if (err) {
-                res.writeHead(500, { 'Content-Type': 'application/json' });
-                res.end(JSON.stringify({ error: "Database error" }));
+                sendJson(res, 500, { error: "Database error" });
             } else {
-                res.writeHead(200, { 'Content-Type': 'application/json' });
-                res.end(JSON.stringify(data));
+                sendJson(res, 200, data.map((c) => {
+                    const safe = { ...c };
+                    delete safe.password;
+                    delete safe.passwordHash;
+                    return safe;
+                }));
             }
         });
         return;
@@ -1022,151 +1202,170 @@ const server = http.createServer((req, res) => {
     // 7. API: Save all citizens (Admin or Co-Admin/Staff)
     if (pathname === '/api/citizens' && req.method === 'POST') {
         if (!isPanelUser) {
-            res.writeHead(403, { 'Content-Type': 'application/json' });
-            res.end(JSON.stringify({ error: "অনাধিকার প্রবেশ নিষিদ্ধ (Access Denied)" }));
+            sendJson(res, 403, { error: "অনাধিকার প্রবেশ নিষিদ্ধ (Access Denied)" });
+            return;
+        }
+        if (!isSameOriginRequest(req)) {
+            sendJson(res, 403, { error: "অবৈধ রিকোয়েস্ট উৎস (Invalid Origin)" });
             return;
         }
 
-        let body = '';
-        req.on('data', chunk => body += chunk.toString());
-        req.on('end', () => {
+        (async () => {
             try {
-                const incomingData = JSON.parse(body);
+                const incomingData = await readJsonBody(req, 10 * 1024 * 1024);
                 if (!Array.isArray(incomingData)) {
-                    res.writeHead(400, { 'Content-Type': 'application/json' });
-                    res.end(JSON.stringify({ error: "Invalid data format" }));
+                    sendJson(res, 400, { error: "Invalid data format" });
+                    return;
+                }
+
+                const prepareCitizens = (existingData) => incomingData.map((rawCitizen) => {
+                    const citizen = { ...rawCitizen };
+                    const existing = existingData.find(c => c.id === citizen.id);
+
+                    if (isCoAdmin) {
+                        if (existing && existing.role) citizen.role = existing.role;
+                        else delete citizen.role;
+
+                        if (!existing) {
+                            citizen.approved = false;
+                        } else {
+                            let hasChanged = false;
+                            for (const key in citizen) {
+                                if (key !== 'approved' && citizen[key] !== existing[key]) {
+                                    hasChanged = true;
+                                    break;
+                                }
+                            }
+                            citizen.approved = (hasChanged || !existing.approved) ? false : true;
+                        }
+                    } else if (isAdmin) {
+                        if (citizen.approved === undefined) {
+                            citizen.approved = true;
+                        }
+                    }
+                    return citizen;
+                });
+
+                if (db.isDatabaseEnabled()) {
+                    const existingData = await db.getCitizens();
+                    const finalData = prepareCitizens(existingData);
+                    const count = await db.syncCitizens(finalData);
+                    sendJson(res, 200, { success: true, count });
                     return;
                 }
 
                 readDataFile((err, existingData) => {
-                    if (err) existingData = [];
-                    
-                    const finalData = incomingData.map(citizen => {
-                        const existing = existingData.find(c => c.id === citizen.id);
-                        
-                        if (isCoAdmin) {
-                            // Co-admin cannot escalate roles
-                            if (existing && existing.role) citizen.role = existing.role;
-                            else delete citizen.role;
-
-                            if (!existing) {
-                                citizen.approved = false;
-                            } else {
-                                let hasChanged = false;
-                                for (const key in citizen) {
-                                    if (key !== 'approved' && citizen[key] !== existing[key]) {
-                                        hasChanged = true;
-                                        break;
-                                    }
-                                }
-                                citizen.approved = (hasChanged || !existing.approved) ? false : true;
-                            }
-                        } else if (isAdmin) {
-                            if (citizen.approved === undefined) {
-                                citizen.approved = true;
-                            }
-                        }
-                        return citizen;
-                    });
-
-                    writeDataFile(finalData, (err) => {
-                        if (err) {
-                            res.writeHead(500, { 'Content-Type': 'application/json' });
-                            res.end(JSON.stringify({ error: "Database save error" }));
+                    const prev = err ? [] : existingData;
+                    const finalData = prepareCitizens(prev);
+                    writeDataFile(finalData, (wErr) => {
+                        if (wErr) {
+                            sendJson(res, 500, { error: "Database save error" });
                         } else {
-                            res.writeHead(200, { 'Content-Type': 'application/json' });
-                            res.end(JSON.stringify({ success: true, count: finalData.length }));
+                            sendJson(res, 200, { success: true, count: finalData.length });
                         }
                     });
                 });
             } catch (e) {
-                res.writeHead(400, { 'Content-Type': 'application/json' });
-                res.end(JSON.stringify({ error: "Invalid JSON" }));
+                if (e && (e.message === 'INVALID_JSON' || e.message === 'PAYLOAD_TOO_LARGE')) {
+                    sendJson(res, e.message === 'PAYLOAD_TOO_LARGE' ? 413 : 400, { error: "Invalid JSON" });
+                } else {
+                    sendDbError(res, e);
+                }
             }
-        });
+        })();
         return;
     }
 
     // 8. API: Send Bulk SMS to Citizens
     if (pathname === '/api/send-sms' && req.method === 'POST') {
         if (!isPanelUser) {
-            res.writeHead(403, { 'Content-Type': 'application/json' });
-            res.end(JSON.stringify({ error: "অনাধিকার প্রবেশ নিষিদ্ধ (Access Denied)" }));
+            sendJson(res, 403, { error: "অনাধিকার প্রবেশ নিষিদ্ধ (Access Denied)" });
+            return;
+        }
+        if (!isSameOriginRequest(req)) {
+            sendJson(res, 403, { error: "অবৈধ রিকোয়েস্ট উৎস (Invalid Origin)" });
             return;
         }
 
-        let body = '';
-        req.on('data', chunk => body += chunk.toString());
-        req.on('end', () => {
+        (async () => {
             try {
-                const { messageTemplate } = JSON.parse(body);
+                const { messageTemplate } = await readJsonBody(req, 256 * 1024);
                 if (!messageTemplate) {
-                    res.writeHead(400, { 'Content-Type': 'application/json' });
-                    res.end(JSON.stringify({ error: "Message template is required" }));
+                    sendJson(res, 400, { error: "Message template is required" });
+                    return;
+                }
+
+                const buildSmsLogs = (citizens) => {
+                    const activeCitizens = citizens.filter(c => c.mobile && c.approved !== false);
+                    const timestamp = new Date().toISOString();
+                    return activeCitizens.map(citizen => ({
+                        id: `sms-${Date.now()}-${Math.random().toString(36).slice(2, 11)}`,
+                        citizenId: citizen.id,
+                        ward: citizen.ward || '',
+                        recipientName: citizen.nameBn || citizen.nameEn || 'নাগরিক',
+                        mobile: citizen.mobile,
+                        message: String(messageTemplate).replace(/{name}/g, citizen.nameBn || citizen.nameEn || ''),
+                        status: "Sent",
+                        timestamp
+                    }));
+                };
+
+                if (db.isDatabaseEnabled()) {
+                    const citizens = await db.getCitizens();
+                    const newLogs = buildSmsLogs(citizens);
+                    await db.insertSmsLogs(newLogs);
+                    sendJson(res, 200, { success: true, count: newLogs.length, logs: newLogs });
                     return;
                 }
 
                 readDataFile((err, citizens) => {
                     if (err) {
-                        res.writeHead(500, { 'Content-Type': 'application/json' });
-                        res.end(JSON.stringify({ error: "Database error reading citizens" }));
+                        sendJson(res, 500, { error: "Database error reading citizens" });
                         return;
                     }
-
-                    const activeCitizens = citizens.filter(c => c.mobile && c.approved !== false);
-                    const timestamp = new Date().toISOString();
-                    const newLogs = [];
-
-                    activeCitizens.forEach(citizen => {
-                        const msgText = messageTemplate.replace(/{name}/g, citizen.nameBn || citizen.nameEn || '');
-                        newLogs.push({
-                            id: `sms-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
-                            citizenId: citizen.id,
-                            recipientName: citizen.nameBn,
-                            mobile: citizen.mobile,
-                            message: msgText,
-                            status: "Sent",
-                            timestamp: timestamp
-                        });
-                    });
-
-                    readSMSLogsFile((err, existingLogs) => {
-                        if (err) existingLogs = [];
-                        const updatedLogs = [...newLogs, ...existingLogs];
-                        writeSMSLogsFile(updatedLogs, (err) => {
-                            if (err) {
-                                res.writeHead(500, { 'Content-Type': 'application/json' });
-                                res.end(JSON.stringify({ error: "Database save error for SMS logs" }));
+                    const newLogs = buildSmsLogs(citizens);
+                    readSMSLogsFile((lErr, existingLogs) => {
+                        const prevLogs = lErr ? [] : existingLogs;
+                        const updatedLogs = [...newLogs, ...prevLogs];
+                        writeSMSLogsFile(updatedLogs, (wErr) => {
+                            if (wErr) {
+                                sendJson(res, 500, { error: "Database save error for SMS logs" });
                             } else {
-                                res.writeHead(200, { 'Content-Type': 'application/json' });
-                                res.end(JSON.stringify({ success: true, count: newLogs.length, logs: newLogs }));
+                                sendJson(res, 200, { success: true, count: newLogs.length, logs: newLogs });
                             }
                         });
                     });
                 });
             } catch (e) {
-                res.writeHead(400, { 'Content-Type': 'application/json' });
-                res.end(JSON.stringify({ error: "Invalid JSON" }));
+                if (e && (e.message === 'INVALID_JSON' || e.message === 'PAYLOAD_TOO_LARGE')) {
+                    sendJson(res, 400, { error: "Invalid JSON" });
+                } else {
+                    sendDbError(res, e);
+                }
             }
-        });
+        })();
         return;
     }
 
     // 9. API: Get SMS Logs
     if (pathname === '/api/sms-logs' && req.method === 'GET') {
         if (!isPanelUser) {
-            res.writeHead(403, { 'Content-Type': 'application/json' });
-            res.end(JSON.stringify({ error: "অনাধিকার প্রবেশ নিষিদ্ধ (Access Denied)" }));
+            sendJson(res, 403, { error: "অনাধিকার প্রবেশ নিষিদ্ধ (Access Denied)" });
+            return;
+        }
+
+        if (db.isDatabaseEnabled()) {
+            db.getSmsLogs()
+                .then((logs) => sendJson(res, 200, logs))
+                .catch((err) => sendDbError(res, err));
             return;
         }
 
         readSMSLogsFile((err, logs) => {
             if (err) {
-                res.writeHead(500, { 'Content-Type': 'application/json' });
-                res.end(JSON.stringify({ error: "Database error reading logs" }));
+                sendJson(res, 500, { error: "Database error reading logs" });
             } else {
-                res.writeHead(200, { 'Content-Type': 'application/json' });
-                res.end(JSON.stringify(logs));
+                sendJson(res, 200, logs);
             }
         });
         return;
@@ -1314,5 +1513,6 @@ const server = http.createServer((req, res) => {
 });
 
 server.listen(PORT, '0.0.0.0', () => {
-    console.log(`Server is running at http://0.0.0.0:${PORT}`);
+    const mode = db.isDatabaseEnabled() ? 'Neon PostgreSQL' : 'Local JSON fallback (DATABASE_URL not set)';
+    console.log(`Server is running at http://0.0.0.0:${PORT} [storage: ${mode}]`);
 });

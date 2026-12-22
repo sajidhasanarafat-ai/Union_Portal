@@ -1,0 +1,791 @@
+const { neon } = require('@neondatabase/serverless');
+
+let cachedSql = null;
+let cachedUrl = '';
+
+function isDatabaseEnabled() {
+    return Boolean(process.env.DATABASE_URL && process.env.DATABASE_URL.trim().length > 0);
+}
+
+function getSql() {
+    const url = (process.env.DATABASE_URL || '').trim();
+    if (!url) {
+        throw new Error('DATABASE_URL is not configured');
+    }
+    if (!cachedSql || cachedUrl !== url) {
+        cachedSql = neon(url);
+        cachedUrl = url;
+    }
+    return cachedSql;
+}
+
+function nullIfEmpty(value) {
+    if (value === undefined || value === null) return null;
+    const str = String(value).trim();
+    return str.length > 0 ? str : null;
+}
+
+function toAsciiDigits(str) {
+    const bn = '০১২৩৪৫৬৭৮৯';
+    return String(str).replace(/[০-৯]/g, (d) => String(bn.indexOf(d)));
+}
+
+function safeInt(value) {
+    if (value === undefined || value === null || value === '') return null;
+    const cleaned = toAsciiDigits(String(value).trim());
+    if (!/^-?\d+$/.test(cleaned)) return null;
+    const parsed = parseInt(cleaned, 10);
+    return Number.isFinite(parsed) ? parsed : null;
+}
+
+function safeDate(value) {
+    if (!value) return null;
+    if (value instanceof Date) {
+        if (Number.isNaN(value.getTime())) return null;
+        return value.toISOString().slice(0, 10);
+    }
+    const str = toAsciiDigits(String(value).trim());
+    if (!str) return null;
+    const isoMatch = str.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (isoMatch) {
+        const [, y, m, d] = isoMatch;
+        const dt = new Date(`${y}-${m}-${d}T00:00:00Z`);
+        if (!Number.isNaN(dt.getTime()) && dt.getUTCFullYear() === Number(y) && (dt.getUTCMonth() + 1) === Number(m) && dt.getUTCDate() === Number(d)) {
+            return `${y}-${m}-${d}`;
+        }
+        return null;
+    }
+    const dmyMatch = str.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/);
+    if (dmyMatch) {
+        const [, d, m, y] = dmyMatch;
+        const mm = m.padStart(2, '0');
+        const dd = d.padStart(2, '0');
+        const dt = new Date(`${y}-${mm}-${dd}T00:00:00Z`);
+        if (!Number.isNaN(dt.getTime()) && dt.getUTCFullYear() === Number(y) && (dt.getUTCMonth() + 1) === Number(mm) && dt.getUTCDate() === Number(dd)) {
+            return `${y}-${mm}-${dd}`;
+        }
+        return null;
+    }
+    return null;
+}
+
+function formatDateOutput(value) {
+    if (!value) return '';
+    if (value instanceof Date) {
+        if (Number.isNaN(value.getTime())) return '';
+        return value.toISOString().slice(0, 10);
+    }
+    const str = String(value);
+    const match = str.match(/^(\d{4}-\d{2}-\d{2})/);
+    return match ? match[1] : str;
+}
+
+function normalizeIsoTimestamp(value) {
+    if (!value) return null;
+    const dt = new Date(value);
+    return Number.isNaN(dt.getTime()) ? null : dt.toISOString();
+}
+
+const KNOWN_CITIZEN_KEYS = new Set([
+    'id', 'areaId', 'importBatchId',
+    'serialNo', 'voterAreaCode', 'voterAreaName',
+    'voterNo', 'nid', 'smartNid', 'birthReg', 'passportNo', 'tinNo',
+    'nameBn', 'nameEn', 'fatherName', 'motherName', 'spouseName',
+    'dob', 'birthPlace', 'gender', 'religion', 'bloodGroup',
+    'nationality', 'education', 'occupation', 'maritalStatus', 'disabilityStatus',
+    'mobile', 'altMobile', 'email',
+    'division', 'district', 'upazila', 'unionName', 'postOffice', 'postcode',
+    'ward', 'village', 'holding', 'address', 'permanentAddress',
+    'familyHead', 'familyMembersCount', 'socialWelfare', 'allowanceCardNo',
+    'photoUrl', 'photoKey', 'nidFrontUrl', 'nidFrontKey', 'nidBackUrl', 'nidBackKey',
+    'birthCertUrl', 'birthCertKey', 'signatureUrl', 'signatureKey',
+    'notes', 'extraData', 'sourceType', 'approved', 'approvedBy', 'approvedAt',
+    'isActive', 'createdAt', 'updatedAt'
+]);
+
+function rowToCitizen(row, options = {}) {
+    const includeAuthSecrets = Boolean(options.includeAuthSecrets);
+    const extra = (row.extra_data && typeof row.extra_data === 'object') ? row.extra_data : {};
+    const citizen = {
+        id: row.id,
+        areaId: row.area_id ?? undefined,
+        importBatchId: row.import_batch_id ?? undefined,
+        serialNo: row.serial_no || '',
+        voterAreaCode: row.voter_area_code || '',
+        voterAreaName: row.voter_area_name || '',
+        voterNo: row.voter_no || '',
+        nid: row.nid || '',
+        smartNid: row.smart_nid || '',
+        birthReg: row.birth_reg || '',
+        passportNo: row.passport_no || '',
+        tinNo: row.tin_no || '',
+        nameBn: row.name_bn || '',
+        nameEn: row.name_en || '',
+        fatherName: row.father_name || '',
+        motherName: row.mother_name || '',
+        spouseName: row.spouse_name || '',
+        dob: formatDateOutput(row.dob),
+        birthPlace: row.birth_place || '',
+        gender: row.gender || '',
+        religion: row.religion || '',
+        bloodGroup: row.blood_group || '',
+        nationality: row.nationality || 'বাংলাদেশী',
+        education: row.education || '',
+        occupation: row.occupation || '',
+        maritalStatus: row.marital_status || '',
+        disabilityStatus: row.disability_status || 'None',
+        mobile: row.mobile || '',
+        altMobile: row.alt_mobile || '',
+        email: row.email || '',
+        division: row.division || '',
+        district: row.district || '',
+        upazila: row.upazila || '',
+        unionName: row.union_name || '',
+        postOffice: row.post_office || '',
+        postcode: row.postcode || '',
+        ward: row.ward || '',
+        village: row.village || '',
+        holding: row.holding || '',
+        address: row.address || '',
+        permanentAddress: row.permanent_address || '',
+        familyHead: row.family_head || '',
+        familyMembersCount: row.family_members_count ?? '',
+        socialWelfare: row.social_welfare || 'None',
+        allowanceCardNo: row.allowance_card_no || '',
+        photoUrl: row.photo_url || '',
+        nidFrontUrl: row.nid_front_url || '',
+        nidBackUrl: row.nid_back_url || '',
+        birthCertUrl: row.birth_cert_url || '',
+        signatureUrl: row.signature_url || '',
+        notes: row.notes || '',
+        sourceType: row.source_type || 'manual',
+        approved: Boolean(row.approved),
+        approvedAt: row.approved_at ? new Date(row.approved_at).toISOString() : undefined,
+        createdAt: row.created_at ? new Date(row.created_at).toISOString() : undefined,
+        updatedAt: row.updated_at ? new Date(row.updated_at).toISOString() : undefined
+    };
+
+    for (const [k, v] of Object.entries(extra)) {
+        if (!includeAuthSecrets && (k === 'password' || k === 'passwordHash')) continue;
+        if (citizen[k] === undefined) {
+            citizen[k] = v;
+        }
+    }
+    return citizen;
+}
+
+function rowToUser(row) {
+    return {
+        id: row.id,
+        username: row.username || '',
+        email: row.email || '',
+        passwordHash: row.password_hash || '',
+        name: row.name || '',
+        role: row.role === 'admin' ? 'admin' : 'co_admin',
+        mobile: row.mobile || '',
+        photoUrl: row.photo_url || '',
+        firebaseUid: row.firebase_uid || '',
+        inviteStatus: row.invite_status || (row.needs_setup ? 'pending' : 'active'),
+        needsSetup: Boolean(row.needs_setup),
+        invitedBy: row.invited_by || null,
+        invitedAt: row.invited_at ? new Date(row.invited_at).toISOString() : null,
+        lastLoginAt: row.last_login_at ? new Date(row.last_login_at).toISOString() : null,
+        activatedAt: (!row.needs_setup && row.updated_at) ? new Date(row.updated_at).toISOString() : null,
+        isActive: row.is_active !== false
+    };
+}
+
+function rowToSmsLog(row) {
+    return {
+        id: row.id,
+        citizenId: row.citizen_id || '',
+        ward: row.ward || '',
+        recipientName: row.recipient_name || '',
+        mobile: row.mobile || '',
+        message: row.message || '',
+        status: row.status || 'Sent',
+        timestamp: row.sent_at ? new Date(row.sent_at).toISOString() : new Date().toISOString()
+    };
+}
+
+function buildCitizenParams(c, existingExtra = {}) {
+    const id = nullIfEmpty(c.id) || `citizen-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    const extra = { ...(existingExtra && typeof existingExtra === 'object' ? existingExtra : {}) };
+    if (c.extraData && typeof c.extraData === 'object') {
+        Object.assign(extra, c.extraData);
+    }
+    for (const [k, v] of Object.entries(c)) {
+        if (!KNOWN_CITIZEN_KEYS.has(k) && v !== undefined) {
+            extra[k] = v;
+        }
+    }
+
+    const validSource = (c.sourceType === 'pdf_import' || c.sourceType === 'online_form') ? c.sourceType : 'manual';
+    const nameBn = nullIfEmpty(c.nameBn) || nullIfEmpty(c.nameEn) || 'নাম নেই';
+
+    return [
+        id,
+        safeInt(c.areaId),
+        nullIfEmpty(c.importBatchId),
+        nullIfEmpty(c.serialNo),
+        nullIfEmpty(c.voterAreaCode),
+        nullIfEmpty(c.voterAreaName),
+        nullIfEmpty(c.voterNo),
+        nullIfEmpty(c.nid),
+        nullIfEmpty(c.smartNid),
+        nullIfEmpty(c.birthReg),
+        nullIfEmpty(c.passportNo),
+        nullIfEmpty(c.tinNo),
+        nameBn,
+        nullIfEmpty(c.nameEn),
+        nullIfEmpty(c.fatherName),
+        nullIfEmpty(c.motherName),
+        nullIfEmpty(c.spouseName),
+        safeDate(c.dob),
+        nullIfEmpty(c.birthPlace),
+        nullIfEmpty(c.gender),
+        nullIfEmpty(c.religion),
+        nullIfEmpty(c.bloodGroup),
+        nullIfEmpty(c.nationality) || 'বাংলাদেশী',
+        nullIfEmpty(c.education),
+        nullIfEmpty(c.occupation),
+        nullIfEmpty(c.maritalStatus),
+        nullIfEmpty(c.disabilityStatus) || 'None',
+        nullIfEmpty(c.mobile),
+        nullIfEmpty(c.altMobile),
+        nullIfEmpty(c.email),
+        nullIfEmpty(c.division),
+        nullIfEmpty(c.district),
+        nullIfEmpty(c.upazila),
+        nullIfEmpty(c.unionName),
+        nullIfEmpty(c.postOffice),
+        nullIfEmpty(c.postcode),
+        nullIfEmpty(c.ward),
+        nullIfEmpty(c.village),
+        nullIfEmpty(c.holding),
+        nullIfEmpty(c.address),
+        nullIfEmpty(c.permanentAddress),
+        nullIfEmpty(c.familyHead),
+        safeInt(c.familyMembersCount),
+        nullIfEmpty(c.socialWelfare) || 'None',
+        nullIfEmpty(c.allowanceCardNo),
+        nullIfEmpty(c.photoUrl),
+        nullIfEmpty(c.photoKey),
+        nullIfEmpty(c.nidFrontUrl),
+        nullIfEmpty(c.nidFrontKey),
+        nullIfEmpty(c.nidBackUrl),
+        nullIfEmpty(c.nidBackKey),
+        nullIfEmpty(c.birthCertUrl),
+        nullIfEmpty(c.birthCertKey),
+        nullIfEmpty(c.signatureUrl),
+        nullIfEmpty(c.signatureKey),
+        nullIfEmpty(c.notes),
+        JSON.stringify(extra),
+        validSource,
+        Boolean(c.approved)
+    ];
+}
+
+const CITIZEN_UPSERT_SQL = `
+    INSERT INTO citizens (
+        id, area_id, import_batch_id,
+        serial_no, voter_area_code, voter_area_name,
+        voter_no, nid, smart_nid, birth_reg, passport_no, tin_no,
+        name_bn, name_en, father_name, mother_name, spouse_name,
+        dob, birth_place, gender, religion, blood_group,
+        nationality, education, occupation, marital_status, disability_status,
+        mobile, alt_mobile, email,
+        division, district, upazila, union_name, post_office, postcode,
+        ward, village, holding, address, permanent_address,
+        family_head, family_members_count, social_welfare, allowance_card_no,
+        photo_url, photo_key, nid_front_url, nid_front_key, nid_back_url, nid_back_key,
+        birth_cert_url, birth_cert_key, signature_url, signature_key,
+        notes, extra_data, source_type, approved, is_active
+    ) VALUES (
+        $1, $2, $3,
+        $4, $5, $6,
+        $7, $8, $9, $10, $11, $12,
+        $13, $14, $15, $16, $17,
+        $18, $19, $20, $21, $22,
+        $23, $24, $25, $26, $27,
+        $28, $29, $30,
+        $31, $32, $33, $34, $35, $36,
+        $37, $38, $39, $40, $41,
+        $42, $43, $44, $45,
+        $46, $47, $48, $49, $50, $51,
+        $52, $53, $54, $55,
+        $56, $57::jsonb, $58, $59, TRUE
+    )
+    ON CONFLICT (id) DO UPDATE SET
+        area_id = COALESCE(EXCLUDED.area_id, citizens.area_id),
+        import_batch_id = COALESCE(EXCLUDED.import_batch_id, citizens.import_batch_id),
+        serial_no = EXCLUDED.serial_no,
+        voter_area_code = EXCLUDED.voter_area_code,
+        voter_area_name = EXCLUDED.voter_area_name,
+        voter_no = EXCLUDED.voter_no,
+        nid = EXCLUDED.nid,
+        smart_nid = EXCLUDED.smart_nid,
+        birth_reg = EXCLUDED.birth_reg,
+        passport_no = EXCLUDED.passport_no,
+        tin_no = EXCLUDED.tin_no,
+        name_bn = EXCLUDED.name_bn,
+        name_en = EXCLUDED.name_en,
+        father_name = EXCLUDED.father_name,
+        mother_name = EXCLUDED.mother_name,
+        spouse_name = EXCLUDED.spouse_name,
+        dob = EXCLUDED.dob,
+        birth_place = EXCLUDED.birth_place,
+        gender = EXCLUDED.gender,
+        religion = EXCLUDED.religion,
+        blood_group = EXCLUDED.blood_group,
+        nationality = EXCLUDED.nationality,
+        education = EXCLUDED.education,
+        occupation = EXCLUDED.occupation,
+        marital_status = EXCLUDED.marital_status,
+        disability_status = EXCLUDED.disability_status,
+        mobile = EXCLUDED.mobile,
+        alt_mobile = EXCLUDED.alt_mobile,
+        email = EXCLUDED.email,
+        division = EXCLUDED.division,
+        district = EXCLUDED.district,
+        upazila = EXCLUDED.upazila,
+        union_name = EXCLUDED.union_name,
+        post_office = EXCLUDED.post_office,
+        postcode = EXCLUDED.postcode,
+        ward = EXCLUDED.ward,
+        village = EXCLUDED.village,
+        holding = EXCLUDED.holding,
+        address = EXCLUDED.address,
+        permanent_address = EXCLUDED.permanent_address,
+        family_head = EXCLUDED.family_head,
+        family_members_count = EXCLUDED.family_members_count,
+        social_welfare = EXCLUDED.social_welfare,
+        allowance_card_no = EXCLUDED.allowance_card_no,
+        photo_url = EXCLUDED.photo_url,
+        photo_key = COALESCE(EXCLUDED.photo_key, citizens.photo_key),
+        nid_front_url = EXCLUDED.nid_front_url,
+        nid_front_key = COALESCE(EXCLUDED.nid_front_key, citizens.nid_front_key),
+        nid_back_url = EXCLUDED.nid_back_url,
+        nid_back_key = COALESCE(EXCLUDED.nid_back_key, citizens.nid_back_key),
+        birth_cert_url = EXCLUDED.birth_cert_url,
+        birth_cert_key = COALESCE(EXCLUDED.birth_cert_key, citizens.birth_cert_key),
+        signature_url = EXCLUDED.signature_url,
+        signature_key = COALESCE(EXCLUDED.signature_key, citizens.signature_key),
+        notes = EXCLUDED.notes,
+        extra_data = EXCLUDED.extra_data,
+        source_type = EXCLUDED.source_type,
+        approved = EXCLUDED.approved,
+        is_active = TRUE
+`;
+
+async function getCitizens(options = {}) {
+    const sql = getSql();
+    const rows = await sql`
+        SELECT *
+        FROM citizens
+        WHERE is_active = TRUE
+        ORDER BY created_at DESC, id ASC
+    `;
+    return rows.map((r) => rowToCitizen(r, options));
+}
+
+async function getCitizenById(id, options = {}) {
+    const sql = getSql();
+    const rows = await sql`
+        SELECT *
+        FROM citizens
+        WHERE id = ${String(id)} AND is_active = TRUE
+        LIMIT 1
+    `;
+    if (!rows || rows.length === 0) return null;
+    return rowToCitizen(rows[0], options);
+}
+
+async function getCitizenCount() {
+    const sql = getSql();
+    const rows = await sql`
+        SELECT COUNT(*)::int AS count
+        FROM citizens
+        WHERE is_active = TRUE
+    `;
+    return (rows[0] && rows[0].count) || 0;
+}
+
+async function getPublicVoters() {
+    const sql = getSql();
+    const rows = await sql`
+        SELECT
+            id,
+            serial_no,
+            voter_no,
+            voter_area_code,
+            voter_area_name,
+            ward,
+            gender,
+            name_bn,
+            name_en,
+            father_name,
+            mother_name,
+            occupation,
+            dob,
+            address,
+            village
+        FROM citizens
+        WHERE is_active = TRUE AND approved = TRUE
+        ORDER BY created_at DESC, id ASC
+    `;
+    return rows.map((r) => ({
+        id: r.id || '',
+        serialNo: r.serial_no || '',
+        voterNo: r.voter_no || '',
+        voterAreaCode: r.voter_area_code || '',
+        voterAreaName: r.voter_area_name || '',
+        ward: r.ward || '',
+        gender: r.gender || '',
+        nameBn: r.name_bn || '',
+        nameEn: r.name_en || '',
+        fatherName: r.father_name || '',
+        motherName: r.mother_name || '',
+        occupation: r.occupation || '',
+        dob: formatDateOutput(r.dob),
+        address: r.address || '',
+        village: r.village || '',
+        approved: true
+    }));
+}
+
+async function findCitizenForLogin(identifier) {
+    const sql = getSql();
+    const idVal = String(identifier || '').trim();
+    if (!idVal) return null;
+    const rows = await sql`
+        SELECT *
+        FROM citizens
+        WHERE is_active = TRUE
+          AND (mobile = ${idVal} OR voter_no = ${idVal} OR nid = ${idVal})
+        LIMIT 5
+    `;
+    return rows.map((r) => rowToCitizen(r, { includeAuthSecrets: true }));
+}
+
+async function syncCitizens(citizensList) {
+    const sql = getSql();
+    const list = Array.isArray(citizensList) ? citizensList : [];
+
+    // Fetch existing extra_data so auth secrets or legacy extra fields aren't wiped by partial UI saves
+    const existingRows = await sql`SELECT id, extra_data FROM citizens`;
+    const extraById = new Map();
+    for (const r of existingRows) {
+        extraById.set(r.id, r.extra_data || {});
+    }
+
+    const ids = [];
+    const queries = [];
+    for (const c of list) {
+        const params = buildCitizenParams(c, extraById.get(c.id));
+        ids.push(params[0]);
+        queries.push(sql.query(CITIZEN_UPSERT_SQL, params));
+    }
+
+    if (ids.length === 0) {
+        queries.push(sql.query('DELETE FROM citizens', []));
+    } else {
+        queries.push(sql.query('DELETE FROM citizens WHERE NOT (id = ANY($1::text[]))', [ids]));
+    }
+
+    await sql.transaction(queries);
+    return ids.length;
+}
+
+async function getUsers() {
+    const sql = getSql();
+    const rows = await sql`
+        SELECT *
+        FROM users
+        WHERE is_active = TRUE
+        ORDER BY created_at ASC, id ASC
+    `;
+    return rows.map(rowToUser);
+}
+
+async function getUserCount() {
+    const sql = getSql();
+    const rows = await sql`SELECT COUNT(*)::int AS count FROM users`;
+    return (rows[0] && rows[0].count) || 0;
+}
+
+async function findUserByIdentifier(identifier) {
+    const sql = getSql();
+    const val = String(identifier || '').trim();
+    if (!val) return null;
+    const rows = await sql`
+        SELECT *
+        FROM users
+        WHERE is_active = TRUE
+          AND (
+              LOWER(username) = LOWER(${val})
+              OR LOWER(COALESCE(email, '')) = LOWER(${val})
+              OR mobile = ${val}
+          )
+        LIMIT 1
+    `;
+    return rows[0] ? rowToUser(rows[0]) : null;
+}
+
+async function findUserByEmail(email) {
+    const sql = getSql();
+    const val = String(email || '').trim().toLowerCase();
+    if (!val) return null;
+    const rows = await sql`
+        SELECT *
+        FROM users
+        WHERE is_active = TRUE
+          AND (
+              LOWER(COALESCE(email, '')) = ${val}
+              OR LOWER(username) = ${val}
+          )
+        LIMIT 1
+    `;
+    return rows[0] ? rowToUser(rows[0]) : null;
+}
+
+async function findUserIdBySessionUsername(sessionUsername) {
+    if (!sessionUsername) return null;
+    const user = await findUserByIdentifier(sessionUsername);
+    return user ? user.id : null;
+}
+
+async function updateUserPasswordHash(userId, passwordHash) {
+    const sql = getSql();
+    await sql`
+        UPDATE users
+        SET password_hash = ${passwordHash}
+        WHERE id = ${String(userId)}
+    `;
+}
+
+async function updateUserLoginMeta(userId, firebaseUid) {
+    const sql = getSql();
+    const cleanUid = nullIfEmpty(firebaseUid);
+    if (cleanUid) {
+        await sql`
+            UPDATE users
+            SET last_login_at = NOW(),
+                firebase_uid = COALESCE(firebase_uid, ${cleanUid})
+            WHERE id = ${String(userId)}
+        `;
+    } else {
+        await sql`
+            UPDATE users
+            SET last_login_at = NOW()
+            WHERE id = ${String(userId)}
+        `;
+    }
+}
+
+async function completeUserSetup({ userId, email, name, mobile, passwordHash }) {
+    const sql = getSql();
+    const rows = await sql`
+        UPDATE users
+        SET name = ${name},
+            mobile = ${nullIfEmpty(mobile)},
+            email = ${email},
+            username = CASE WHEN username IS NULL OR username = '' THEN ${email} ELSE username END,
+            password_hash = ${passwordHash},
+            needs_setup = FALSE,
+            invite_status = 'active',
+            last_login_at = NOW()
+        WHERE id = ${String(userId)} OR LOWER(COALESCE(email, '')) = LOWER(${email})
+        RETURNING *
+    `;
+    return rows[0] ? rowToUser(rows[0]) : null;
+}
+
+async function upsertInvitedUser({ email, name, role, invitedById }) {
+    const sql = getSql();
+    const cleanEmail = String(email || '').trim().toLowerCase();
+    const cleanRole = role === 'admin' ? 'admin' : 'co_admin';
+    const existing = await findUserByEmail(cleanEmail);
+
+    if (existing) {
+        const nextName = nullIfEmpty(name) || existing.name || cleanEmail.split('@')[0];
+        const rows = await sql`
+            UPDATE users
+            SET email = ${cleanEmail},
+                role = ${cleanRole},
+                name = ${nextName}
+            WHERE id = ${existing.id}
+            RETURNING *
+        `;
+        return { updated: true, user: rowToUser(rows[0]) };
+    }
+
+    const newId = `user-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    const displayName = nullIfEmpty(name) || cleanEmail.split('@')[0];
+    const rows = await sql`
+        INSERT INTO users (
+            id, username, email, name, mobile, role,
+            needs_setup, invite_status, invited_by, invited_at, is_active
+        ) VALUES (
+            ${newId}, ${cleanEmail}, ${cleanEmail}, ${displayName}, NULL, ${cleanRole},
+            TRUE, 'pending', ${nullIfEmpty(invitedById)}, NOW(), TRUE
+        )
+        RETURNING *
+    `;
+    return { updated: false, user: rowToUser(rows[0]) };
+}
+
+async function syncUsers(mergedUsers) {
+    const sql = getSql();
+    const list = Array.isArray(mergedUsers) ? mergedUsers : [];
+    const ids = list.map((u) => u.id);
+    const idSet = new Set(ids);
+
+    const USER_UPSERT_SQL = `
+        INSERT INTO users (
+            id, username, email, password_hash, name, mobile, role,
+            needs_setup, invite_status, invited_by, invited_at, is_active
+        ) VALUES (
+            $1, $2, $3, $4, $5, $6, $7,
+            $8, $9, $10, $11, TRUE
+        )
+        ON CONFLICT (id) DO UPDATE SET
+            username = EXCLUDED.username,
+            email = EXCLUDED.email,
+            password_hash = EXCLUDED.password_hash,
+            name = EXCLUDED.name,
+            mobile = EXCLUDED.mobile,
+            role = EXCLUDED.role,
+            needs_setup = EXCLUDED.needs_setup,
+            invite_status = EXCLUDED.invite_status,
+            invited_by = EXCLUDED.invited_by,
+            invited_at = EXCLUDED.invited_at,
+            is_active = TRUE
+    `;
+
+    const queries = [];
+    const inviteUpdates = [];
+    for (const u of list) {
+        const invitedBy = (u.invitedBy && idSet.has(u.invitedBy)) ? u.invitedBy : null;
+        queries.push(sql.query(USER_UPSERT_SQL, [
+            u.id,
+            u.username,
+            nullIfEmpty(u.email),
+            nullIfEmpty(u.passwordHash),
+            u.name,
+            nullIfEmpty(u.mobile),
+            u.role === 'admin' ? 'admin' : 'co_admin',
+            Boolean(u.needsSetup),
+            u.inviteStatus === 'pending' ? 'pending' : 'active',
+            null,
+            normalizeIsoTimestamp(u.invitedAt)
+        ]));
+        if (invitedBy) {
+            inviteUpdates.push(sql.query('UPDATE users SET invited_by = $2 WHERE id = $1', [u.id, invitedBy]));
+        }
+    }
+
+    for (const q of inviteUpdates) {
+        queries.push(q);
+    }
+
+    if (ids.length === 0) {
+        queries.push(sql.query('DELETE FROM users', []));
+    } else {
+        queries.push(sql.query('DELETE FROM users WHERE NOT (id = ANY($1::text[]))', [ids]));
+    }
+
+    await sql.transaction(queries);
+    return ids.length;
+}
+
+async function getSmsLogs() {
+    const sql = getSql();
+    const rows = await sql`
+        SELECT id, citizen_id, ward, recipient_name, mobile, message, status, sent_at
+        FROM sms_logs
+        ORDER BY sent_at DESC, id DESC
+        LIMIT 500
+    `;
+    return rows.map(rowToSmsLog);
+}
+
+async function insertSmsLogs(entries) {
+    const sql = getSql();
+    const list = Array.isArray(entries) ? entries : [];
+    if (list.length === 0) return 0;
+
+    const existingCitizenRows = await sql`SELECT id FROM citizens`;
+    const citizenIds = new Set(existingCitizenRows.map((r) => r.id));
+
+    const INSERT_SQL = `
+        INSERT INTO sms_logs (
+            id, citizen_id, ward, recipient_name, mobile, message, status, sent_at
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+    `;
+
+    const queries = list.map((entry) => sql.query(INSERT_SQL, [
+        entry.id,
+        (entry.citizenId && citizenIds.has(entry.citizenId)) ? entry.citizenId : null,
+        nullIfEmpty(entry.ward),
+        nullIfEmpty(entry.recipientName) || 'নাগরিক',
+        nullIfEmpty(entry.mobile) || '',
+        String(entry.message || ''),
+        nullIfEmpty(entry.status) || 'Sent',
+        normalizeIsoTimestamp(entry.timestamp) || new Date().toISOString()
+    ]));
+
+    await sql.transaction(queries);
+    return list.length;
+}
+
+function mapPgError(err) {
+    const code = err && err.code;
+    if (code === '23505') {
+        const detail = String((err && err.detail) || (err && err.message) || '');
+        if (detail.includes('nid')) {
+            return { status: 409, message: 'একই NID নম্বর দিয়ে ইতোমধ্যে একজন নাগরিক সংরক্ষিত আছেন।' };
+        }
+        if (detail.includes('voter_no')) {
+            return { status: 409, message: 'একই ভোটার নম্বর দিয়ে ইতোমধ্যে একজন ভোটার সংরক্ষিত আছেন।' };
+        }
+        if (detail.includes('smart_nid')) {
+            return { status: 409, message: 'একই স্মার্ট কার্ড নম্বর ইতোমধ্যে সংরক্ষিত আছে।' };
+        }
+        if (detail.includes('email') || detail.includes('username')) {
+            return { status: 409, message: 'এই ইমেইল বা ইউজারনেম ইতোমধ্যে ব্যবহৃত হয়েছে।' };
+        }
+        return { status: 409, message: 'ডুপ্লিকেট তথ্য পাওয়া গেছে। অনুগ্রহ করে NID/ভোটার নম্বর/ইমেইল যাচাই করুন।' };
+    }
+    if (code === '22007' || code === '22P02') {
+        return { status: 400, message: 'ভুল ডেটা ফরম্যাট (যেমন জন্ম তারিখ YYYY-MM-DD হতে হবে)।' };
+    }
+    return { status: 500, message: 'ডাটাবেসে তথ্য সংরক্ষণ বা পড়তে সমস্যা হয়েছে।' };
+}
+
+module.exports = {
+    isDatabaseEnabled,
+    nullIfEmpty,
+    safeInt,
+    safeDate,
+    formatDateOutput,
+    getCitizens,
+    getCitizenById,
+    getCitizenCount,
+    getPublicVoters,
+    findCitizenForLogin,
+    syncCitizens,
+    getUsers,
+    getUserCount,
+    findUserByIdentifier,
+    findUserByEmail,
+    findUserIdBySessionUsername,
+    updateUserPasswordHash,
+    updateUserLoginMeta,
+    completeUserSetup,
+    upsertInvitedUser,
+    syncUsers,
+    getSmsLogs,
+    insertSmsLogs,
+    mapPgError
+};
