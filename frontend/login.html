@@ -488,7 +488,8 @@
                     } else if (code === "auth/network-request-failed") {
                         showErrorMessage("নেটওয়ার্ক সমস্যার কারণে গুগল লগইন ব্যর্থ হয়েছে। আবার চেষ্টা করুন।");
                     } else {
-                        showErrorMessage(code ? `গুগল দিয়ে লগইন করা যায়নি (${code})।` : "গুগল দিয়ে লগইন করা যায়নি। অনুগ্রহ করে আবার চেষ্টা করুন।");
+                        const detail = code || (err && err.message ? err.message : "");
+                        showErrorMessage(detail ? `গুগল দিয়ে লগইন করা যায়নি (${detail})।` : "গুগল দিয়ে লগইন করা যায়নি। অনুগ্রহ করে আবার চেষ্টা করুন।");
                     }
                 } finally {
                     googleBtn.disabled = false;

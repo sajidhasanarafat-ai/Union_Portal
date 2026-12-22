@@ -83,7 +83,15 @@ export function handleFirestoreError(auth, error, operationType, path) {
 }
 
 export async function signInWithGooglePopup() {
-    const { auth, googleProvider } = await getFirebaseServices();
+    const res = await fetch("/firebase-applet-config.json", { credentials: "same-origin", cache: "no-cache" });
+    if (!res.ok) {
+        throw new Error("ফায়ারবেস কনফিগারেশন লোড করা যায়নি।");
+    }
+    const firebaseConfig = await res.json();
+    const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const googleProvider = new GoogleAuthProvider();
+    googleProvider.setCustomParameters({ prompt: "select_account" });
     const result = await signInWithPopup(auth, googleProvider);
     const idToken = await result.user.getIdToken();
     return {
