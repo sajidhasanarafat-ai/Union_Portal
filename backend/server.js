@@ -1199,6 +1199,45 @@ const server = http.createServer((req, res) => {
         return;
     }
 
+    // 6b. API: Approve all pending citizens at once (Admin only)
+    if (pathname === '/api/citizens/approve-all' && req.method === 'POST') {
+        if (!isAdmin) {
+            sendJson(res, 403, { error: "শুধুমাত্র অ্যাডমিন সব তথ্য অনুমোদন করতে পারবেন।" });
+            return;
+        }
+        if (!isSameOriginRequest(req)) {
+            sendJson(res, 403, { error: "অবৈধ রিকোয়েস্ট উৎস (Invalid Origin)" });
+            return;
+        }
+        if (db.isDatabaseEnabled()) {
+            db.findUserIdBySessionUsername(sessionUsername)
+                .catch(() => null)
+                .then((approvedById) => db.approveAllCitizens(approvedById))
+                .then((updatedCount) => sendJson(res, 200, { success: true, count: updatedCount }))
+                .catch((err) => sendDbError(res, err));
+            return;
+        }
+        readDataFile((err, existingData) => {
+            if (err) {
+                sendJson(res, 500, { error: "Database error" });
+                return;
+            }
+            let updatedCount = 0;
+            const nextData = existingData.map((c) => {
+                if (c.approved === false) {
+                    updatedCount++;
+                    return { ...c, approved: true };
+                }
+                return c;
+            });
+            writeDataFile(nextData, (wErr) => {
+                if (wErr) sendJson(res, 500, { error: "Database save error" });
+                else sendJson(res, 200, { success: true, count: updatedCount });
+            });
+        });
+        return;
+    }
+
     // 7. API: Save all citizens (Admin or Co-Admin/Staff)
     if (pathname === '/api/citizens' && req.method === 'POST') {
         if (!isPanelUser) {

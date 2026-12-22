@@ -261,7 +261,10 @@
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:19px;height:19px;flex-shrink:0;"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
                     <span id="pending-alert-text">অনুমোদনের জন্য নাগরিক তথ্য অপেক্ষমাণ রয়েছে।</span>
                 </div>
-                <button type="button" class="btn-secondary btn-small" onclick="filterByStatus('pending')">অপেক্ষমান দেখুন</button>
+                <div style="display:flex; gap:0.5rem; flex-wrap:wrap; flex-shrink:0;">
+                    <button type="button" class="btn-secondary btn-small" onclick="filterByStatus('pending')">অপেক্ষমান দেখুন</button>
+                    <button type="button" class="btn-primary btn-small" onclick="approveAllPendingCitizens()">সবগুলো অনুমোদন করুন</button>
+                </div>
             </div>
 
             <!-- Dedicated Ward + Gender + Name + Date of Birth Voter Search -->

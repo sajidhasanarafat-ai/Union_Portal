@@ -763,6 +763,19 @@ function mapPgError(err) {
     return { status: 500, message: 'ডাটাবেসে তথ্য সংরক্ষণ বা পড়তে সমস্যা হয়েছে।' };
 }
 
+async function approveAllCitizens(approvedById) {
+    const sql = getSql();
+    const rows = await sql`
+        UPDATE citizens
+        SET approved = TRUE,
+            approved_at = NOW(),
+            approved_by = COALESCE(${nullIfEmpty(approvedById)}, approved_by)
+        WHERE is_active = TRUE AND approved = FALSE
+        RETURNING id
+    `;
+    return rows.length;
+}
+
 module.exports = {
     isDatabaseEnabled,
     nullIfEmpty,
@@ -775,6 +788,7 @@ module.exports = {
     getPublicVoters,
     findCitizenForLogin,
     syncCitizens,
+    approveAllCitizens,
     getUsers,
     getUserCount,
     findUserByIdentifier,

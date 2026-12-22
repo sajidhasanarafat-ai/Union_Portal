@@ -1044,6 +1044,31 @@ export default {
             }
         }
 
+        // Approve all pending citizens POST (Admin only)
+        if (normalizedPath === '/api/citizens/approve-all' && method === 'POST') {
+            if (!isAdmin) return jsonResponse(request, { error: 'শুধুমাত্র অ্যাডমিন সব তথ্য অনুমোদন করতে পারবেন।' }, 403);
+            if (!isSameOriginRequest(request)) return jsonResponse(request, { error: 'অবৈধ রিকোয়েস্ট উৎস (Invalid Origin)' }, 403);
+            try {
+                const sql = getSql(env);
+                const inviterRows = sessionUsername
+                    ? await sql`SELECT id FROM users WHERE LOWER(username) = LOWER(${sessionUsername}) OR LOWER(COALESCE(email, '')) = LOWER(${sessionUsername}) LIMIT 1`
+                    : [];
+                const approvedById = inviterRows[0] ? inviterRows[0].id : null;
+                const rows = await sql`
+                    UPDATE citizens
+                    SET approved = TRUE,
+                        approved_at = NOW(),
+                        approved_by = COALESCE(${approvedById}, approved_by)
+                    WHERE is_active = TRUE AND approved = FALSE
+                    RETURNING id
+                `;
+                ctx.waitUntil(purgePublicCaches(url.origin));
+                return jsonResponse(request, { success: true, count: rows.length });
+            } catch (err) {
+                return errorResponse(request, err);
+            }
+        }
+
         // Save Citizens POST (Panel only)
         if (normalizedPath === '/api/citizens' && method === 'POST') {
             if (!isPanelUser) return jsonResponse(request, { error: 'অনাধিকার প্রবেশ নিষিদ্ধ (Access Denied)' }, 403);

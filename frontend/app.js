@@ -1704,6 +1704,47 @@ window.approveCitizen = function (id) {
     });
 };
 
+window.approveAllPendingCitizens = function () {
+    if (!isAdminRole()) {
+        showToast("শুধুমাত্র অ্যাডমিন সব তথ্য অনুমোদন করতে পারবেন!", "error");
+        return;
+    }
+    const pendingCount = state.citizens.filter(c => c.approved === false).length;
+    if (pendingCount === 0) {
+        showToast("অনুমোদনের জন্য কোনো অপেক্ষমাণ তথ্য নেই।", "info");
+        return;
+    }
+
+    showConfirmModal({
+        title: "সবগুলো তথ্য অনুমোদন করুন",
+        message: `অপেক্ষমাণ থাকা ${toBanglaNums(pendingCount)} জন নাগরিকের তথ্য একসাথে অনুমোদন করতে চান?`,
+        confirmText: "সবগুলো অনুমোদন করুন",
+        cancelText: "বাতিল",
+        isDanger: false,
+        onConfirm: async () => {
+            try {
+                const res = await fetch("/api/citizens/approve-all", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    credentials: "same-origin"
+                });
+                const data = await res.json();
+                if (!res.ok || !data.success) {
+                    showToast(data.error || "অনুমোদন করা যায়নি।", "error");
+                    return;
+                }
+                state.citizens.forEach(c => {
+                    c.approved = true;
+                });
+                renderDashboard();
+                showToast(`${toBanglaNums(data.count ?? pendingCount)} জন নাগরিকের তথ্য অনুমোদিত হয়েছে।`, "success");
+            } catch (e) {
+                showToast("সার্ভার সংযোগে সমস্যা হয়েছে।", "error");
+            }
+        }
+    });
+};
+
 // Quick View Modal
 window.viewProfile = function (id) {
     const citizen = state.citizens.find(c => c.id === id);
