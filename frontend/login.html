@@ -477,12 +477,18 @@
                     }
                 } catch (err) {
                     const code = err && err.code ? err.code : "";
-                    if (code === "auth/popup-closed-by-user") {
+                    if (code === "auth/popup-closed-by-user" || code === "auth/cancelled-popup-request") {
                         // user closed popup, keep quiet
                     } else if (code === "auth/popup-blocked") {
                         showErrorMessage("ব্রাউজার পপআপ ব্লক করেছে। পপআপ অনুমতি দিয়ে আবার চেষ্টা করুন।");
+                    } else if (code === "auth/unauthorized-domain") {
+                        showErrorMessage(`এই ডোমেইনটি (${window.location.hostname}) Firebase Authorized Domains-এ যোগ করা নেই। Firebase Console → Authentication → Settings → Authorized domains-এ গিয়ে যোগ করুন।`);
+                    } else if (code === "auth/operation-not-allowed") {
+                        showErrorMessage("Firebase Authentication-এ Google Sign-In চালু করা হয়নি।");
+                    } else if (code === "auth/network-request-failed") {
+                        showErrorMessage("নেটওয়ার্ক সমস্যার কারণে গুগল লগইন ব্যর্থ হয়েছে। আবার চেষ্টা করুন।");
                     } else {
-                        showErrorMessage("গুগল দিয়ে লগইন করা যায়নি। অনুগ্রহ করে আবার চেষ্টা করুন।");
+                        showErrorMessage(code ? `গুগল দিয়ে লগইন করা যায়নি (${code})।` : "গুগল দিয়ে লগইন করা যায়নি। অনুগ্রহ করে আবার চেষ্টা করুন।");
                     }
                 } finally {
                     googleBtn.disabled = false;

@@ -35,12 +35,16 @@ export async function getFirebaseServices() {
             const firebaseConfig = await res.json();
             const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
             const auth = getAuth(app);
-            const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
+            const db = firebaseConfig.firestoreDatabaseId
+                ? getFirestore(app, firebaseConfig.firestoreDatabaseId)
+                : getFirestore(app);
             const googleProvider = new GoogleAuthProvider();
             googleProvider.setCustomParameters({ prompt: "select_account" });
 
             cached = { app, auth, db, googleProvider, config: firebaseConfig };
-            testConnection(db);
+            if (firebaseConfig.firestoreDatabaseId) {
+                testConnection(db);
+            }
             return cached;
         })();
     }
