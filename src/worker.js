@@ -1,0 +1,1160 @@
+import { neon } from '@neondatabase/serverless';
+import { createHmac, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
+import { PROTECTED_PAGES, PUBLIC_FIREBASE_CONFIG } from './protected-pages.js';
+
+const EPHEMERAL_SECRET = randomBytes(32).toString('hex');
+
+const LEGACY_REDIRECTS = {
+    '/index.html': '/',
+    '/login.html': '/login',
+    '/frontend/login.html': '/login',
+    '/admin_login.html': '/login',
+    '/frontend/admin_login.html': '/login',
+    '/dashboard.html': '/dashboard',
+    '/frontend/dashboard.html': '/dashboard',
+    '/citizen_list.html': '/citizens',
+    '/frontend/citizen_list.html': '/citizens',
+    '/send_sms.html': '/sms',
+    '/frontend/send_sms.html': '/sms',
+    '/admin_profile.html': '/admin',
+    '/frontend/admin_profile.html': '/admin',
+    '/profile.html': '/profile',
+    '/frontend/profile.html': '/profile'
+};
+
+const KNOWN_CITIZEN_KEYS = new Set([
+    'id', 'areaId', 'importBatchId',
+    'serialNo', 'voterAreaCode', 'voterAreaName',
+    'voterNo', 'nid', 'smartNid', 'birthReg', 'passportNo', 'tinNo',
+    'nameBn', 'nameEn', 'fatherName', 'motherName', 'spouseName',
+    'dob', 'birthPlace', 'gender', 'religion', 'bloodGroup',
+    'nationality', 'education', 'occupation', 'maritalStatus', 'disabilityStatus',
+    'mobile', 'altMobile', 'email',
+    'division', 'district', 'upazila', 'unionName', 'postOffice', 'postcode',
+    'ward', 'village', 'holding', 'address', 'permanentAddress',
+    'familyHead', 'familyMembersCount', 'socialWelfare', 'allowanceCardNo',
+    'photoUrl', 'photoKey', 'nidFrontUrl', 'nidFrontKey', 'nidBackUrl', 'nidBackKey',
+    'birthCertUrl', 'birthCertKey', 'signatureUrl', 'signatureKey',
+    'notes', 'extraData', 'sourceType', 'approved', 'approvedBy', 'approvedAt',
+    'isActive', 'createdAt', 'updatedAt'
+]);
+
+function getSessionSecret(env) {
+    return (env && env.SESSION_SECRET && String(env.SESSION_SECRET).trim()) || EPHEMERAL_SECRET;
+}
+
+function getSql(env) {
+    const url = env && env.DATABASE_URL ? String(env.DATABASE_URL).trim() : '';
+    if (!url) {
+        const err = new Error('DATABASE_URL is not configured');
+        err.code = 'MISSING_DATABASE_URL';
+        throw err;
+    }
+    return neon(url);
+}
+
+function nullIfEmpty(value) {
+    if (value === undefined || value === null) return null;
+    const str = String(value).trim();
+    return str.length > 0 ? str : null;
+}
+
+function toAsciiDigits(str) {
+    const bn = '০১২৩৪৫৬৭৮৯';
+    return String(str).replace(/[০-৯]/g, (d) => String(bn.indexOf(d)));
+}
+
+function safeInt(value) {
+    if (value === undefined || value === null || value === '') return null;
+    const cleaned = toAsciiDigits(String(value).trim());
+    if (!/^-?\d+$/.test(cleaned)) return null;
+    const parsed = parseInt(cleaned, 10);
+    return Number.isFinite(parsed) ? parsed : null;
+}
+
+function safeDate(value) {
+    if (!value) return null;
+    if (value instanceof Date) {
+        return Number.isNaN(value.getTime()) ? null : value.toISOString().slice(0, 10);
+    }
+    const str = toAsciiDigits(String(value).trim());
+    if (!str) return null;
+    const isoMatch = str.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (isoMatch) {
+        const [, y, m, d] = isoMatch;
+        const dt = new Date(`${y}-${m}-${d}T00:00:00Z`);
+        if (!Number.isNaN(dt.getTime()) && dt.getUTCFullYear() === Number(y) && (dt.getUTCMonth() + 1) === Number(m) && dt.getUTCDate() === Number(d)) {
+            return `${y}-${m}-${d}`;
+        }
+        return null;
+    }
+    const dmyMatch = str.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/);
+    if (dmyMatch) {
+        const [, d, m, y] = dmyMatch;
+        const mm = m.padStart(2, '0');
+        const dd = d.padStart(2, '0');
+        const dt = new Date(`${y}-${mm}-${dd}T00:00:00Z`);
+        if (!Number.isNaN(dt.getTime()) && dt.getUTCFullYear() === Number(y) && (dt.getUTCMonth() + 1) === Number(mm) && dt.getUTCDate() === Number(dd)) {
+            return `${y}-${mm}-${dd}`;
+        }
+        return null;
+    }
+    return null;
+}
+
+function formatDateOutput(value) {
+    if (!value) return '';
+    if (value instanceof Date) {
+        return Number.isNaN(value.getTime()) ? '' : value.toISOString().slice(0, 10);
+    }
+    const str = String(value);
+    const match = str.match(/^(\d{4}-\d{2}-\d{2})/);
+    return match ? match[1] : str;
+}
+
+function normalizeIsoTimestamp(value) {
+    if (!value) return null;
+    const dt = new Date(value);
+    return Number.isNaN(dt.getTime()) ? null : dt.toISOString();
+}
+
+function hashPassword(password) {
+    const salt = randomBytes(16).toString('hex');
+    const derived = scryptSync(String(password), salt, 64).toString('hex');
+    return `scrypt:${salt}:${derived}`;
+}
+
+function verifyPassword(password, userRecord) {
+    const candidate = String(password || '');
+    if (!candidate || !userRecord) return false;
+    if (userRecord.passwordHash && userRecord.passwordHash.startsWith('scrypt:')) {
+        const parts = userRecord.passwordHash.split(':');
+        if (parts.length !== 3) return false;
+        const [, salt, storedHex] = parts;
+        const derivedBuf = scryptSync(candidate, salt, 64);
+        const storedBuf = Buffer.from(storedHex, 'hex');
+        if (derivedBuf.length !== storedBuf.length) return false;
+        return timingSafeEqual(derivedBuf, storedBuf);
+    }
+    if (userRecord.password && typeof userRecord.password === 'string' && userRecord.password.length > 0) {
+        const a = Buffer.from(candidate, 'utf8');
+        const b = Buffer.from(userRecord.password, 'utf8');
+        if (a.length !== b.length) return false;
+        return timingSafeEqual(a, b);
+    }
+    return false;
+}
+
+function signSetupToken(payload, secret) {
+    const body = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
+    const sig = createHmac('sha256', secret).update(body).digest('base64url');
+    return `${body}.${sig}`;
+}
+
+function verifySetupToken(token, secret) {
+    if (!token || typeof token !== 'string') return null;
+    const dot = token.indexOf('.');
+    if (dot <= 0) return null;
+    const body = token.slice(0, dot);
+    const sig = token.slice(dot + 1);
+    const expected = createHmac('sha256', secret).update(body).digest('base64url');
+    const a = Buffer.from(sig, 'utf8');
+    const b = Buffer.from(expected, 'utf8');
+    if (a.length !== b.length || !timingSafeEqual(a, b)) return null;
+    try {
+        const data = JSON.parse(Buffer.from(body, 'base64url').toString('utf8'));
+        if (!data || !data.exp || Date.now() > data.exp) return null;
+        return data;
+    } catch {
+        return null;
+    }
+}
+
+async function verifyFirebaseIdToken(idToken, apiKey) {
+    const resp = await fetch(
+        `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(apiKey)}`,
+        {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ idToken })
+        }
+    );
+    const data = await resp.json();
+    if (!resp.ok || !data.users || !data.users[0]) {
+        throw new Error((data.error && data.error.message) || 'INVALID_ID_TOKEN');
+    }
+    return data.users[0];
+}
+
+function parseCookies(cookieHeader) {
+    const list = {};
+    if (!cookieHeader) return list;
+    for (const cookie of cookieHeader.split(';')) {
+        const idx = cookie.indexOf('=');
+        if (idx <= 0) continue;
+        const name = cookie.slice(0, idx).trim();
+        const val = cookie.slice(idx + 1);
+        try {
+            list[name] = decodeURIComponent(val);
+        } catch {
+            list[name] = val;
+        }
+    }
+    return list;
+}
+
+function isSameOriginRequest(request) {
+    const origin = request.headers.get('Origin');
+    if (!origin) return true;
+    try {
+        return new URL(origin).host.toLowerCase() === new URL(request.url).host.toLowerCase();
+    } catch {
+        return false;
+    }
+}
+
+function getCookieAttrs(request, persistent = true) {
+    const isHttps = new URL(request.url).protocol === 'https:';
+    const maxAge = persistent ? '; Max-Age=2592000' : '';
+    return isHttps
+        ? `Path=/; HttpOnly; SameSite=Lax; Secure${maxAge}`
+        : `Path=/; HttpOnly; SameSite=Lax${maxAge}`;
+}
+
+function buildCorsHeaders(request) {
+    const headers = new Headers();
+    const origin = request.headers.get('Origin');
+    if (origin && isSameOriginRequest(request)) {
+        headers.set('Access-Control-Allow-Origin', origin);
+        headers.set('Access-Control-Allow-Credentials', 'true');
+        headers.set('Vary', 'Origin');
+    }
+    headers.set('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+    headers.set('Access-Control-Allow-Headers', 'Content-Type, x-session-role');
+    return headers;
+}
+
+function jsonResponse(request, data, status = 200, extraHeaders = {}, cookies = []) {
+    const headers = buildCorsHeaders(request);
+    headers.set('Content-Type', 'application/json; charset=utf-8');
+    for (const [k, v] of Object.entries(extraHeaders)) {
+        headers.set(k, v);
+    }
+    for (const c of cookies) {
+        headers.append('Set-Cookie', c);
+    }
+    return new Response(JSON.stringify(data), { status, headers });
+}
+
+function errorResponse(request, err) {
+    if (err && err.code === 'MISSING_DATABASE_URL') {
+        return jsonResponse(request, { error: 'Cloudflare ভ্যারিয়েবলে DATABASE_URL সেট করা হয়নি।' }, 503);
+    }
+    if (err && err.code === '23505') {
+        const detail = String(err.detail || err.message || '');
+        if (detail.includes('nid')) return jsonResponse(request, { error: 'একই NID নম্বর দিয়ে ইতোমধ্যে একজন নাগরিক সংরক্ষিত আছেন।' }, 409);
+        if (detail.includes('voter_no')) return jsonResponse(request, { error: 'একই ভোটার নম্বর দিয়ে ইতোমধ্যে একজন ভোটার সংরক্ষিত আছেন।' }, 409);
+        if (detail.includes('smart_nid')) return jsonResponse(request, { error: 'একই স্মার্ট কার্ড নম্বর ইতোমধ্যে সংরক্ষিত আছে।' }, 409);
+        if (detail.includes('email') || detail.includes('username')) return jsonResponse(request, { error: 'এই ইমেইল বা ইউজারনেম ইতোমধ্যে ব্যবহৃত হয়েছে।' }, 409);
+        return jsonResponse(request, { error: 'ডুপ্লিকেট তথ্য পাওয়া গেছে। NID/ভোটার নম্বর/ইমেইল যাচাই করুন।' }, 409);
+    }
+    if (err && (err.code === '22007' || err.code === '22P02')) {
+        return jsonResponse(request, { error: 'ভুল ডেটা ফরম্যাট (যেমন জন্ম তারিখ YYYY-MM-DD হতে হবে)।' }, 400);
+    }
+    console.error('Worker DB error:', err && err.code, err && err.message);
+    return jsonResponse(request, { error: 'ডাটাবেসে তথ্য সংরক্ষণ বা পড়তে সমস্যা হয়েছে।' }, 500);
+}
+
+function sanitizeUserForClient(u) {
+    const role = u.role === 'admin' ? 'admin' : 'co_admin';
+    const hasPassword = Boolean((u.passwordHash && u.passwordHash.startsWith('scrypt:')) || (u.password && String(u.password).length > 0));
+    return {
+        id: u.id,
+        username: u.username || u.email || '',
+        email: u.email || '',
+        name: u.name || u.username || u.email || '',
+        mobile: u.mobile || '',
+        role,
+        hasPassword,
+        needsSetup: Boolean(u.needsSetup),
+        inviteStatus: u.inviteStatus || (u.needsSetup ? 'pending' : 'active'),
+        invitedAt: u.invitedAt || null,
+        activatedAt: u.activatedAt || null
+    };
+}
+
+function rowToUser(row) {
+    return {
+        id: row.id,
+        username: row.username || '',
+        email: row.email || '',
+        passwordHash: row.password_hash || '',
+        name: row.name || '',
+        role: row.role === 'admin' ? 'admin' : 'co_admin',
+        mobile: row.mobile || '',
+        photoUrl: row.photo_url || '',
+        firebaseUid: row.firebase_uid || '',
+        inviteStatus: row.invite_status || (row.needs_setup ? 'pending' : 'active'),
+        needsSetup: Boolean(row.needs_setup),
+        invitedBy: row.invited_by || null,
+        invitedAt: row.invited_at ? new Date(row.invited_at).toISOString() : null,
+        activatedAt: (!row.needs_setup && row.updated_at) ? new Date(row.updated_at).toISOString() : null
+    };
+}
+
+function rowToCitizen(row, includeAuthSecrets = false) {
+    const extra = (row.extra_data && typeof row.extra_data === 'object') ? row.extra_data : {};
+    const citizen = {
+        id: row.id,
+        areaId: row.area_id ?? undefined,
+        importBatchId: row.import_batch_id ?? undefined,
+        serialNo: row.serial_no || '',
+        voterAreaCode: row.voter_area_code || '',
+        voterAreaName: row.voter_area_name || '',
+        voterNo: row.voter_no || '',
+        nid: row.nid || '',
+        smartNid: row.smart_nid || '',
+        birthReg: row.birth_reg || '',
+        passportNo: row.passport_no || '',
+        tinNo: row.tin_no || '',
+        nameBn: row.name_bn || '',
+        nameEn: row.name_en || '',
+        fatherName: row.father_name || '',
+        motherName: row.mother_name || '',
+        spouseName: row.spouse_name || '',
+        dob: formatDateOutput(row.dob),
+        birthPlace: row.birth_place || '',
+        gender: row.gender || '',
+        religion: row.religion || '',
+        bloodGroup: row.blood_group || '',
+        nationality: row.nationality || 'বাংলাদেশী',
+        education: row.education || '',
+        occupation: row.occupation || '',
+        maritalStatus: row.marital_status || '',
+        disabilityStatus: row.disability_status || 'None',
+        mobile: row.mobile || '',
+        altMobile: row.alt_mobile || '',
+        email: row.email || '',
+        division: row.division || '',
+        district: row.district || '',
+        upazila: row.upazila || '',
+        unionName: row.union_name || '',
+        postOffice: row.post_office || '',
+        postcode: row.postcode || '',
+        ward: row.ward || '',
+        village: row.village || '',
+        holding: row.holding || '',
+        address: row.address || '',
+        permanentAddress: row.permanent_address || '',
+        familyHead: row.family_head || '',
+        familyMembersCount: row.family_members_count ?? '',
+        socialWelfare: row.social_welfare || 'None',
+        allowanceCardNo: row.allowance_card_no || '',
+        photoUrl: row.photo_url || '',
+        nidFrontUrl: row.nid_front_url || '',
+        nidBackUrl: row.nid_back_url || '',
+        birthCertUrl: row.birth_cert_url || '',
+        signatureUrl: row.signature_url || '',
+        notes: row.notes || '',
+        sourceType: row.source_type || 'manual',
+        approved: Boolean(row.approved)
+    };
+    for (const [k, v] of Object.entries(extra)) {
+        if (!includeAuthSecrets && (k === 'password' || k === 'passwordHash')) continue;
+        if (citizen[k] === undefined) citizen[k] = v;
+    }
+    return citizen;
+}
+
+const CITIZEN_UPSERT_SQL = `
+    INSERT INTO citizens (
+        id, area_id, import_batch_id,
+        serial_no, voter_area_code, voter_area_name,
+        voter_no, nid, smart_nid, birth_reg, passport_no, tin_no,
+        name_bn, name_en, father_name, mother_name, spouse_name,
+        dob, birth_place, gender, religion, blood_group,
+        nationality, education, occupation, marital_status, disability_status,
+        mobile, alt_mobile, email,
+        division, district, upazila, union_name, post_office, postcode,
+        ward, village, holding, address, permanent_address,
+        family_head, family_members_count, social_welfare, allowance_card_no,
+        photo_url, photo_key, nid_front_url, nid_front_key, nid_back_url, nid_back_key,
+        birth_cert_url, birth_cert_key, signature_url, signature_key,
+        notes, extra_data, source_type, approved, is_active
+    ) VALUES (
+        $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12,
+        $13, $14, $15, $16, $17, $18, $19, $20, $21, $22,
+        $23, $24, $25, $26, $27, $28, $29, $30, $31, $32, $33, $34, $35, $36,
+        $37, $38, $39, $40, $41, $42, $43, $44, $45,
+        $46, $47, $48, $49, $50, $51, $52, $53, $54, $55,
+        $56, $57::jsonb, $58, $59, TRUE
+    )
+    ON CONFLICT (id) DO UPDATE SET
+        area_id = COALESCE(EXCLUDED.area_id, citizens.area_id),
+        import_batch_id = COALESCE(EXCLUDED.import_batch_id, citizens.import_batch_id),
+        serial_no = EXCLUDED.serial_no,
+        voter_area_code = EXCLUDED.voter_area_code,
+        voter_area_name = EXCLUDED.voter_area_name,
+        voter_no = EXCLUDED.voter_no,
+        nid = EXCLUDED.nid,
+        smart_nid = EXCLUDED.smart_nid,
+        birth_reg = EXCLUDED.birth_reg,
+        passport_no = EXCLUDED.passport_no,
+        tin_no = EXCLUDED.tin_no,
+        name_bn = EXCLUDED.name_bn,
+        name_en = EXCLUDED.name_en,
+        father_name = EXCLUDED.father_name,
+        mother_name = EXCLUDED.mother_name,
+        spouse_name = EXCLUDED.spouse_name,
+        dob = EXCLUDED.dob,
+        birth_place = EXCLUDED.birth_place,
+        gender = EXCLUDED.gender,
+        religion = EXCLUDED.religion,
+        blood_group = EXCLUDED.blood_group,
+        nationality = EXCLUDED.nationality,
+        education = EXCLUDED.education,
+        occupation = EXCLUDED.occupation,
+        marital_status = EXCLUDED.marital_status,
+        disability_status = EXCLUDED.disability_status,
+        mobile = EXCLUDED.mobile,
+        alt_mobile = EXCLUDED.alt_mobile,
+        email = EXCLUDED.email,
+        division = EXCLUDED.division,
+        district = EXCLUDED.district,
+        upazila = EXCLUDED.upazila,
+        union_name = EXCLUDED.union_name,
+        post_office = EXCLUDED.post_office,
+        postcode = EXCLUDED.postcode,
+        ward = EXCLUDED.ward,
+        village = EXCLUDED.village,
+        holding = EXCLUDED.holding,
+        address = EXCLUDED.address,
+        permanent_address = EXCLUDED.permanent_address,
+        family_head = EXCLUDED.family_head,
+        family_members_count = EXCLUDED.family_members_count,
+        social_welfare = EXCLUDED.social_welfare,
+        allowance_card_no = EXCLUDED.allowance_card_no,
+        photo_url = EXCLUDED.photo_url,
+        photo_key = COALESCE(EXCLUDED.photo_key, citizens.photo_key),
+        nid_front_url = EXCLUDED.nid_front_url,
+        nid_front_key = COALESCE(EXCLUDED.nid_front_key, citizens.nid_front_key),
+        nid_back_url = EXCLUDED.nid_back_url,
+        nid_back_key = COALESCE(EXCLUDED.nid_back_key, citizens.nid_back_key),
+        birth_cert_url = EXCLUDED.birth_cert_url,
+        birth_cert_key = COALESCE(EXCLUDED.birth_cert_key, citizens.birth_cert_key),
+        signature_url = EXCLUDED.signature_url,
+        signature_key = COALESCE(EXCLUDED.signature_key, citizens.signature_key),
+        notes = EXCLUDED.notes,
+        extra_data = EXCLUDED.extra_data,
+        source_type = EXCLUDED.source_type,
+        approved = EXCLUDED.approved,
+        is_active = TRUE
+`;
+
+function buildCitizenParams(c, existingExtra = {}) {
+    const id = nullIfEmpty(c.id) || `citizen-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    const extra = { ...(existingExtra && typeof existingExtra === 'object' ? existingExtra : {}) };
+    if (c.extraData && typeof c.extraData === 'object') Object.assign(extra, c.extraData);
+    for (const [k, v] of Object.entries(c)) {
+        if (!KNOWN_CITIZEN_KEYS.has(k) && v !== undefined) extra[k] = v;
+    }
+    const validSource = (c.sourceType === 'pdf_import' || c.sourceType === 'online_form') ? c.sourceType : 'manual';
+    const nameBn = nullIfEmpty(c.nameBn) || nullIfEmpty(c.nameEn) || 'নাম নেই';
+    return [
+        id, safeInt(c.areaId), nullIfEmpty(c.importBatchId),
+        nullIfEmpty(c.serialNo), nullIfEmpty(c.voterAreaCode), nullIfEmpty(c.voterAreaName),
+        nullIfEmpty(c.voterNo), nullIfEmpty(c.nid), nullIfEmpty(c.smartNid), nullIfEmpty(c.birthReg),
+        nullIfEmpty(c.passportNo), nullIfEmpty(c.tinNo),
+        nameBn, nullIfEmpty(c.nameEn), nullIfEmpty(c.fatherName), nullIfEmpty(c.motherName), nullIfEmpty(c.spouseName),
+        safeDate(c.dob), nullIfEmpty(c.birthPlace), nullIfEmpty(c.gender), nullIfEmpty(c.religion), nullIfEmpty(c.bloodGroup),
+        nullIfEmpty(c.nationality) || 'বাংলাদেশী', nullIfEmpty(c.education), nullIfEmpty(c.occupation),
+        nullIfEmpty(c.maritalStatus), nullIfEmpty(c.disabilityStatus) || 'None',
+        nullIfEmpty(c.mobile), nullIfEmpty(c.altMobile), nullIfEmpty(c.email),
+        nullIfEmpty(c.division), nullIfEmpty(c.district), nullIfEmpty(c.upazila), nullIfEmpty(c.unionName),
+        nullIfEmpty(c.postOffice), nullIfEmpty(c.postcode), nullIfEmpty(c.ward), nullIfEmpty(c.village),
+        nullIfEmpty(c.holding), nullIfEmpty(c.address), nullIfEmpty(c.permanentAddress),
+        nullIfEmpty(c.familyHead), safeInt(c.familyMembersCount), nullIfEmpty(c.socialWelfare) || 'None',
+        nullIfEmpty(c.allowanceCardNo),
+        nullIfEmpty(c.photoUrl), nullIfEmpty(c.photoKey),
+        nullIfEmpty(c.nidFrontUrl), nullIfEmpty(c.nidFrontKey),
+        nullIfEmpty(c.nidBackUrl), nullIfEmpty(c.nidBackKey),
+        nullIfEmpty(c.birthCertUrl), nullIfEmpty(c.birthCertKey),
+        nullIfEmpty(c.signatureUrl), nullIfEmpty(c.signatureKey),
+        nullIfEmpty(c.notes), JSON.stringify(extra), validSource, Boolean(c.approved)
+    ];
+}
+
+function panelSessionCookies(request, { role, name, username, citizenId }) {
+    const cookieAttrs = getCookieAttrs(request, true);
+    const clearAttrs = `${getCookieAttrs(request, false)}; Max-Age=0`;
+    return [
+        `session_role=${encodeURIComponent(role)}; ${cookieAttrs}`,
+        `session_name=${encodeURIComponent(name)}; ${cookieAttrs}`,
+        `session_username=${encodeURIComponent(username || '')}; ${cookieAttrs}`,
+        `pending_setup=; ${clearAttrs}`,
+        citizenId
+            ? `session_citizen_id=${encodeURIComponent(citizenId)}; ${cookieAttrs}`
+            : `session_citizen_id=; ${clearAttrs}`
+    ];
+}
+
+async function purgePublicCaches(origin) {
+    try {
+        const cache = caches.default;
+        await Promise.all([
+            cache.delete(new Request(`${origin}/api/stats`)),
+            cache.delete(new Request(`${origin}/api/public/voters`))
+        ]);
+    } catch {
+        // Ignore cache API errors
+    }
+}
+
+export default {
+    async fetch(request, env, ctx) {
+        const url = new URL(request.url);
+        const pathname = url.pathname;
+        const normalizedPath = pathname.length > 1 && pathname.endsWith('/') ? pathname.slice(0, -1) : pathname;
+        const method = request.method.toUpperCase();
+
+        if (method === 'OPTIONS') {
+            return new Response(null, { status: 204, headers: buildCorsHeaders(request) });
+        }
+
+        // Legacy .html redirects
+        if (Object.prototype.hasOwnProperty.call(LEGACY_REDIRECTS, pathname)) {
+            return Response.redirect(`${url.origin}${LEGACY_REDIRECTS[pathname]}${url.search}`, 301);
+        }
+
+        const cookies = parseCookies(request.headers.get('Cookie'));
+        const sessionRole = cookies.session_role || request.headers.get('x-session-role') || '';
+        const sessionCitizenId = cookies.session_citizen_id || '';
+        const sessionName = cookies.session_name || '';
+        const sessionUsername = cookies.session_username || '';
+        const isAdmin = sessionRole === 'admin';
+        const isCoAdmin = sessionRole === 'co_admin' || sessionRole === 'staff';
+        const isPanelUser = isAdmin || isCoAdmin;
+
+        // Public Firebase Web Config
+        if (normalizedPath === '/firebase-applet-config.json' && method === 'GET') {
+            if (!PUBLIC_FIREBASE_CONFIG) {
+                return jsonResponse(request, { error: 'Firebase config not found' }, 404);
+            }
+            return jsonResponse(request, PUBLIC_FIREBASE_CONFIG, 200, { 'Cache-Control': 'public, max-age=3600' });
+        }
+
+        // Protected Panel & Profile HTML Pages (never stored in public ./dist)
+        if (method === 'GET' && Object.prototype.hasOwnProperty.call(PROTECTED_PAGES, normalizedPath)) {
+            if (normalizedPath === '/profile') {
+                if (!sessionRole) {
+                    return Response.redirect(`${url.origin}/login`, 302);
+                }
+                return new Response(PROTECTED_PAGES['/profile'], {
+                    status: 200,
+                    headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' }
+                });
+            }
+            if (!isPanelUser) {
+                return Response.redirect(`${url.origin}/login`, 302);
+            }
+            if (normalizedPath === '/admin' && !isAdmin) {
+                return new Response('<h1>অনাধিকার প্রবেশ নিষিদ্ধ</h1><p>শুধুমাত্র অ্যাডমিন এই পেজটি অ্যাক্সেস করতে পারেন।</p>', {
+                    status: 403,
+                    headers: { 'Content-Type': 'text/html; charset=utf-8' }
+                });
+            }
+            return new Response(PROTECTED_PAGES[normalizedPath], {
+                status: 200,
+                headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' }
+            });
+        }
+
+        // Public cached endpoints (keeps Neon free tier safe during 1-day traffic spikes)
+        if (normalizedPath === '/api/stats' && method === 'GET') {
+            const cacheKey = new Request(`${url.origin}/api/stats`);
+            const cache = caches.default;
+            const cached = await cache.match(cacheKey);
+            if (cached) return cached;
+            try {
+                const sql = getSql(env);
+                const rows = await sql`SELECT COUNT(*)::int AS count FROM citizens WHERE is_active = TRUE`;
+                const resp = jsonResponse(request, { count: (rows[0] && rows[0].count) || 0 }, 200, {
+                    'Cache-Control': 'public, max-age=60, s-maxage=300'
+                });
+                ctx.waitUntil(cache.put(cacheKey, resp.clone()));
+                return resp;
+            } catch (err) {
+                return errorResponse(request, err);
+            }
+        }
+
+        if (normalizedPath === '/api/public/voters' && method === 'GET') {
+            const cacheKey = new Request(`${url.origin}/api/public/voters`);
+            const cache = caches.default;
+            const cached = await cache.match(cacheKey);
+            if (cached) return cached;
+            try {
+                const sql = getSql(env);
+                const rows = await sql`
+                    SELECT id, serial_no, voter_no, voter_area_code, voter_area_name,
+                           ward, gender, name_bn, name_en, father_name, mother_name,
+                           occupation, dob, address, village
+                    FROM citizens
+                    WHERE is_active = TRUE AND approved = TRUE
+                    ORDER BY created_at DESC, id ASC
+                `;
+                const publicList = rows.map((r) => ({
+                    id: r.id || '',
+                    serialNo: r.serial_no || '',
+                    voterNo: r.voter_no || '',
+                    voterAreaCode: r.voter_area_code || '',
+                    voterAreaName: r.voter_area_name || '',
+                    ward: r.ward || '',
+                    gender: r.gender || '',
+                    nameBn: r.name_bn || '',
+                    nameEn: r.name_en || '',
+                    fatherName: r.father_name || '',
+                    motherName: r.mother_name || '',
+                    occupation: r.occupation || '',
+                    dob: formatDateOutput(r.dob),
+                    address: r.address || '',
+                    village: r.village || '',
+                    approved: true
+                }));
+                const resp = jsonResponse(request, publicList, 200, {
+                    'Cache-Control': 'public, max-age=60, s-maxage=300'
+                });
+                ctx.waitUntil(cache.put(cacheKey, resp.clone()));
+                return resp;
+            } catch (err) {
+                return errorResponse(request, err);
+            }
+        }
+
+        // Session info
+        if (normalizedPath === '/api/me' && method === 'GET') {
+            if (!sessionRole) {
+                return jsonResponse(request, { authenticated: false, role: null, name: null, username: null, citizenId: null });
+            }
+            const normalizedRole = isAdmin ? 'admin' : (isCoAdmin ? 'co_admin' : 'citizen');
+            return jsonResponse(request, {
+                authenticated: true,
+                role: normalizedRole,
+                name: sessionName || (isAdmin ? 'ইউনিয়ন সচিব' : (isCoAdmin ? 'কো-অ্যাডমিন' : 'নাগরিক')),
+                username: sessionUsername || '',
+                citizenId: sessionCitizenId || null
+            });
+        }
+
+        // Logout
+        if (normalizedPath === '/api/logout' || normalizedPath === '/api/admin/logout' || normalizedPath === '/api/citizen/logout') {
+            const clearAttrs = `${getCookieAttrs(request, false)}; Max-Age=0`;
+            return jsonResponse(request, { success: true }, 200, {}, [
+                `session_role=; ${clearAttrs}`,
+                `session_name=; ${clearAttrs}`,
+                `session_username=; ${clearAttrs}`,
+                `session_citizen_id=; ${clearAttrs}`,
+                `pending_setup=; ${clearAttrs}`
+            ]);
+        }
+
+        // Unified Login
+        if ((normalizedPath === '/api/login' || normalizedPath === '/api/citizen/login' || normalizedPath === '/api/admin/login') && method === 'POST') {
+            if (!isSameOriginRequest(request)) {
+                return jsonResponse(request, { error: 'অবৈধ রিকোয়েস্ট উৎস (Invalid Origin)' }, 403);
+            }
+            try {
+                const payload = await request.json();
+                const identifier = String(payload.identifier || payload.username || payload.mobile || '').trim();
+                const credential = String(payload.credential || payload.password || '').trim();
+                if (!identifier || !credential) {
+                    return jsonResponse(request, { error: 'লগইন তথ্য ও পাসওয়ার্ড/পরিচয় নম্বর উভয়ই দিন।' }, 400);
+                }
+
+                const sql = getSql(env);
+                const userRows = await sql`
+                    SELECT * FROM users
+                    WHERE is_active = TRUE
+                      AND (LOWER(username) = LOWER(${identifier}) OR LOWER(COALESCE(email, '')) = LOWER(${identifier}) OR mobile = ${identifier})
+                    LIMIT 1
+                `;
+                if (userRows[0]) {
+                    const matchedUser = rowToUser(userRows[0]);
+                    if (matchedUser.needsSetup) {
+                        return jsonResponse(request, { error: "প্রথমে 'Continue with Google' দিয়ে যাচাই করে আপনার নাম ও পাসওয়ার্ড সেটআপ করুন।" }, 403);
+                    }
+                    if (verifyPassword(credential, matchedUser)) {
+                        const role = matchedUser.role === 'admin' ? 'admin' : 'co_admin';
+                        const displayName = matchedUser.name || matchedUser.username || matchedUser.email;
+                        const displayUsername = matchedUser.username || matchedUser.email || '';
+                        ctx.waitUntil(sql`UPDATE users SET last_login_at = NOW() WHERE id = ${matchedUser.id}`.catch(() => {}));
+                        return jsonResponse(request, {
+                            success: true,
+                            accountType: 'panel',
+                            role,
+                            name: displayName,
+                            username: displayUsername,
+                            redirect: '/dashboard'
+                        }, 200, {}, panelSessionCookies(request, { role, name: displayName, username: displayUsername, citizenId: null }));
+                    }
+                }
+
+                const cRows = await sql`
+                    SELECT * FROM citizens
+                    WHERE is_active = TRUE AND (mobile = ${identifier} OR voter_no = ${identifier} OR nid = ${identifier})
+                    LIMIT 5
+                `;
+                const citizen = cRows.map((r) => rowToCitizen(r, true)).find((c) =>
+                    (c.password && c.password === credential) ||
+                    (c.passwordHash && verifyPassword(credential, c)) ||
+                    (c.nid && c.nid === credential) ||
+                    (c.birthReg && c.birthReg === credential) ||
+                    (c.voterNo && c.voterNo === credential) ||
+                    (c.dob && c.dob === credential)
+                );
+
+                if (citizen) {
+                    const role = citizen.role === 'admin' ? 'admin' : (citizen.role === 'co_admin' || citizen.role === 'staff' ? 'co_admin' : 'citizen');
+                    const isElevated = role === 'admin' || role === 'co_admin';
+                    const displayName = citizen.nameBn || citizen.nameEn || 'নাগরিক';
+                    const displayUsername = citizen.mobile || citizen.voterNo || citizen.id;
+                    const cookieAttrs = getCookieAttrs(request, true);
+                    return jsonResponse(request, {
+                        success: true,
+                        accountType: isElevated ? 'panel' : 'citizen',
+                        role,
+                        name: displayName,
+                        username: displayUsername,
+                        citizenId: citizen.id,
+                        redirect: isElevated ? '/dashboard' : `/profile?id=${encodeURIComponent(citizen.id)}`
+                    }, 200, {}, [
+                        `session_role=${encodeURIComponent(role)}; ${cookieAttrs}`,
+                        `session_name=${encodeURIComponent(displayName)}; ${cookieAttrs}`,
+                        `session_username=${encodeURIComponent(displayUsername)}; ${cookieAttrs}`,
+                        `session_citizen_id=${encodeURIComponent(citizen.id)}; ${cookieAttrs}`
+                    ]);
+                }
+
+                return jsonResponse(request, { error: 'প্রদত্ত তথ্য বা পাসওয়ার্ড সঠিক নয়!' }, 401);
+            } catch (err) {
+                return errorResponse(request, err);
+            }
+        }
+
+        // Google Sign-In Verification (invite-only allowlist)
+        if (normalizedPath === '/api/auth/google' && method === 'POST') {
+            if (!isSameOriginRequest(request)) {
+                return jsonResponse(request, { error: 'অবৈধ রিকোয়েস্ট উৎস (Invalid Origin)' }, 403);
+            }
+            try {
+                const payload = await request.json();
+                const idToken = String(payload.idToken || '').trim();
+                if (!idToken) return jsonResponse(request, { error: 'গুগল টোকেন পাওয়া যায়নি।' }, 400);
+                if (!PUBLIC_FIREBASE_CONFIG || !PUBLIC_FIREBASE_CONFIG.apiKey) {
+                    return jsonResponse(request, { error: 'ফায়ারবেস কনফিগারেশন পাওয়া যায়নি।' }, 500);
+                }
+
+                const fbUser = await verifyFirebaseIdToken(idToken, PUBLIC_FIREBASE_CONFIG.apiKey);
+                const verifiedEmail = String(fbUser.email || '').trim().toLowerCase();
+                if (!verifiedEmail || fbUser.emailVerified !== true) {
+                    return jsonResponse(request, { error: 'আপনার গুগল ইমেইলটি ভেরিফাইড নয়।' }, 403);
+                }
+
+                const sql = getSql(env);
+                let rows = await sql`
+                    SELECT * FROM users
+                    WHERE is_active = TRUE AND (LOWER(COALESCE(email, '')) = ${verifiedEmail} OR LOWER(username) = ${verifiedEmail})
+                    LIMIT 1
+                `;
+                let matched = rows[0] ? rowToUser(rows[0]) : null;
+
+                if (!matched) {
+                    const initialAdminEmail = String(env.INITIAL_ADMIN_EMAIL || '').trim().toLowerCase();
+                    const countRows = await sql`SELECT COUNT(*)::int AS count FROM users`;
+                    const userCount = (countRows[0] && countRows[0].count) || 0;
+                    if (userCount === 0 && initialAdminEmail && initialAdminEmail === verifiedEmail) {
+                        const newId = `user-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+                        const inserted = await sql`
+                            INSERT INTO users (id, username, email, name, role, needs_setup, invite_status, invited_at, is_active)
+                            VALUES (${newId}, ${verifiedEmail}, ${verifiedEmail}, ${fbUser.displayName || verifiedEmail.split('@')[0]}, 'admin', TRUE, 'pending', NOW(), TRUE)
+                            RETURNING *
+                        `;
+                        matched = inserted[0] ? rowToUser(inserted[0]) : null;
+                    }
+                }
+
+                if (!matched) {
+                    return jsonResponse(request, {
+                        error: `এই ইমেইল (${verifiedEmail}) অনুমোদিত নয়। অ্যাডমিন অ্যাক্সেস দিলে তবেই লগইন করতে পারবেন।`
+                    }, 403);
+                }
+
+                ctx.waitUntil(sql`
+                    UPDATE users
+                    SET last_login_at = NOW(), firebase_uid = COALESCE(firebase_uid, ${nullIfEmpty(fbUser.localId)})
+                    WHERE id = ${matched.id}
+                `.catch(() => {}));
+
+                const role = matched.role === 'admin' ? 'admin' : 'co_admin';
+                const hasPassword = Boolean(matched.passwordHash && matched.passwordHash.startsWith('scrypt:'));
+                if (matched.needsSetup || !hasPassword) {
+                    const setupToken = signSetupToken({
+                        userId: matched.id,
+                        email: verifiedEmail,
+                        exp: Date.now() + 15 * 60 * 1000
+                    }, getSessionSecret(env));
+                    const setupAttrs = `${getCookieAttrs(request, false)}; Max-Age=900`;
+                    return jsonResponse(request, {
+                        success: true,
+                        needsSetup: true,
+                        email: verifiedEmail,
+                        name: matched.name || fbUser.displayName || '',
+                        mobile: matched.mobile || '',
+                        role
+                    }, 200, {}, [`pending_setup=${encodeURIComponent(setupToken)}; ${setupAttrs}`]);
+                }
+
+                const displayName = matched.name || fbUser.displayName || verifiedEmail;
+                const displayUsername = matched.username || matched.email || verifiedEmail;
+                return jsonResponse(request, {
+                    success: true,
+                    needsSetup: false,
+                    role,
+                    name: displayName,
+                    username: displayUsername,
+                    redirect: '/dashboard'
+                }, 200, {}, panelSessionCookies(request, { role, name: displayName, username: displayUsername, citizenId: null }));
+            } catch (err) {
+                if (err && err.code) return errorResponse(request, err);
+                return jsonResponse(request, { error: 'গুগল ভেরিফিকেশন ব্যর্থ হয়েছে। অনুগ্রহ করে আবার চেষ্টা করুন।' }, 401);
+            }
+        }
+
+        // Complete first-time setup
+        if (normalizedPath === '/api/auth/complete-setup' && method === 'POST') {
+            if (!isSameOriginRequest(request)) {
+                return jsonResponse(request, { error: 'অবৈধ রিকোয়েস্ট উৎস (Invalid Origin)' }, 403);
+            }
+            const setupData = verifySetupToken(cookies.pending_setup, getSessionSecret(env));
+            if (!setupData) {
+                return jsonResponse(request, { error: 'সেটআপ সেশনের মেয়াদ শেষ হয়েছে। অনুগ্রহ করে আবার Google দিয়ে যাচাই করুন।' }, 401);
+            }
+            try {
+                const payload = await request.json();
+                const name = String(payload.name || '').trim();
+                const mobile = String(payload.mobile || '').trim();
+                const password = String(payload.password || '');
+                if (!name) return jsonResponse(request, { error: 'আপনার নাম অবশ্যই দিতে হবে।' }, 400);
+                if (password.length < 6) return jsonResponse(request, { error: 'পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।' }, 400);
+
+                const sql = getSql(env);
+                const rows = await sql`
+                    UPDATE users
+                    SET name = ${name},
+                        mobile = ${nullIfEmpty(mobile)},
+                        email = ${setupData.email},
+                        username = CASE WHEN username IS NULL OR username = '' THEN ${setupData.email} ELSE username END,
+                        password_hash = ${hashPassword(password)},
+                        needs_setup = FALSE,
+                        invite_status = 'active',
+                        last_login_at = NOW()
+                    WHERE id = ${String(setupData.userId)} OR LOWER(COALESCE(email, '')) = LOWER(${setupData.email})
+                    RETURNING *
+                `;
+                if (!rows[0]) {
+                    return jsonResponse(request, { error: 'অ্যাকাউন্টটি পাওয়া যায়নি। অ্যাডমিনের সাথে যোগাযোগ করুন।' }, 404);
+                }
+                const updated = rowToUser(rows[0]);
+                const role = updated.role === 'admin' ? 'admin' : 'co_admin';
+                return jsonResponse(request, {
+                    success: true,
+                    role,
+                    name: updated.name,
+                    username: updated.username || updated.email,
+                    redirect: '/dashboard'
+                }, 200, {}, panelSessionCookies(request, { role, name: updated.name, username: updated.username || updated.email, citizenId: null }));
+            } catch (err) {
+                return errorResponse(request, err);
+            }
+        }
+
+        // Users GET (Admin only)
+        if (normalizedPath === '/api/users' && method === 'GET') {
+            if (!isAdmin) return jsonResponse(request, { error: 'অনাধিকার প্রবেশ নিষিদ্ধ (Access Denied)' }, 403);
+            try {
+                const sql = getSql(env);
+                const rows = await sql`SELECT * FROM users WHERE is_active = TRUE ORDER BY created_at ASC, id ASC`;
+                return jsonResponse(request, rows.map((r) => sanitizeUserForClient(rowToUser(r))));
+            } catch (err) {
+                return errorResponse(request, err);
+            }
+        }
+
+        // Users Invite POST (Admin only)
+        if (normalizedPath === '/api/users/invite' && method === 'POST') {
+            if (!isAdmin) return jsonResponse(request, { error: 'অনাধিকার প্রবেশ নিষিদ্ধ (Access Denied)' }, 403);
+            if (!isSameOriginRequest(request)) return jsonResponse(request, { error: 'অবৈধ রিকোয়েস্ট উৎস (Invalid Origin)' }, 403);
+            try {
+                const payload = await request.json();
+                const email = String(payload.email || '').trim().toLowerCase();
+                const name = String(payload.name || '').trim();
+                const role = payload.role === 'admin' ? 'admin' : 'co_admin';
+                if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+                    return jsonResponse(request, { error: 'সঠিক Gmail / ইমেইল ঠিকানা লিখুন।' }, 400);
+                }
+                const sql = getSql(env);
+                const existing = await sql`
+                    SELECT * FROM users WHERE LOWER(COALESCE(email, '')) = ${email} OR LOWER(username) = ${email} LIMIT 1
+                `;
+                if (existing[0]) {
+                    const nextName = nullIfEmpty(name) || existing[0].name || email.split('@')[0];
+                    const updated = await sql`
+                        UPDATE users SET email = ${email}, role = ${role}, name = ${nextName}, is_active = TRUE
+                        WHERE id = ${existing[0].id}
+                        RETURNING *
+                    `;
+                    return jsonResponse(request, { success: true, updated: true, user: sanitizeUserForClient(rowToUser(updated[0])) });
+                }
+                const inviterRows = sessionUsername
+                    ? await sql`SELECT id FROM users WHERE LOWER(username) = LOWER(${sessionUsername}) OR LOWER(COALESCE(email, '')) = LOWER(${sessionUsername}) LIMIT 1`
+                    : [];
+                const invitedById = inviterRows[0] ? inviterRows[0].id : null;
+                const newId = `user-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+                const inserted = await sql`
+                    INSERT INTO users (id, username, email, name, role, needs_setup, invite_status, invited_by, invited_at, is_active)
+                    VALUES (${newId}, ${email}, ${email}, ${nullIfEmpty(name) || email.split('@')[0]}, ${role}, TRUE, 'pending', ${invitedById}, NOW(), TRUE)
+                    RETURNING *
+                `;
+                return jsonResponse(request, { success: true, updated: false, user: sanitizeUserForClient(rowToUser(inserted[0])) });
+            } catch (err) {
+                return errorResponse(request, err);
+            }
+        }
+
+        // Users Save POST (Admin only)
+        if (normalizedPath === '/api/users' && method === 'POST') {
+            if (!isAdmin) return jsonResponse(request, { error: 'অনাধিকার প্রবেশ নিষিদ্ধ (Access Denied)' }, 403);
+            if (!isSameOriginRequest(request)) return jsonResponse(request, { error: 'অবৈধ রিকোয়েস্ট উৎস (Invalid Origin)' }, 403);
+            try {
+                const incomingUsers = await request.json();
+                if (!Array.isArray(incomingUsers)) return jsonResponse(request, { error: 'Invalid users format' }, 400);
+                const sql = getSql(env);
+                const prevRows = await sql`SELECT * FROM users WHERE is_active = TRUE`;
+                const prevList = prevRows.map(rowToUser);
+                const merged = incomingUsers.map((u) => {
+                    const prev = prevList.find((p) =>
+                        (u.id && p.id === u.id) ||
+                        (u.username && p.username && p.username.toLowerCase() === String(u.username).toLowerCase()) ||
+                        (u.email && p.email && p.email.toLowerCase() === String(u.email).toLowerCase())
+                    );
+                    const email = String(u.email || (prev && prev.email) || '').trim().toLowerCase();
+                    const username = String(u.username || email || (prev && prev.username) || '').trim();
+                    const role = u.role === 'admin' ? 'admin' : 'co_admin';
+                    const rec = {
+                        id: u.id || (prev && prev.id) || `user-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+                        username,
+                        email,
+                        name: String(u.name || '').trim() || username || email,
+                        mobile: String(u.mobile !== undefined ? u.mobile : ((prev && prev.mobile) || '')).trim(),
+                        role,
+                        needsSetup: u.needsSetup !== undefined ? Boolean(u.needsSetup) : Boolean(prev && prev.needsSetup),
+                        inviteStatus: u.inviteStatus || (prev && prev.inviteStatus) || (u.needsSetup ? 'pending' : 'active'),
+                        invitedBy: (prev && prev.invitedBy) || u.invitedBy || null,
+                        invitedAt: (prev && prev.invitedAt) || u.invitedAt || null,
+                        passwordHash: (prev && prev.passwordHash) || ''
+                    };
+                    const newPass = typeof u.password === 'string' ? u.password.trim() : '';
+                    if (newPass.length > 0) {
+                        rec.passwordHash = hashPassword(newPass);
+                        rec.needsSetup = false;
+                        rec.inviteStatus = 'active';
+                    }
+                    return rec;
+                });
+
+                const ids = merged.map((u) => u.id);
+                const idSet = new Set(ids);
+                const UPSERT_USER = `
+                    INSERT INTO users (id, username, email, password_hash, name, mobile, role, needs_setup, invite_status, invited_by, invited_at, is_active)
+                    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, TRUE)
+                    ON CONFLICT (id) DO UPDATE SET
+                        username = EXCLUDED.username,
+                        email = EXCLUDED.email,
+                        password_hash = EXCLUDED.password_hash,
+                        name = EXCLUDED.name,
+                        mobile = EXCLUDED.mobile,
+                        role = EXCLUDED.role,
+                        needs_setup = EXCLUDED.needs_setup,
+                        invite_status = EXCLUDED.invite_status,
+                        invited_by = EXCLUDED.invited_by,
+                        invited_at = EXCLUDED.invited_at,
+                        is_active = TRUE
+                `;
+                const queries = merged.map((u) => sql.query(UPSERT_USER, [
+                    u.id, u.username, nullIfEmpty(u.email), nullIfEmpty(u.passwordHash),
+                    u.name, nullIfEmpty(u.mobile), u.role, Boolean(u.needsSetup),
+                    u.inviteStatus === 'pending' ? 'pending' : 'active', null, normalizeIsoTimestamp(u.invitedAt)
+                ]));
+                for (const u of merged) {
+                    if (u.invitedBy && idSet.has(u.invitedBy)) {
+                        queries.push(sql.query('UPDATE users SET invited_by = $2 WHERE id = $1', [u.id, u.invitedBy]));
+                    }
+                }
+                queries.push(ids.length === 0
+                    ? sql.query('DELETE FROM users', [])
+                    : sql.query('DELETE FROM users WHERE NOT (id = ANY($1::text[]))', [ids]));
+                await sql.transaction(queries);
+                return jsonResponse(request, { success: true, count: merged.length });
+            } catch (err) {
+                return errorResponse(request, err);
+            }
+        }
+
+        // Specific Citizen Profile GET
+        if (normalizedPath === '/api/citizen/profile' && method === 'GET') {
+            const id = url.searchParams.get('id');
+            if (!id) return jsonResponse(request, { error: 'ID missing' }, 400);
+            if (!(isPanelUser || (sessionRole === 'citizen' && sessionCitizenId === id))) {
+                return jsonResponse(request, { error: 'অনাধিকার প্রবেশ নিষিদ্ধ (Access Denied)' }, 403);
+            }
+            try {
+                const sql = getSql(env);
+                const rows = await sql`SELECT * FROM citizens WHERE id = ${String(id)} AND is_active = TRUE LIMIT 1`;
+                if (!rows[0]) return jsonResponse(request, { error: 'নাগরিক পাওয়া যায়নি' }, 404);
+                return jsonResponse(request, rowToCitizen(rows[0], false));
+            } catch (err) {
+                return errorResponse(request, err);
+            }
+        }
+
+        // All Citizens GET (Panel only)
+        if (normalizedPath === '/api/citizens' && method === 'GET') {
+            if (!isPanelUser) return jsonResponse(request, { error: 'অনাধিকার প্রবেশ নিষিদ্ধ (Access Denied)' }, 403);
+            try {
+                const sql = getSql(env);
+                const rows = await sql`SELECT * FROM citizens WHERE is_active = TRUE ORDER BY created_at DESC, id ASC`;
+                return jsonResponse(request, rows.map((r) => rowToCitizen(r, false)));
+            } catch (err) {
+                return errorResponse(request, err);
+            }
+        }
+
+        // Save Citizens POST (Panel only)
+        if (normalizedPath === '/api/citizens' && method === 'POST') {
+            if (!isPanelUser) return jsonResponse(request, { error: 'অনাধিকার প্রবেশ নিষিদ্ধ (Access Denied)' }, 403);
+            if (!isSameOriginRequest(request)) return jsonResponse(request, { error: 'অবৈধ রিকোয়েস্ট উৎস (Invalid Origin)' }, 403);
+            try {
+                const incomingData = await request.json();
+                if (!Array.isArray(incomingData)) return jsonResponse(request, { error: 'Invalid data format' }, 400);
+                const sql = getSql(env);
+                const existingRows = await sql`SELECT * FROM citizens WHERE is_active = TRUE`;
+                const existingData = existingRows.map((r) => rowToCitizen(r, false));
+                const extraById = new Map(existingRows.map((r) => [r.id, r.extra_data || {}]));
+
+                const finalData = incomingData.map((raw) => {
+                    const citizen = { ...raw };
+                    const existing = existingData.find((c) => c.id === citizen.id);
+                    if (isCoAdmin) {
+                        if (existing && existing.role) citizen.role = existing.role;
+                        else delete citizen.role;
+                        if (!existing) {
+                            citizen.approved = false;
+                        } else {
+                            let hasChanged = false;
+                            for (const key in citizen) {
+                                if (key !== 'approved' && citizen[key] !== existing[key]) {
+                                    hasChanged = true;
+                                    break;
+                                }
+                            }
+                            citizen.approved = (hasChanged || !existing.approved) ? false : true;
+                        }
+                    } else if (isAdmin && citizen.approved === undefined) {
+                        citizen.approved = true;
+                    }
+                    return citizen;
+                });
+
+                const ids = [];
+                const queries = [];
+                for (const c of finalData) {
+                    const params = buildCitizenParams(c, extraById.get(c.id));
+                    ids.push(params[0]);
+                    queries.push(sql.query(CITIZEN_UPSERT_SQL, params));
+                }
+                queries.push(ids.length === 0
+                    ? sql.query('DELETE FROM citizens', [])
+                    : sql.query('DELETE FROM citizens WHERE NOT (id = ANY($1::text[]))', [ids]));
+                await sql.transaction(queries);
+                ctx.waitUntil(purgePublicCaches(url.origin));
+                return jsonResponse(request, { success: true, count: ids.length });
+            } catch (err) {
+                return errorResponse(request, err);
+            }
+        }
+
+        // Send Bulk SMS POST (Panel only)
+        if (normalizedPath === '/api/send-sms' && method === 'POST') {
+            if (!isPanelUser) return jsonResponse(request, { error: 'অনাধিকার প্রবেশ নিষিদ্ধ (Access Denied)' }, 403);
+            if (!isSameOriginRequest(request)) return jsonResponse(request, { error: 'অবৈধ রিকোয়েস্ট উৎস (Invalid Origin)' }, 403);
+            try {
+                const { messageTemplate } = await request.json();
+                if (!messageTemplate) return jsonResponse(request, { error: 'Message template is required' }, 400);
+                const sql = getSql(env);
+                const rows = await sql`SELECT id, name_bn, name_en, mobile, ward FROM citizens WHERE is_active = TRUE AND approved = TRUE AND mobile IS NOT NULL AND mobile <> ''`;
+                const timestamp = new Date().toISOString();
+                const newLogs = rows.map((c) => ({
+                    id: `sms-${Date.now()}-${Math.random().toString(36).slice(2, 11)}`,
+                    citizenId: c.id,
+                    ward: c.ward || '',
+                    recipientName: c.name_bn || c.name_en || 'নাগরিক',
+                    mobile: c.mobile,
+                    message: String(messageTemplate).replace(/{name}/g, c.name_bn || c.name_en || ''),
+                    status: 'Sent',
+                    timestamp
+                }));
+                if (newLogs.length > 0) {
+                    const INSERT_SMS = `INSERT INTO sms_logs (id, citizen_id, ward, recipient_name, mobile, message, status, sent_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`;
+                    await sql.transaction(newLogs.map((l) => sql.query(INSERT_SMS, [
+                        l.id, l.citizenId, nullIfEmpty(l.ward), l.recipientName, l.mobile, l.message, l.status, l.timestamp
+                    ])));
+                }
+                return jsonResponse(request, { success: true, count: newLogs.length, logs: newLogs });
+            } catch (err) {
+                return errorResponse(request, err);
+            }
+        }
+
+        // SMS Logs GET (Panel only)
+        if (normalizedPath === '/api/sms-logs' && method === 'GET') {
+            if (!isPanelUser) return jsonResponse(request, { error: 'অনাধিকার প্রবেশ নিষিদ্ধ (Access Denied)' }, 403);
+            try {
+                const sql = getSql(env);
+                const rows = await sql`
+                    SELECT id, citizen_id, ward, recipient_name, mobile, message, status, sent_at
+                    FROM sms_logs
+                    ORDER BY sent_at DESC, id DESC
+                    LIMIT 500
+                `;
+                return jsonResponse(request, rows.map((r) => ({
+                    id: r.id,
+                    citizenId: r.citizen_id || '',
+                    ward: r.ward || '',
+                    recipientName: r.recipient_name || '',
+                    mobile: r.mobile || '',
+                    message: r.message || '',
+                    status: r.status || 'Sent',
+                    timestamp: r.sent_at ? new Date(r.sent_at).toISOString() : new Date().toISOString()
+                })));
+            } catch (err) {
+                return errorResponse(request, err);
+            }
+        }
+
+        // Everything else falls through to Cloudflare Static Assets (unlimited free requests)
+        if (env.ASSETS) {
+            return env.ASSETS.fetch(request);
+        }
+        return new Response('Not Found', { status: 404 });
+    }
+};

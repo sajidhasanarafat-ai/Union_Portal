@@ -1,0 +1,29 @@
+{
+  "name": "union-portal",
+  "main": "src/worker.js",
+  "compatibility_date": "2025-05-01",
+  "compatibility_flags": [
+    "nodejs_compat"
+  ],
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "html_handling": "auto-trailing-slash",
+    "not_found_handling": "none",
+    "run_worker_first": [
+      "/api/*",
+      "/dashboard",
+      "/dashboard/*",
+      "/citizens",
+      "/citizens/*",
+      "/sms",
+      "/sms/*",
+      "/admin",
+      "/admin/*",
+      "/profile",
+      "/profile/*",
+      "/firebase-applet-config.json",
+      "/*.html"
+    ]
+  }
+}
