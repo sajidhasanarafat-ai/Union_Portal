@@ -2,7 +2,7 @@ import { neon } from '@neondatabase/serverless';
 import { createHmac, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
 import { PROTECTED_PAGES, PUBLIC_FIREBASE_CONFIG } from './protected-pages.js';
 
-const EPHEMERAL_SECRET = randomBytes(32).toString('hex');
+let ephemeralSecret = null;
 
 const LEGACY_REDIRECTS = {
     '/index.html': '/',
@@ -40,7 +40,12 @@ const KNOWN_CITIZEN_KEYS = new Set([
 ]);
 
 function getSessionSecret(env) {
-    return (env && env.SESSION_SECRET && String(env.SESSION_SECRET).trim()) || EPHEMERAL_SECRET;
+    const configured = env && env.SESSION_SECRET ? String(env.SESSION_SECRET).trim() : '';
+    if (configured) return configured;
+    if (!ephemeralSecret) {
+        ephemeralSecret = randomBytes(32).toString('hex');
+    }
+    return ephemeralSecret;
 }
 
 function getSql(env) {
