@@ -776,6 +776,301 @@ async function approveAllCitizens(approvedById) {
     return rows.length;
 }
 
+function rowToAccessRequest(row) {
+    return {
+        id: row.id,
+        mobile: row.mobile || '',
+        email: row.email || '',
+        nid: row.nid || '',
+        status: row.status || 'pending',
+        assignedRole: row.assigned_role || null,
+        reviewedBy: row.reviewed_by || null,
+        reviewedAt: row.reviewed_at ? new Date(row.reviewed_at).toISOString() : null,
+        createdAt: row.created_at ? new Date(row.created_at).toISOString() : new Date().toISOString()
+    };
+}
+
+let accessRequestsTableReady = false;
+async function ensureAccessRequestsTable() {
+    if (accessRequestsTableReady) return;
+    const sql = getSql();
+    await sql`
+        CREATE TABLE IF NOT EXISTS admin_access_requests (
+            id TEXT PRIMARY KEY,
+            mobile TEXT NOT NULL,
+            email TEXT NOT NULL,
+            nid TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'pending',
+            assigned_role TEXT,
+            reviewed_by TEXT,
+            reviewed_at TIMESTAMPTZ,
+            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        )
+    `;
+    accessRequestsTableReady = true;
+}
+
+async function createAccessRequest({ mobile, email, nid }) {
+    await ensureAccessRequestsTable();
+    const sql = getSql();
+    const cleanEmail = String(email || '').trim().toLowerCase();
+    const existing = await sql`
+        SELECT id FROM admin_access_requests
+        WHERE LOWER(email) = ${cleanEmail} AND status = 'pending'
+        LIMIT 1
+    `;
+    if (existing && existing.length > 0) {
+        const err = new Error('এই জিমেইল দিয়ে ইতোমধ্যে একটি আবেদন অপেক্ষমান রয়েছে। অনুগ্রহ করে অ্যাডমিনের অনুমোদনের অপেক্ষা করুন।');
+        err.statusCode = 409;
+        throw err;
+    }
+    const id = `req-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    const rows = await sql`
+        INSERT INTO admin_access_requests (id, mobile, email, nid, status)
+        VALUES (${id}, ${String(mobile).trim()}, ${cleanEmail}, ${String(nid).trim()}, 'pending')
+        RETURNING *
+    `;
+    return rowToAccessRequest(rows[0]);
+}
+
+async function getAccessRequests() {
+    await ensureAccessRequestsTable();
+    const sql = getSql();
+    const rows = await sql`
+        SELECT *
+        FROM admin_access_requests
+        ORDER BY
+            CASE WHEN status = 'pending' THEN 0 ELSE 1 END,
+            created_at DESC
+        LIMIT 300
+    `;
+    return rows.map(rowToAccessRequest);
+}
+
+async function reviewAccessRequest({ id, action, role, reviewedBy }) {
+    await ensureAccessRequestsTable();
+    const sql = getSql();
+    const reqRows = await sql`
+        SELECT * FROM admin_access_requests WHERE id = ${String(id)} LIMIT 1
+    `;
+    if (!reqRows || reqRows.length === 0) return null;
+    const reqRow = reqRows[0];
+
+    const nextStatus = action === 'approve' ? 'approved' : 'rejected';
+    const assignedRole = action === 'approve' ? (role === 'admin' ? 'admin' : 'co_admin') : null;
+
+    const updatedRows = await sql`
+        UPDATE admin_access_requests
+        SET status = ${nextStatus},
+            assigned_role = ${assignedRole},
+            reviewed_by = ${nullIfEmpty(reviewedBy)},
+            reviewed_at = NOW()
+        WHERE id = ${String(id)}
+        RETURNING *
+    `;
+
+    let invitedResult = null;
+    if (action === 'approve') {
+        const invitedById = await findUserIdBySessionUsername(reviewedBy).catch(() => null);
+        invitedResult = await upsertInvitedUser({
+            email: reqRow.email,
+            name: null,
+            role: assignedRole,
+            invitedById
+        });
+    }
+
+    return {
+        request: rowToAccessRequest(updatedRows[0]),
+        invitedUser: invitedResult ? invitedResult.user : null,
+        userUpdated: invitedResult ? invitedResult.updated : false
+    };
+}
+
+const DEFAULT_LEADERSHIP_MESSAGES = [
+    {
+        id: 'lead-chairman',
+        name: 'মোঃ ইসমাইল হোসেন',
+        designation: 'চেয়ারম্যান, ১ নং অষ্টধার ইউনিয়ন পরিষদ',
+        message: 'স্মার্ট ইউনিয়ন বিনির্মাণে ইউনিয়ন পরিষদের সকল নাগরিক ও ভোটারের তথ্য একীভূত এবং সম্পূর্ণ ডিজিটাল করার লক্ষ্যে এই তথ্য পোর্টাল চালু করা হয়েছে। এখানে প্রতিটি নাগরিক সহজেই ভোটার সিরিয়াল ও প্রয়োজনীয় তথ্য যাচাই করতে পারবেন।',
+        footerLabel: 'ইউনিয়ন পরিষদ ডিজিটাল তথ্য সেবা কেন্দ্র',
+        photoUrl: '',
+        sortOrder: 1
+    },
+    {
+        id: 'lead-secretary',
+        name: 'ইউনিয়ন প্রশাসনিক কর্মকর্তা',
+        designation: 'সচিব, ১ নং অষ্টধার ইউনিয়ন পরিষদ',
+        message: 'নাগরিক সেবা সহজ, স্বচ্ছ ও সময়সাশ্রয়ী করাই আমাদের মূল লক্ষ্য। অনলাইন ভোটার অনুসন্ধান ও ডিজিটাল রেজিস্ট্রি ব্যবস্থার মাধ্যমে ইউনিয়নের প্রতিটি পরিবার এখন দ্রুত সেবা পাচ্ছেন।',
+        footerLabel: 'ইউনিয়ন পরিষদ সচিবালয়',
+        photoUrl: '',
+        sortOrder: 2
+    },
+    {
+        id: 'lead-panel',
+        name: 'প্যানেল চেয়ারম্যান',
+        designation: 'সদস্য, ১ নং অষ্টধার ইউনিয়ন পরিষদ',
+        message: 'প্রযুক্তিনির্ভর এই উদ্যোগের ফলে এলাকার সাধারণ মানুষ ঘরে বসেই ভোটার নম্বর, ওয়ার্ড ও সিরিয়াল তথ্য জানতে পারছেন। আমাদের ইউনিয়নকে একটি আধুনিক ও স্বচ্ছ মডেল ইউনিয়ন হিসেবে গড়ে তুলতে সবার সহযোগিতা কাম্য।',
+        footerLabel: 'ইউনিয়ন পরিষদ সচিবালয়',
+        photoUrl: '',
+        sortOrder: 3
+    }
+];
+
+function rowToLeadershipMessage(row) {
+    return {
+        id: row.id,
+        name: row.name || '',
+        designation: row.designation || '',
+        message: row.message || '',
+        footerLabel: row.footer_label || 'ইউনিয়ন পরিষদ সচিবালয়',
+        photoUrl: row.photo_url || '',
+        sortOrder: Number.isFinite(Number(row.sort_order)) ? Number(row.sort_order) : 0,
+        createdAt: row.created_at ? new Date(row.created_at).toISOString() : new Date().toISOString(),
+        updatedAt: row.updated_at ? new Date(row.updated_at).toISOString() : new Date().toISOString()
+    };
+}
+
+let leadershipTableReady = false;
+async function ensureLeadershipMessagesTable() {
+    if (leadershipTableReady) return;
+    const sql = getSql();
+    await sql`
+        CREATE TABLE IF NOT EXISTS leadership_messages (
+            id TEXT PRIMARY KEY,
+            name TEXT NOT NULL,
+            designation TEXT NOT NULL,
+            message TEXT NOT NULL,
+            footer_label TEXT NOT NULL DEFAULT 'ইউনিয়ন পরিষদ সচিবালয়',
+            photo_url TEXT NOT NULL DEFAULT '',
+            sort_order INTEGER NOT NULL DEFAULT 0,
+            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+            updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        )
+    `;
+    const countRows = await sql`SELECT COUNT(*)::int AS count FROM leadership_messages`;
+    if (((countRows[0] && countRows[0].count) || 0) === 0) {
+        for (const item of DEFAULT_LEADERSHIP_MESSAGES) {
+            await sql`
+                INSERT INTO leadership_messages (id, name, designation, message, footer_label, photo_url, sort_order)
+                VALUES (${item.id}, ${item.name}, ${item.designation}, ${item.message}, ${item.footerLabel}, ${item.photoUrl}, ${item.sortOrder})
+                ON CONFLICT (id) DO NOTHING
+            `;
+        }
+    }
+    leadershipTableReady = true;
+}
+
+async function getLeadershipMessages() {
+    await ensureLeadershipMessagesTable();
+    const sql = getSql();
+    const rows = await sql`
+        SELECT *
+        FROM leadership_messages
+        ORDER BY sort_order ASC, created_at ASC
+    `;
+    return rows.map(rowToLeadershipMessage);
+}
+
+async function createLeadershipMessage({ name, designation, message, footerLabel, photoUrl, sortOrder }) {
+    await ensureLeadershipMessagesTable();
+    const sql = getSql();
+    const id = `lead-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    const rows = await sql`
+        INSERT INTO leadership_messages (id, name, designation, message, footer_label, photo_url, sort_order)
+        VALUES (
+            ${id},
+            ${name},
+            ${designation},
+            ${message},
+            ${footerLabel || 'ইউনিয়ন পরিষদ সচিবালয়'},
+            ${photoUrl || ''},
+            ${Number.isFinite(Number(sortOrder)) ? Math.round(Number(sortOrder)) : 10}
+        )
+        RETURNING *
+    `;
+    return rowToLeadershipMessage(rows[0]);
+}
+
+async function updateLeadershipMessage({ id, name, designation, message, footerLabel, photoUrl, sortOrder }) {
+    await ensureLeadershipMessagesTable();
+    const sql = getSql();
+    const rows = await sql`
+        UPDATE leadership_messages
+        SET name = ${name},
+            designation = ${designation},
+            message = ${message},
+            footer_label = ${footerLabel || 'ইউনিয়ন পরিষদ সচিবালয়'},
+            photo_url = ${photoUrl || ''},
+            sort_order = ${Number.isFinite(Number(sortOrder)) ? Math.round(Number(sortOrder)) : 0},
+            updated_at = NOW()
+        WHERE id = ${String(id)}
+        RETURNING *
+    `;
+    return rows[0] ? rowToLeadershipMessage(rows[0]) : null;
+}
+
+async function deleteLeadershipMessage(id) {
+    await ensureLeadershipMessagesTable();
+    const sql = getSql();
+    const rows = await sql`
+        DELETE FROM leadership_messages
+        WHERE id = ${String(id)}
+        RETURNING id
+    `;
+    return rows.length > 0;
+}
+
+let siteSettingsTableReady = false;
+
+async function ensureSiteSettingsTable() {
+    if (siteSettingsTableReady) return;
+    const sql = getSql();
+    await sql`
+        CREATE TABLE IF NOT EXISTS site_settings (
+            setting_key TEXT PRIMARY KEY,
+            setting_value JSONB NOT NULL,
+            updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        )
+    `;
+    siteSettingsTableReady = true;
+}
+
+async function getSiteSettings() {
+    await ensureSiteSettingsTable();
+    const sql = getSql();
+    const rows = await sql`
+        SELECT setting_value
+        FROM site_settings
+        WHERE setting_key = 'portal'
+        LIMIT 1
+    `;
+    const val = rows[0] && rows[0].setting_value && typeof rows[0].setting_value === 'object'
+        ? rows[0].setting_value
+        : {};
+    return {
+        leadershipSectionEnabled: val.leadershipSectionEnabled !== false
+    };
+}
+
+async function updateSiteSettings(patch) {
+    await ensureSiteSettingsTable();
+    const sql = getSql();
+    const current = await getSiteSettings();
+    const next = {
+        leadershipSectionEnabled: typeof patch.leadershipSectionEnabled === 'boolean'
+            ? patch.leadershipSectionEnabled
+            : current.leadershipSectionEnabled
+    };
+    await sql`
+        INSERT INTO site_settings (setting_key, setting_value, updated_at)
+        VALUES ('portal', ${JSON.stringify(next)}::jsonb, NOW())
+        ON CONFLICT (setting_key)
+        DO UPDATE SET setting_value = ${JSON.stringify(next)}::jsonb, updated_at = NOW()
+    `;
+    return next;
+}
+
 module.exports = {
     isDatabaseEnabled,
     nullIfEmpty,
@@ -801,5 +1096,15 @@ module.exports = {
     syncUsers,
     getSmsLogs,
     insertSmsLogs,
+    createAccessRequest,
+    getAccessRequests,
+    reviewAccessRequest,
+    DEFAULT_LEADERSHIP_MESSAGES,
+    getLeadershipMessages,
+    createLeadershipMessage,
+    updateLeadershipMessage,
+    deleteLeadershipMessage,
+    getSiteSettings,
+    updateSiteSettings,
     mapPgError
 };

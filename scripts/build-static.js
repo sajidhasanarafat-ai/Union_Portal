@@ -29,9 +29,12 @@ const publicFiles = [
     [path.join(frontendDir, 'ui.js'), path.join(distDir, 'ui.js')],
     [path.join(frontendDir, 'app.js'), path.join(distDir, 'app.js')],
     [path.join(frontendDir, 'firebase-client.js'), path.join(distDir, 'firebase-client.js')],
+    [path.join(frontendDir, 'logo.png'), path.join(distDir, 'logo.png')],
+    [path.join(frontendDir, 'hero-bg.jpg'), path.join(distDir, 'hero-bg.jpg')],
     // Public clean-URL pages
     [path.join(frontendDir, 'voters.html'), path.join(distDir, 'voters', 'index.html')],
     [path.join(frontendDir, 'voters.html'), path.join(distDir, 'voter-list', 'index.html')],
+    [path.join(frontendDir, 'services.html'), path.join(distDir, 'services', 'index.html')],
     [path.join(frontendDir, 'login.html'), path.join(distDir, 'login', 'index.html')]
 ];
 
@@ -70,6 +73,7 @@ const protectedPages = {
     '/citizens': fs.readFileSync(path.join(backendDir, 'citizen_list.html'), 'utf8'),
     '/sms': fs.readFileSync(path.join(backendDir, 'send_sms.html'), 'utf8'),
     '/admin': fs.readFileSync(path.join(backendDir, 'admin_profile.html'), 'utf8'),
+    '/settings': fs.readFileSync(path.join(backendDir, 'settings.html'), 'utf8'),
     '/profile': fs.readFileSync(path.join(frontendDir, 'profile.html'), 'utf8')
 };
 

@@ -4,19 +4,98 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>নাগরিক লগইন | ইউনিয়ন পোর্টাল</title>
+    <link rel="icon" type="image/png" href="/logo.png">
     <link rel="stylesheet" href="/tailwind.css">
     <link rel="stylesheet" href="/style.css">
+    <script src="/ui.js" defer></script>
     <style>
         .login-body {
             display: flex;
             flex-direction: column;
-            align-items: center;
-            justify-content: center;
             min-height: 100vh;
             background: radial-gradient(circle at top right, var(--primary-glow), transparent 45%),
                         radial-gradient(circle at bottom left, var(--secondary-glow), transparent 45%);
             background-color: var(--bg-color);
-            padding: 1.5rem;
+            padding: 0;
+        }
+
+        .public-nav-wrap {
+            position: sticky;
+            top: 0;
+            z-index: 50;
+            background-color: var(--card-bg);
+            border-bottom: 1px solid var(--card-border);
+            width: 100%;
+        }
+
+        .public-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 1.25rem;
+            padding: 0.85rem 0;
+            width: 85%;
+            margin: 0 auto;
+        }
+
+        .public-logo {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            text-decoration: none;
+            flex-shrink: 0;
+        }
+
+        .public-nav-links {
+            display: flex;
+            align-items: center;
+            gap: 1.5rem;
+        }
+
+        .public-nav-link {
+            color: var(--text-secondary);
+            text-decoration: none;
+            font-weight: 600;
+            font-size: 0.95rem;
+            white-space: nowrap;
+            transition: var(--transition);
+        }
+
+        .public-nav-link:hover,
+        .public-nav-link.active {
+            color: var(--primary);
+        }
+
+        .public-nav-actions {
+            display: flex;
+            align-items: center;
+            gap: 0.65rem;
+            flex-shrink: 0;
+        }
+
+        .login-main {
+            flex: 1 1 auto;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 2rem 1.25rem;
+            width: 100%;
+        }
+
+        @media (max-width: 767px) {
+            .public-header {
+                width: 100%;
+                padding: 0.7rem 1rem;
+            }
+            .public-nav-links {
+                display: none;
+            }
+            .login-main {
+                padding: 1.5rem 1rem 2rem;
+            }
+            .login-card {
+                padding: 1.65rem 1.35rem;
+            }
         }
 
         .login-card {
@@ -34,21 +113,13 @@
             margin-bottom: 1.75rem;
         }
 
-        .login-logo-badge {
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            min-width: 68px;
-            height: 48px;
-            padding: 0 1rem;
-            background: linear-gradient(135deg, #0f766e, #4338ca);
-            color: #ffffff;
-            font-family: var(--font-english);
-            font-size: 1.05rem;
-            font-weight: 800;
-            letter-spacing: 0.06em;
-            border-radius: var(--radius-md);
-            margin-bottom: 0.9rem;
+        .login-logo-img {
+            height: 68px;
+            width: auto;
+            max-width: 240px;
+            object-fit: contain;
+            display: block;
+            margin: 0 auto 0.75rem;
         }
 
         .login-header h2 {
@@ -181,15 +252,9 @@
         document.addEventListener("DOMContentLoaded", async () => {
             const currentTheme = localStorage.getItem("theme") || "light";
             document.documentElement.setAttribute("data-theme", currentTheme);
-            updateThemeIcon(currentTheme);
-
-            document.getElementById("theme-toggle").addEventListener("click", () => {
-                const activeTheme = document.documentElement.getAttribute("data-theme");
-                const newTheme = activeTheme === "dark" ? "light" : "dark";
-                document.documentElement.setAttribute("data-theme", newTheme);
-                localStorage.setItem("theme", newTheme);
-                updateThemeIcon(newTheme);
-            });
+            if (window.UnionUI && window.UnionUI.updateThemeControls) {
+                window.UnionUI.updateThemeControls(currentTheme);
+            }
 
             document.getElementById("login-form").addEventListener("submit", handleLogin);
             document.getElementById("setup-form").addEventListener("submit", handleSetupComplete);
@@ -350,17 +415,31 @@
 </head>
 <body class="login-body">
 
-    <div class="theme-toggle-container">
-        <button class="btn-icon" id="theme-toggle" title="থিম পরিবর্তন করুন" aria-label="থিম পরিবর্তন করুন">
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:19px;height:19px;"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path></svg>
-        </button>
+    <!-- Sticky Header Navbar -->
+    <div class="public-nav-wrap">
+        <header class="public-header">
+            <a href="/" class="public-logo" aria-label="ইউনিয়ন পোর্টাল">
+                <img src="/logo.png" alt="ইউনিয়ন পোর্টাল" class="brand-logo-img">
+            </a>
+
+            <nav class="public-nav-links" aria-label="প্রধান নেভিগেশন">
+                <a href="/" class="public-nav-link">হোম</a>
+                <a href="/voters" class="public-nav-link">ভোটার তালিকা</a>
+                <a href="/services" class="public-nav-link">সেবাসমূহ</a>
+            </nav>
+
+            <div class="public-nav-actions">
+                <button type="button" class="public-menu-btn" data-public-menu-open aria-label="মেনু খুলুন" aria-expanded="false">
+                    <svg viewBox="0 0 24 24"><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>
+                </button>
+            </div>
+        </header>
     </div>
 
+    <main class="login-main">
     <div class="login-card">
         <div class="login-header">
-            <div class="login-logo-badge">AUP</div>
-            <h2>ইউনিয়ন পোর্টাল</h2>
-            <p>সকল নাগরিক, কো-অ্যাডমিন ও অ্যাডমিনের একক লগইন</p>
+            <img src="/logo.png" alt="ইউনিয়ন পোর্টাল" class="brand-logo-img login-logo-img">
         </div>
 
         <div class="error-message" id="error-box" role="alert">
@@ -370,13 +449,13 @@
 
         <form id="login-form" class="login-form">
             <div class="form-group">
-                <label class="form-label" for="login-identifier">ইমেইল / মোবাইল / ভোটার নং / ইউজারনেম</label>
-                <input type="text" id="login-identifier" class="form-control tabular-nums" placeholder="email@gmail.com অথবা ইউজারনেম" required autocomplete="username">
+                <label class="form-label" for="login-identifier">ইমেইল</label>
+                <input type="text" id="login-identifier" class="form-control tabular-nums" placeholder="email@gmail.com" required autocomplete="username">
             </div>
 
             <div class="form-group">
-                <label class="form-label" for="login-credential">পাসওয়ার্ড / NID / জন্ম নিবন্ধন / জন্ম তারিখ</label>
-                <input type="password" id="login-credential" class="form-control tabular-nums" placeholder="আপনার পাসওয়ার্ড বা পরিচয় নম্বর লিখুন" required autocomplete="current-password">
+                <label class="form-label" for="login-credential">পাসওয়ার্ড</label>
+                <input type="password" id="login-credential" class="form-control tabular-nums" placeholder="আপনার পাসওয়ার্ড লিখুন" required autocomplete="current-password">
             </div>
 
             <button type="submit" class="btn-primary btn-login">
@@ -399,9 +478,9 @@
 
         <div class="login-footer-links">
             <p style="font-size: 0.82rem; color: var(--text-muted);">শুধুমাত্র অ্যাডমিন কর্তৃক অনুমোদিত Google ইমেইল দিয়েই অ্যাডমিন/কো-অ্যাডমিন লগইন করা যাবে।</p>
-            <p><a href="/voters">ভোটার তালিকা দেখুন</a> &bull; <a href="/">প্রধান পাতায় ফিরে যান</a></p>
         </div>
     </div>
+    </main>
 
     <!-- First-Time Google Invite Setup Popup Modal -->
     <div class="modal" id="setup-modal" role="dialog" aria-modal="true" aria-labelledby="setup-modal-title">

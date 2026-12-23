@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>অ্যাডমিন প্রোফাইল ও ইউজার ম্যানেজমেন্ট | ইউনিয়ন পোর্টাল</title>
+    <link rel="icon" type="image/png" href="/logo.png">
     <link rel="stylesheet" href="/tailwind.css">
     <link rel="stylesheet" href="/style.css">
     <script src="/ui.js" defer></script>
@@ -94,15 +95,14 @@
         <aside class="sidebar" id="sidebar">
             <div>
                 <div class="sidebar-logo">
-                    <a href="/dashboard" class="sidebar-brand-group">
-                        <div class="logo-icon">AUP</div>
-                        <div class="logo-text">
-                            <h2>ইউনিয়ন পোর্টাল</h2>
-                            <p>নাগরিক তথ্য ডাটাবেস</p>
-                        </div>
+                    <a href="/dashboard" class="sidebar-brand-group" aria-label="ইউনিয়ন পোর্টাল">
+                        <img src="/logo.png" alt="ইউনিয়ন পোর্টাল" class="brand-logo-img">
                     </a>
                     <button type="button" class="sidebar-collapse-btn" data-sidebar-collapse aria-label="মেনু ছোট করুন" title="মেনু ছোট করুন">
                         <svg viewBox="0 0 24 24"><polyline points="11 17 6 12 11 7"></polyline><polyline points="18 17 13 12 18 7"></polyline></svg>
+                    </button>
+                    <button type="button" class="sidebar-close-btn" id="sidebar-close-btn" aria-label="মেনু বন্ধ করুন" title="মেনু বন্ধ করুন">
+                        <svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
                     </button>
                 </div>
 
@@ -115,14 +115,6 @@
                         <svg viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
                         ভোটার এলাকা ও তালিকা
                     </a>
-                    <a href="/citizens?action=new" class="nav-item">
-                        <svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><line x1="19" y1="8" x2="19" y2="14"></line><line x1="22" y1="11" x2="16" y2="11"></line></svg>
-                        নতুন নিবন্ধন
-                    </a>
-                    <a href="/citizens?action=pdf" class="nav-item">
-                        <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="12" y1="18" x2="12" y2="12"></line><polyline points="9 15 12 12 15 15"></polyline></svg>
-                        PDF তালিকা ইমপোর্ট
-                    </a>
                     <a href="/sms" class="nav-item">
                         <svg viewBox="0 0 24 24"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path><polyline points="22,6 12,13 2,6"></polyline></svg>
                         শুভেচ্ছা বার্তা (SMS)
@@ -134,6 +126,10 @@
                     <a href="/admin" class="nav-item active">
                         <svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
                         অ্যাডমিন ও রোল ব্যবস্থাপনা
+                    </a>
+                    <a href="/settings" class="nav-item admin-only">
+                        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+                        কাস্টমাইজেশন
                     </a>
                     <div class="sidebar-dropdown">
                         <button type="button" class="nav-item dropdown-toggle" onclick="this.parentElement.classList.toggle('open')">
@@ -178,9 +174,9 @@
 
             <header class="top-header">
                 <div class="header-left">
-                    <button type="button" class="mobile-menu-btn" id="mobile-menu-btn" aria-label="মেনু খুলুন">
-                        <svg viewBox="0 0 24 24"><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>
-                    </button>
+                    <a href="/dashboard" class="topbar-mobile-logo" aria-label="ইউনিয়ন পোর্টাল">
+                        <img src="/logo.png" alt="ইউনিয়ন পোর্টাল" class="brand-logo-img">
+                    </a>
                     <nav class="topbar-breadcrumb" aria-label="ব্রেডক্রাম্ব">
                         <a href="/dashboard" class="topbar-crumb-root">ইউনিয়ন পোর্টাল</a>
                         <span class="topbar-crumb-sep">/</span>
@@ -203,34 +199,9 @@
                             <div class="notif-empty-state">কোনো নতুন বিজ্ঞপ্তি নেই।<br>শীঘ্রই বিজ্ঞপ্তি সুবিধা চালু করা হবে।</div>
                         </div>
                     </div>
-                    <div class="profile-menu-wrap">
-                        <button type="button" class="profile-menu-trigger" data-profile-menu-trigger aria-haspopup="true" aria-expanded="false" aria-label="প্রোফাইল মেনু">
-                            <span class="profile-menu-avatar" data-user-avatar>ইউ</span>
-                        </button>
-                        <div class="profile-dropdown-menu" role="menu">
-                            <div class="profile-dropdown-header">
-                                <h4 data-user-name>ইউনিয়ন সচিব</h4>
-                                <p data-user-role>অ্যাডমিন</p>
-                            </div>
-                            <a href="/profile" class="profile-dropdown-item" role="menuitem">
-                                <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"></circle><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"></path></svg>
-                                আমার প্রোফাইল
-                            </a>
-                            <button type="button" class="profile-dropdown-item" data-toggle-theme data-keep-label role="menuitem">
-                                <span data-theme-icon></span>
-                                <span data-theme-label>ডার্ক মোড</span>
-                            </button>
-                            <a href="/admin" class="profile-dropdown-item" role="menuitem">
-                                <svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
-                                অ্যাডমিন ও রোল
-                            </a>
-                            <div class="profile-dropdown-divider"></div>
-                            <button type="button" class="profile-dropdown-item danger" onclick="logoutAdmin()" role="menuitem">
-                                <svg viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>
-                                লগআউট
-                            </button>
-                        </div>
-                    </div>
+                    <button type="button" class="mobile-menu-btn" id="mobile-menu-btn" aria-label="মেনু খুলুন" aria-expanded="false">
+                        <svg viewBox="0 0 24 24"><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>
+                    </button>
                 </div>
             </header>
 
@@ -270,6 +241,34 @@
                 <p style="font-size: 0.82rem; color: var(--text-muted); margin-top: 0.75rem;">
                     এখানে ইমেইল যোগ করলে সেই ব্যক্তি <strong>Continue with Google</strong> দিয়ে ভেরিফাই করে প্রথমবার তার নাম, ফোন (ঐচ্ছিক) ও পাসওয়ার্ড সেটআপ করে প্রবেশ করতে পারবেন। অন্য কেউ লগইন করতে পারবেন না।
                 </p>
+            </section>
+
+            <!-- Incoming Admin Access Requests -->
+            <section class="data-table-container" style="margin-bottom: 1.25rem;" id="access-requests-section">
+                <div class="table-header-row">
+                    <div>
+                        <h3 class="card-title">অ্যাডমিন অ্যাক্সেসের আবেদনসমূহ</h3>
+                        <p class="form-hint" id="access-requests-summary">মোট ০ টি আবেদন</p>
+                    </div>
+                    <button type="button" class="btn-secondary btn-small" onclick="loadAccessRequests()">রিফ্রেশ</button>
+                </div>
+                <div class="table-responsive">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>জিমেইল</th>
+                                <th>মোবাইল নম্বর</th>
+                                <th>এনআইডি নম্বর</th>
+                                <th>তারিখ</th>
+                                <th>স্থিতি</th>
+                                <th style="min-width: 260px;">রোল ও অ্যাকশন</th>
+                            </tr>
+                        </thead>
+                        <tbody id="access-requests-body">
+                            <tr><td colspan="6" style="text-align:center; padding:1.25rem; color:var(--text-muted);">লোড হচ্ছে...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
             </section>
 
             <div class="admin-profile-grid">
@@ -396,8 +395,8 @@
                 }
             }
             initTheme();
-            setupSidebarDrawer();
             loadUsers();
+            loadAccessRequests();
 
             document.getElementById("operator-modal").addEventListener("click", e => {
                 if (e.target.id === "operator-modal") closeOperatorModal();
@@ -414,24 +413,6 @@
                 }
             });
         });
-
-        function setupSidebarDrawer() {
-            const btn = document.getElementById("mobile-menu-btn");
-            const sidebar = document.getElementById("sidebar");
-            const backdrop = document.getElementById("sidebar-backdrop");
-            if (btn && sidebar) {
-                btn.addEventListener("click", () => {
-                    const open = sidebar.classList.toggle("open");
-                    if (backdrop) backdrop.classList.toggle("show", open);
-                });
-            }
-            if (backdrop && sidebar) {
-                backdrop.addEventListener("click", () => {
-                    sidebar.classList.remove("open");
-                    backdrop.classList.remove("show");
-                });
-            }
-        }
 
         function initTheme() {
             const saved = localStorage.getItem("theme") || "light";
@@ -487,6 +468,182 @@
                 showToast(err.message, "error");
             } finally {
                 btn.disabled = false;
+            }
+        }
+
+        let accessRequestsArray = [];
+
+        async function loadAccessRequests() {
+            const tbody = document.getElementById("access-requests-body");
+            const summary = document.getElementById("access-requests-summary");
+            if (!tbody) return;
+            try {
+                const res = await fetch("/api/access-requests", { credentials: "same-origin" });
+                if (!res.ok) throw new Error("আবেদন তালিকা লোড করা যায়নি।");
+                accessRequestsArray = await res.json();
+                if (!Array.isArray(accessRequestsArray)) accessRequestsArray = [];
+                const pendingCount = accessRequestsArray.filter(r => r.status === "pending").length;
+                if (summary) {
+                    summary.textContent = `মোট ${accessRequestsArray.length} টি আবেদন • অপেক্ষমান: ${pendingCount}`;
+                }
+                renderAccessRequestsTable();
+            } catch (err) {
+                tbody.innerHTML = "";
+                const tr = document.createElement("tr");
+                const td = document.createElement("td");
+                td.colSpan = 6;
+                td.style.textAlign = "center";
+                td.style.padding = "1.25rem";
+                td.style.color = "var(--danger)";
+                td.textContent = err.message || "আবেদন লোড করা যায়নি।";
+                tr.appendChild(td);
+                tbody.appendChild(tr);
+            }
+        }
+
+        function renderAccessRequestsTable() {
+            const tbody = document.getElementById("access-requests-body");
+            if (!tbody) return;
+            tbody.innerHTML = "";
+
+            if (accessRequestsArray.length === 0) {
+                const tr = document.createElement("tr");
+                const td = document.createElement("td");
+                td.colSpan = 6;
+                td.style.textAlign = "center";
+                td.style.padding = "1.5rem";
+                td.style.color = "var(--text-muted)";
+                td.textContent = "এখনো কোনো অ্যাডমিন অ্যাক্সেসের আবেদন জমা হয়নি।";
+                tr.appendChild(td);
+                tbody.appendChild(tr);
+                return;
+            }
+
+            accessRequestsArray.forEach((req) => {
+                const tr = document.createElement("tr");
+
+                const tdEmail = document.createElement("td");
+                tdEmail.style.fontWeight = "600";
+                tdEmail.textContent = req.email || "—";
+
+                const tdMobile = document.createElement("td");
+                tdMobile.className = "tabular-nums";
+                tdMobile.textContent = req.mobile || "—";
+
+                const tdNid = document.createElement("td");
+                tdNid.className = "tabular-nums";
+                tdNid.textContent = req.nid || "—";
+
+                const tdDate = document.createElement("td");
+                tdDate.className = "tabular-nums";
+                try {
+                    const dt = req.createdAt ? new Date(req.createdAt) : null;
+                    tdDate.textContent = dt && !Number.isNaN(dt.getTime())
+                        ? dt.toLocaleDateString("bn-BD", { day: "2-digit", month: "short", year: "numeric" })
+                        : "—";
+                } catch (e) {
+                    tdDate.textContent = "—";
+                }
+
+                const tdStatus = document.createElement("td");
+                const stSpan = document.createElement("span");
+                if (req.status === "approved") {
+                    stSpan.className = "status-label verified";
+                    stSpan.textContent = req.assignedRole === "admin" ? "অনুমোদিত (Admin)" : "অনুমোদিত (Co-Admin)";
+                } else if (req.status === "rejected") {
+                    stSpan.className = "status-label pending";
+                    stSpan.style.color = "var(--danger)";
+                    stSpan.textContent = "বাতিলকৃত";
+                } else {
+                    stSpan.className = "status-label pending";
+                    stSpan.textContent = "অপেক্ষমান";
+                }
+                tdStatus.appendChild(stSpan);
+
+                const tdAct = document.createElement("td");
+                if (req.status === "pending") {
+                    const wrap = document.createElement("div");
+                    wrap.className = "actions-cell";
+                    wrap.style.flexWrap = "wrap";
+                    wrap.style.alignItems = "center";
+
+                    const roleSelect = document.createElement("select");
+                    roleSelect.className = "form-control";
+                    roleSelect.style.height = "32px";
+                    roleSelect.style.padding = "0 0.45rem";
+                    roleSelect.style.fontSize = "0.8rem";
+                    roleSelect.style.width = "auto";
+                    roleSelect.setAttribute("aria-label", "রোল নির্বাচন করুন");
+                    const optCo = document.createElement("option");
+                    optCo.value = "co_admin";
+                    optCo.textContent = "কো-অ্যাডমিন";
+                    const optAd = document.createElement("option");
+                    optAd.value = "admin";
+                    optAd.textContent = "অ্যাডমিন";
+                    roleSelect.append(optCo, optAd);
+
+                    const approveBtn = document.createElement("button");
+                    approveBtn.type = "button";
+                    approveBtn.className = "btn-primary btn-small";
+                    approveBtn.textContent = "অনুমোদন করুন";
+                    approveBtn.addEventListener("click", () => approveAccessRequest(req.id, roleSelect.value, approveBtn));
+
+                    const rejectBtn = document.createElement("button");
+                    rejectBtn.type = "button";
+                    rejectBtn.className = "btn-danger btn-small";
+                    rejectBtn.textContent = "বাতিল করুন";
+                    rejectBtn.addEventListener("click", () => rejectAccessRequest(req.id, rejectBtn));
+
+                    wrap.append(roleSelect, approveBtn, rejectBtn);
+                    tdAct.appendChild(wrap);
+                } else {
+                    const info = document.createElement("span");
+                    info.style.fontSize = "0.82rem";
+                    info.style.color = "var(--text-muted)";
+                    info.textContent = req.reviewedBy ? `পর্যালোচনা: ${req.reviewedBy}` : "সম্পন্ন";
+                    tdAct.appendChild(info);
+                }
+
+                tr.append(tdEmail, tdMobile, tdNid, tdDate, tdStatus, tdAct);
+                tbody.appendChild(tr);
+            });
+        }
+
+        async function approveAccessRequest(id, role, btn) {
+            if (btn) btn.disabled = true;
+            try {
+                const res = await fetch("/api/access-requests/approve", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    credentials: "same-origin",
+                    body: JSON.stringify({ id, role })
+                });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.error || "অনুমোদন করা যায়নি।");
+                showToast("আবেদন অনুমোদিত হয়েছে এবং ইউজার তালিকায় যুক্ত করা হয়েছে।", "success");
+                await Promise.all([loadAccessRequests(), loadUsers()]);
+            } catch (err) {
+                showToast(err.message || "অনুমোদন করতে সমস্যা হয়েছে।", "error");
+                if (btn) btn.disabled = false;
+            }
+        }
+
+        async function rejectAccessRequest(id, btn) {
+            if (btn) btn.disabled = true;
+            try {
+                const res = await fetch("/api/access-requests/reject", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    credentials: "same-origin",
+                    body: JSON.stringify({ id })
+                });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.error || "বাতিল করা যায়নি।");
+                showToast("আবেদন বাতিল করা হয়েছে।", "success");
+                await loadAccessRequests();
+            } catch (err) {
+                showToast(err.message || "বাতিল করতে সমস্যা হয়েছে।", "error");
+                if (btn) btn.disabled = false;
             }
         }
 

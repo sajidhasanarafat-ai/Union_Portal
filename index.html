@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>ইউনিয়ন পোর্টাল | স্মার্ট নাগরিক তথ্য সেবা</title>
+    <link rel="icon" type="image/png" href="/logo.png">
     <link rel="stylesheet" href="/tailwind.css">
     <link rel="stylesheet" href="/style.css">
     <script src="/ui.js" defer></script>
@@ -63,72 +64,113 @@
             flex-shrink: 0;
         }
 
-        /* Hero Section */
-        .hero-section {
-            padding: 5.5rem 2rem 7rem;
-            background: radial-gradient(circle at 82% 18%, var(--primary-glow) 0%, transparent 48%),
-                        radial-gradient(circle at 12% 85%, var(--secondary-glow) 0%, transparent 46%);
+        /* Hero + Stats First Viewport Wrapper */
+        .hero-viewport-wrap {
+            min-height: calc(100vh - 72px);
+            display: flex;
+            flex-direction: column;
             background-color: var(--bg-color);
             border-bottom: 1px solid var(--card-border);
+        }
+
+        /* Hero Section (background image ends before stat cards) */
+        .hero-section {
+            flex: 1 1 auto;
+            padding: 4rem 0;
+            background: linear-gradient(95deg, rgba(10, 20, 38, 0.88) 0%, rgba(15, 76, 72, 0.66) 54%, rgba(15, 23, 42, 0.28) 100%),
+                        url('/hero-bg.jpg') center/cover no-repeat;
+            border-bottom: none;
             display: flex;
             align-items: center;
-            justify-content: center;
-            text-align: center;
+            justify-content: flex-start;
+            text-align: left;
+            position: relative;
         }
 
         .hero-content {
-            max-width: 760px;
+            width: 85%;
+            max-width: none;
+            margin: 0 auto;
+        }
+
+        .hero-content-inner {
+            max-width: 960px;
         }
 
         .hero-kicker {
             display: inline-block;
-            color: var(--primary);
-            font-size: 0.9rem;
+            color: #5eead4;
+            font-size: 1.05rem;
             font-weight: 700;
             letter-spacing: 0.01em;
-            margin-bottom: 1rem;
+            margin-bottom: 0.95rem;
+            text-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
         }
 
         .hero-title {
-            font-size: clamp(2.1rem, 4.5vw, 3.15rem);
+            font-size: clamp(2.05rem, 3.8vw, 3.35rem);
             font-weight: 700;
-            color: var(--text-primary);
-            line-height: 1.25;
-            margin-bottom: 1.25rem;
+            color: #ffffff;
+            line-height: 1.3;
+            margin: 0 0 1.25rem;
+            max-width: none;
             letter-spacing: -0.01em;
+            text-shadow: 0 3px 16px rgba(0, 0, 0, 0.38);
         }
 
-        .hero-title span {
-            color: var(--primary);
+        .hero-title-line1,
+        .hero-title-line2 {
+            display: block;
+            color: #ffffff;
+        }
+
+        .hero-title-line2 {
+            white-space: nowrap;
+        }
+
+        .hero-title .hero-title-accent {
+            color: #5eead4;
         }
 
         .hero-description {
-            font-size: 1.1rem;
-            color: var(--text-secondary);
-            margin: 0 auto 2.25rem;
-            max-width: 640px;
-            line-height: 1.75;
+            font-size: 1.18rem;
+            color: rgba(241, 245, 249, 0.92);
+            margin: 0 0 2.1rem;
+            max-width: 620px;
+            line-height: 1.78;
+            text-shadow: 0 1px 8px rgba(0, 0, 0, 0.3);
         }
 
         .hero-actions {
             display: flex;
-            gap: 0.9rem;
-            justify-content: center;
+            gap: 1rem;
+            justify-content: flex-start;
             flex-wrap: wrap;
         }
 
         .hero-actions .btn-primary,
         .hero-actions .btn-secondary {
-            padding: 0.85rem 1.75rem;
-            font-size: 1rem;
+            padding: 0.95rem 2.1rem;
+            font-size: 1.05rem;
         }
 
-        /* Floating KPI Stats Strip */
+        .hero-actions .btn-secondary {
+            background-color: rgba(255, 255, 255, 0.94);
+            color: #0f172a;
+            border-color: rgba(255, 255, 255, 0.94);
+        }
+
+        .hero-actions .btn-secondary:hover {
+            background-color: #ffffff;
+            color: #0f766e;
+        }
+
+        /* KPI Stats Strip below hero image */
         .landing-stats-wrap {
             width: 85%;
             max-width: none;
-            margin: -3.5rem auto 0;
-            padding: 0;
+            margin: 0 auto;
+            padding: 1.85rem 0 2rem;
             position: relative;
             z-index: 10;
         }
@@ -136,7 +178,7 @@
         .landing-stats-grid {
             display: grid;
             grid-template-columns: repeat(4, minmax(0, 1fr));
-            gap: 1rem;
+            gap: 1.15rem;
         }
 
         .landing-stat-card {
@@ -155,7 +197,7 @@
         }
 
         .landing-stat-num {
-            font-size: 2.15rem;
+            font-size: 2.3rem;
             font-weight: 700;
             color: var(--primary);
             line-height: 1.15;
@@ -165,41 +207,120 @@
         }
 
         .landing-stat-label {
-            font-size: 0.92rem;
+            font-size: 1rem;
             font-weight: 600;
             color: var(--text-secondary);
         }
 
-        /* Chairman's Desk Section */
+        /* Leadership / Chairman Carousel Section */
         .chairman-section {
-            padding: 5rem 0;
+            padding: 4.5rem 0;
             width: 85%;
             max-width: none;
             margin: 0 auto;
+        }
+
+        .carousel-header-row {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            gap: 0.85rem;
+            margin-bottom: 1.85rem;
+            position: relative;
+        }
+
+        .carousel-header-text {
+            text-align: center;
+        }
+
+        .carousel-header-row h2 {
+            font-size: 1.85rem;
+            font-weight: 700;
+            color: var(--text-primary);
+            margin-bottom: 0.3rem;
+        }
+
+        .carousel-header-row p {
+            font-size: 0.96rem;
+            color: var(--text-secondary);
+        }
+
+        .carousel-nav-btns {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            position: absolute;
+            right: 0;
+            bottom: 0;
+        }
+
+        .carousel-arrow-btn {
+            width: 40px;
+            height: 40px;
+            border-radius: var(--radius-full);
+            border: 1px solid var(--card-border);
+            background-color: var(--card-bg);
+            color: var(--text-primary);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: var(--transition);
+        }
+
+        .carousel-arrow-btn:hover {
+            border-color: var(--primary);
+            color: var(--primary);
+            background-color: var(--primary-glow);
+        }
+
+        .carousel-viewport {
+            overflow: hidden;
+            width: 100%;
+            touch-action: pan-y;
+        }
+
+        .carousel-track {
+            display: flex;
+            gap: 1.25rem;
+            transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+            will-change: transform;
+        }
+
+        .carousel-slide {
+            flex: 0 0 calc((100% - 1.25rem) / 2);
+            min-width: 0;
+            display: flex;
         }
 
         .chairman-card {
             background-color: var(--card-bg);
             border: 1px solid var(--card-border);
             border-radius: var(--radius-lg);
-            padding: 3rem;
-            display: grid;
-            grid-template-columns: 240px 1fr;
-            gap: 3rem;
-            align-items: center;
-        }
-
-        .chairman-image-container {
+            padding: 2rem;
             display: flex;
             flex-direction: column;
+            gap: 1.25rem;
+            width: 100%;
+            height: 100%;
+            transition: var(--transition);
+        }
+
+        .chairman-card:hover {
+            border-color: var(--primary);
+        }
+
+        .chairman-card-top {
+            display: flex;
             align-items: center;
-            text-align: center;
-            gap: 0.75rem;
+            gap: 1rem;
         }
 
         .chairman-avatar-frame {
-            width: 168px;
-            height: 168px;
+            width: 72px;
+            height: 72px;
             border-radius: var(--radius-full);
             background-color: var(--primary-glow);
             border: 2px solid var(--primary);
@@ -207,38 +328,185 @@
             align-items: center;
             justify-content: center;
             color: var(--primary);
+            flex-shrink: 0;
+            overflow: hidden;
+        }
+
+        .chairman-avatar-frame img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        .chairman-identity {
+            min-width: 0;
         }
 
         .chairman-name {
-            font-size: 1.15rem;
+            font-size: 1.12rem;
             font-weight: 700;
             color: var(--text-primary);
-            margin-top: 0.25rem;
+            line-height: 1.3;
         }
 
         .chairman-title {
-            font-size: 0.88rem;
-            color: var(--text-secondary);
+            font-size: 0.85rem;
+            color: var(--primary);
+            font-weight: 600;
+            margin-top: 0.15rem;
+        }
+
+        .chairman-saying {
+            display: flex;
+            flex-direction: column;
+            flex: 1 1 auto;
         }
 
         .chairman-saying h3 {
-            font-size: 1.65rem;
+            font-size: 1.15rem;
             font-weight: 700;
             color: var(--text-primary);
-            margin-bottom: 1rem;
+            margin-bottom: 0.6rem;
         }
 
         .chairman-text {
-            font-size: 1.05rem;
+            font-size: 0.96rem;
             color: var(--text-secondary);
-            line-height: 1.85;
-            margin-bottom: 1.25rem;
+            line-height: 1.8;
+            margin-bottom: 1rem;
+            flex: 1 1 auto;
+        }
+
+        .chairman-meta-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.75rem;
+            padding-top: 0.8rem;
+            border-top: 1px solid var(--divider-color);
+            margin-top: auto;
         }
 
         .chairman-meta {
-            font-size: 0.88rem;
-            color: var(--text-muted);
-            font-weight: 500;
+            font-size: 0.84rem;
+            color: var(--text-secondary);
+            font-weight: 600;
+            min-width: 0;
+        }
+
+        .btn-card-more {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.25rem;
+            padding: 0.34rem 0.8rem;
+            border-radius: var(--radius-sm);
+            border: 1px solid var(--card-border);
+            background-color: var(--bg-subtle);
+            color: var(--primary);
+            font-family: var(--font-bangla);
+            font-size: 0.8rem;
+            font-weight: 700;
+            cursor: pointer;
+            flex-shrink: 0;
+            transition: var(--transition);
+        }
+
+        .btn-card-more:hover {
+            border-color: var(--primary);
+            background-color: var(--primary-glow);
+        }
+
+        .carousel-dots {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 0.45rem;
+            margin-top: 1.25rem;
+        }
+
+        .carousel-dot {
+            width: 9px;
+            height: 9px;
+            border-radius: 9999px;
+            border: none;
+            background-color: var(--card-border);
+            cursor: pointer;
+            padding: 0;
+            transition: var(--transition);
+        }
+
+        .carousel-dot.active {
+            width: 24px;
+            background-color: var(--primary);
+        }
+
+        /* Admin Access Request Form Section */
+        .access-request-section {
+            padding: 4rem 0 0;
+            width: 85%;
+            max-width: none;
+            margin: 0 auto;
+        }
+
+        .access-request-card {
+            background-color: var(--card-bg);
+            border: 1px solid var(--card-border);
+            border-radius: var(--radius-lg);
+            padding: 2.25rem 2.5rem;
+        }
+
+        .access-request-head {
+            margin-bottom: 1.35rem;
+        }
+
+        .access-request-head h3 {
+            font-size: 1.4rem;
+            font-weight: 700;
+            color: var(--text-primary);
+            margin-bottom: 0.3rem;
+        }
+
+        .access-request-head p {
+            color: var(--text-secondary);
+            font-size: 0.94rem;
+        }
+
+        .access-request-grid {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
+            gap: 0.9rem;
+            align-items: end;
+        }
+
+        .access-request-feedback {
+            margin-top: 0.9rem;
+            padding: 0.7rem 0.95rem;
+            border-radius: var(--radius-md);
+            font-size: 0.9rem;
+            font-weight: 600;
+            display: none;
+        }
+
+        .access-request-feedback.success {
+            display: block;
+            background-color: rgba(16, 185, 129, 0.12);
+            color: #065f46;
+            border: 1px solid rgba(16, 185, 129, 0.3);
+        }
+
+        .access-request-feedback.error {
+            display: block;
+            background-color: rgba(239, 68, 68, 0.1);
+            color: #991b1b;
+            border: 1px solid rgba(239, 68, 68, 0.28);
+        }
+
+        [data-theme="dark"] .access-request-feedback.success {
+            color: #6ee7b7;
+        }
+
+        [data-theme="dark"] .access-request-feedback.error {
+            color: #fca5a5;
         }
 
         /* Services Section */
@@ -285,9 +553,12 @@
             border: 1px solid var(--card-border);
             border-radius: var(--radius-lg);
             padding: 1.85rem;
-            display: flex;
-            flex-direction: column;
-            gap: 0.9rem;
+            display: grid;
+            grid-template-columns: auto 1fr;
+            grid-template-rows: auto 1fr;
+            column-gap: 0.9rem;
+            row-gap: 0.85rem;
+            align-items: center;
             transition: var(--transition);
         }
 
@@ -297,6 +568,8 @@
         }
 
         .service-icon {
+            grid-column: 1;
+            grid-row: 1;
             width: 46px;
             height: 46px;
             background-color: var(--primary-glow);
@@ -305,6 +578,7 @@
             display: flex;
             align-items: center;
             justify-content: center;
+            flex-shrink: 0;
         }
 
         .service-icon svg {
@@ -316,15 +590,23 @@
         }
 
         .service-title {
+            grid-column: 2;
+            grid-row: 1;
             font-size: 1.15rem;
             font-weight: 700;
             color: var(--text-primary);
+            line-height: 1.35;
+            margin: 0;
         }
 
         .service-desc {
+            grid-column: 1 / -1;
+            grid-row: 2;
+            align-self: start;
             font-size: 0.93rem;
             color: var(--text-secondary);
             line-height: 1.7;
+            margin: 0;
         }
 
         /* Quick Portal Links Strip */
@@ -376,16 +658,38 @@
             width: 85%;
             max-width: none;
             margin: 0 auto;
-            display: grid;
-            grid-template-columns: 1.5fr 1fr 1.2fr;
-            gap: 2.5rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 2.25rem;
+        }
+
+        .footer-col {
+            min-width: 0;
+        }
+
+        .footer-col-logo {
+            flex: 0 0 auto;
+        }
+
+        .footer-col-desc {
+            flex: 1.4 1 0;
+            max-width: 340px;
+        }
+
+        .footer-col-links {
+            flex: 0.9 1 0;
+        }
+
+        .footer-col-contact {
+            flex: 1.25 1 0;
         }
 
         .footer-logo {
             display: flex;
             align-items: center;
             gap: 0.75rem;
-            margin-bottom: 1rem;
+            margin-bottom: 0;
         }
 
         .footer-logo-text h2 {
@@ -431,6 +735,16 @@
             color: #2dd4bf;
         }
 
+        .footer-brand-col {
+            display: flex;
+            flex-direction: column;
+            gap: 0.85rem;
+        }
+
+        .footer-links-group {
+            display: contents;
+        }
+
         .footer-bottom {
             width: 85%;
             max-width: none;
@@ -438,12 +752,13 @@
             padding-top: 1.25rem;
             border-top: 1px solid rgba(255, 255, 255, 0.1);
             display: flex;
-            justify-content: space-between;
+            justify-content: center;
             align-items: center;
+            text-align: center;
             flex-wrap: wrap;
-            gap: 0.75rem;
-            font-size: 0.84rem;
-            color: #94a3b8;
+            gap: 0.5rem;
+            font-size: 0.86rem;
+            color: #cbd5e1;
         }
 
         @media (max-width: 1024px) {
@@ -453,38 +768,184 @@
             .landing-stats-grid {
                 grid-template-columns: repeat(2, minmax(0, 1fr));
             }
-            .chairman-card {
-                grid-template-columns: 1fr;
-                text-align: center;
-                padding: 2.25rem 1.5rem;
-                gap: 2rem;
+            .access-request-grid {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
             }
             .footer-container {
-                grid-template-columns: 1fr 1fr;
+                flex-wrap: wrap;
+                gap: 2rem;
+            }
+            .footer-col-logo,
+            .footer-col-desc,
+            .footer-col-links,
+            .footer-col-contact {
+                flex: 1 1 calc(50% - 1rem);
+                max-width: none;
             }
         }
 
         @media (max-width: 767px) {
             .landing-header {
                 width: 100%;
-                padding: 0.85rem 1rem;
+                padding: 0.7rem 1rem;
                 gap: 0.75rem;
             }
             .nav-links {
                 display: none;
             }
+            .hero-viewport-wrap {
+                min-height: auto;
+                display: flex;
+                flex-direction: column;
+                justify-content: flex-start;
+                padding: 0;
+            }
+            body.has-mobile-bottom-nav .landing-footer {
+                padding-bottom: 5.75rem;
+            }
             .hero-section {
-                padding: 3.75rem 1.25rem 5.5rem;
+                flex: 0 0 auto;
+                min-height: calc(100vh - 196px);
+                min-height: calc(100svh - 196px);
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                text-align: center;
+                padding: 2rem 1.15rem;
+                background: linear-gradient(180deg, rgba(10, 20, 38, 0.72) 0%, rgba(15, 76, 72, 0.78) 100%),
+                            url('/hero-bg.jpg') center/cover no-repeat;
+            }
+            .hero-content {
+                width: 100%;
+            }
+            .hero-content-inner {
+                max-width: 100%;
+                margin: 0 auto;
+            }
+            .hero-kicker {
+                font-size: 0.88rem;
+                margin-bottom: 0.7rem;
+            }
+            .hero-title {
+                font-size: clamp(1.38rem, 5.4vw, 1.85rem);
+                line-height: 1.36;
+                max-width: 100%;
+                margin: 0 auto 1rem;
+            }
+            .hero-title-line1 {
+                font-size: clamp(1.42rem, 5.8vw, 1.92rem);
+            }
+            .hero-title-line2 {
+                font-size: clamp(0.98rem, 4.5vw, 1.35rem);
+                white-space: nowrap;
+                margin-top: 0.14rem;
+            }
+            .hero-description {
+                font-size: 0.96rem;
+                line-height: 1.65;
+                margin: 0 auto 1.6rem;
+            }
+            .hero-actions {
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                gap: 0.65rem;
+                width: 100%;
+                margin: 0 auto;
+                justify-content: center;
+            }
+            .hero-actions .btn-primary,
+            .hero-actions .btn-secondary {
+                width: 70%;
+                min-width: 0;
+                padding: 0.78rem 0.9rem;
+                font-size: 0.9rem;
+                white-space: nowrap;
+                justify-content: center;
+                margin: 0 auto;
+            }
+            .hero-actions .btn-primary svg,
+            .hero-actions .btn-secondary svg {
+                width: 16px !important;
+                height: 16px !important;
+                flex-shrink: 0;
             }
             .landing-stats-wrap {
                 width: 100%;
-                padding: 0 1.25rem;
+                padding: 0.95rem 1rem 1.35rem;
+                margin-top: 0;
+            }
+            .landing-stats-grid {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+                gap: 0.75rem;
+            }
+            .landing-stat-card {
+                padding: 1.1rem 0.65rem;
+                min-height: 98px;
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                justify-content: center;
+            }
+            .landing-stat-num {
+                font-size: 1.7rem;
+            }
+            .landing-stat-label {
+                font-size: 0.85rem;
+            }
+            .carousel-slide {
+                flex: 0 0 100%;
+            }
+            .carousel-nav-btns {
+                display: none !important;
+            }
+            .carousel-header-row h2 {
+                font-size: 1.45rem;
+            }
+            .chairman-card {
+                padding: 1.5rem 1.2rem 1.25rem;
+                gap: 1rem;
+            }
+            .chairman-card-top {
+                flex-direction: column;
+                align-items: center;
+                text-align: center;
+                gap: 0.7rem;
+            }
+            .chairman-avatar-frame {
+                width: 82px;
+                height: 82px;
+                margin: 0 auto;
+            }
+            .chairman-identity {
+                text-align: center;
+            }
+            .chairman-saying {
+                text-align: center;
+            }
+            .chairman-text {
+                text-align: center;
+                font-size: 0.94rem;
+                margin-bottom: 0.85rem;
+            }
+            .chairman-meta-row {
+                text-align: left;
             }
             .chairman-section,
             .services-section,
+            .access-request-section,
             .quick-access-section {
                 width: 100%;
-                padding: 3.5rem 1.25rem;
+                padding: 2.75rem 1rem;
+            }
+            .access-request-section {
+                padding-bottom: 0;
+            }
+            .access-request-card {
+                padding: 1.4rem 1.2rem;
+            }
+            .access-request-grid {
+                grid-template-columns: 1fr;
             }
             .services-container,
             .footer-container,
@@ -495,11 +956,64 @@
                 grid-template-columns: 1fr;
             }
             .quick-access-card {
-                padding: 1.75rem 1.5rem;
+                padding: 1.5rem 1.2rem;
+                gap: 1.15rem;
+            }
+            .quick-access-actions {
+                width: 100%;
+                display: flex;
+                flex-wrap: nowrap;
+                gap: 0.6rem;
+            }
+            .quick-access-actions .btn-primary,
+            .quick-access-actions .btn-secondary {
+                flex: 1 1 0;
+                min-width: 0;
+                justify-content: center;
+                white-space: nowrap;
+                font-size: 0.86rem;
+                padding: 0.72rem 0.55rem;
+            }
+            .landing-footer {
+                padding: 2.5rem 1.15rem 1.75rem;
             }
             .footer-container {
-                grid-template-columns: 1fr;
-                gap: 2rem;
+                flex-direction: column;
+                align-items: stretch;
+                gap: 1.5rem;
+            }
+            .footer-col-logo,
+            .footer-col-desc,
+            .footer-col-links,
+            .footer-col-contact {
+                flex: 0 0 auto;
+                width: 100%;
+                max-width: none;
+            }
+            .footer-col-logo .footer-logo {
+                display: flex;
+                justify-content: center;
+                width: 100%;
+            }
+            .footer-col-logo .brand-logo-img {
+                width: 70%;
+                max-width: 70%;
+                height: auto;
+                margin: 0 auto;
+                display: block;
+            }
+            .footer-col-desc .footer-text {
+                font-size: 0.88rem;
+                line-height: 1.7;
+            }
+            .footer-col-links .footer-links {
+                display: grid;
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+                gap: 0.65rem 1.25rem;
+            }
+            .footer-bottom {
+                margin-top: 1.75rem;
+                font-size: 0.8rem;
             }
         }
     </style>
@@ -509,30 +1023,21 @@
     <!-- Sticky Header Navbar -->
     <div class="landing-nav-wrap">
         <header class="landing-header">
-            <a href="/" class="landing-logo">
-                <div class="logo-icon">AUP</div>
-                <div class="logo-text">
-                    <h2>ইউনিয়ন পোর্টাল</h2>
-                    <p>স্মার্ট নাগরিক তথ্য সেবা</p>
-                </div>
+            <a href="/" class="landing-logo" aria-label="ইউনিয়ন পোর্টাল">
+                <img src="/logo.png" alt="ইউনিয়ন পোর্টাল" class="brand-logo-img">
             </a>
 
             <nav class="nav-links" aria-label="প্রধান নেভিগেশন">
                 <a href="/" class="nav-link">হোম</a>
                 <a href="/voters" class="nav-link">ভোটার তালিকা</a>
-                <a href="#services" class="nav-link">সেবাসমূহ</a>
+                <a href="/services" class="nav-link">সেবাসমূহ</a>
                 <a href="/profile" class="nav-link" data-auth-only data-profile-link style="display: none;">প্রোফাইল</a>
-                <a href="#chairman" class="nav-link">চেয়ারম্যানের বাণী</a>
-                <a href="#contact" class="nav-link">যোগাযোগ</a>
             </nav>
 
             <div class="nav-actions">
-                <button class="btn-icon" id="theme-toggle" title="থিম পরিবর্তন করুন" aria-label="থিম পরিবর্তন করুন">
-                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:19px;height:19px;"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path></svg>
-                </button>
                 <a href="/login" class="btn-primary" data-guest-only>
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:17px;height:17px;"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"></path><polyline points="10 17 15 12 10 7"></polyline><line x1="15" y1="12" x2="3" y2="12"></line></svg>
-                    লগইন করুন
+                    লগইন
                 </a>
                 <div class="profile-menu-wrap" data-auth-only style="display: none;">
                     <button type="button" class="profile-menu-trigger" data-profile-menu-trigger aria-haspopup="true" aria-expanded="false" aria-label="প্রোফাইল মেনু">
@@ -566,75 +1071,154 @@
                         </button>
                     </div>
                 </div>
+                <button type="button" class="public-menu-btn" data-public-menu-open aria-label="মেনু খুলুন" aria-expanded="false">
+                    <svg viewBox="0 0 24 24"><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>
+                </button>
             </div>
         </header>
     </div>
 
-    <!-- Hero Section -->
-    <section class="hero-section">
-        <div class="hero-content">
-            <span class="hero-kicker">স্মার্ট গভর্নেন্স ও ডিজিটাল ইউনিয়ন পরিষদ</span>
-            <h1 class="hero-title">ইউনিয়ন পরিষদ <span>নাগরিক তথ্য</span> ও সেবা পোর্টালে স্বাগতম</h1>
-            <p class="hero-description">ভোটার তথ্য, জাতীয় পরিচয়পত্র, নাগরিক প্রোফাইল ও ডিজিটাল সনদ সেবা এখন এক প্ল্যাটফর্মে। নিরাপদ ও দ্রুত সেবাদানে আমরা সর্বদা প্রতিশ্রুতিবদ্ধ।</p>
-            <div class="hero-actions">
-                <a href="/voters" class="btn-primary">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:19px;height:19px;"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
-                    ভোটার সিরিয়াল নং দেখুন
-                </a>
-                <a href="/login" class="btn-secondary" data-guest-only>
-                    লগইন করুন
-                </a>
-                <a href="/dashboard" class="btn-secondary" data-panel-only style="display: none;">
-                    ড্যাশবোর্ডে যান
-                </a>
-                <a href="/profile" class="btn-secondary" data-auth-only data-profile-link style="display: none;">
-                    আমার প্রোফাইল
-                </a>
-            </div>
-        </div>
-    </section>
-
-    <!-- Stats Summary Strip -->
-    <div class="landing-stats-wrap">
-        <section class="landing-stats-grid" aria-label="পোর্টাল পরিসংখ্যান">
-            <div class="landing-stat-card">
-                <div class="landing-stat-num" id="live-citizen-count">—</div>
-                <div class="landing-stat-label">নিবন্ধিত নাগরিক</div>
-            </div>
-            <div class="landing-stat-card">
-                <div class="landing-stat-num">১২</div>
-                <div class="landing-stat-label">গ্রাম / এলাকা</div>
-            </div>
-            <div class="landing-stat-card">
-                <div class="landing-stat-num">০৯</div>
-                <div class="landing-stat-label">ওয়ার্ড সংখ্যা</div>
-            </div>
-            <div class="landing-stat-card">
-                <div class="landing-stat-num">১০+</div>
-                <div class="landing-stat-label">অনলাইন সেবাসমূহ</div>
+    <!-- Hero + Stats Viewport Wrapper (100vh on desktop; mobile shows hero + 2 cards) -->
+    <div class="hero-viewport-wrap">
+        <!-- Hero Section -->
+        <section class="hero-section">
+            <div class="hero-content">
+                <div class="hero-content-inner">
+                    <span class="hero-kicker">স্মার্ট গভর্নেন্স ও ডিজিটাল ইউনিয়ন পরিষদ</span>
+                    <h1 class="hero-title"><span class="hero-title-line1">১ নং অষ্টধার <span class="hero-title-accent">ইউনিয়ন পরিষদ</span></span><span class="hero-title-line2">নাগরিক তথ্য ও সেবা পোর্টালে স্বাগতম</span></h1>
+                    <p class="hero-description">ভোটার তথ্য, জাতীয় পরিচয়পত্র, নাগরিক প্রোফাইল ও ডিজিটাল সনদ সেবা এখন এক প্ল্যাটফর্মে। নিরাপদ ও দ্রুত সেবাদানে আমরা সর্বদা প্রতিশ্রুতিবদ্ধ।</p>
+                    <div class="hero-actions">
+                        <a href="/voters" class="btn-primary">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:19px;height:19px;"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                            ভোটার সিরিয়াল নং দেখুন
+                        </a>
+                        <a href="/profile" class="btn-secondary" data-citizen-only data-profile-link style="display: none;">
+                            আমার প্রোফাইল
+                        </a>
+                        <a href="/dashboard" class="btn-secondary" data-panel-only style="display: none;">
+                            ড্যাশবোর্ডে যান
+                        </a>
+                    </div>
+                </div>
             </div>
         </section>
+
+        <!-- Stats Summary Strip -->
+        <div class="landing-stats-wrap">
+            <section class="landing-stats-grid" aria-label="পোর্টাল পরিসংখ্যান">
+                <div class="landing-stat-card">
+                    <div class="landing-stat-num" id="live-citizen-count">—</div>
+                    <div class="landing-stat-label">নিবন্ধিত নাগরিক</div>
+                </div>
+                <div class="landing-stat-card">
+                    <div class="landing-stat-num">১২</div>
+                    <div class="landing-stat-label">গ্রাম / এলাকা</div>
+                </div>
+                <div class="landing-stat-card">
+                    <div class="landing-stat-num">০৯</div>
+                    <div class="landing-stat-label">ওয়ার্ড সংখ্যা</div>
+                </div>
+                <div class="landing-stat-card">
+                    <div class="landing-stat-num">১০+</div>
+                    <div class="landing-stat-label">অনলাইন সেবাসমূহ</div>
+                </div>
+            </section>
+        </div>
     </div>
 
-    <!-- Chairman Message Section -->
+    <!-- Chairman & Leadership Message Carousel Section -->
     <section class="chairman-section" id="chairman">
-        <div class="chairman-card">
-            <div class="chairman-image-container">
-                <div class="chairman-avatar-frame" aria-hidden="true">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="width: 80px; height: 80px;">
-                        <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
-                        <circle cx="12" cy="7" r="4"></circle>
-                    </svg>
-                </div>
-                <div class="chairman-name">মোঃ ইসমাইল হোসেন</div>
-                <div class="chairman-title">চেয়ারম্যান, ইউনিয়ন পরিষদ</div>
+        <div class="carousel-header-row">
+            <div class="carousel-header-text">
+                <h2>চেয়ারম্যান ও নেতৃত্বের বাণী</h2>
+                <p>১ নং অষ্টধার ইউনিয়ন পরিষদের দায়িত্বশীল নেতৃত্বের বার্তা</p>
             </div>
-            <div class="chairman-saying">
-                <h3>চেয়ারম্যানের বাণী</h3>
-                <p class="chairman-text">"স্মার্ট ইউনিয়ন বিনির্মাণে ইউনিয়ন পরিষদের সকল নাগরিক ও ভোটারের তথ্য একীভূত এবং সম্পূর্ণ ডিজিটাল করার লক্ষ্যে এই তথ্য পোর্টাল চালু করা হয়েছে। এখানে প্রতিটি নাগরিক তাদের মোবাইল নম্বর ও এনআইডি বা জন্ম নিবন্ধন ব্যবহার করে নিজেদের প্রোফাইল দেখতে পারবেন। এই প্ল্যাটফর্মটি আমাদের কাজে স্বচ্ছতা বাড়াবে এবং নাগরিক সেবাকে সাধারণ মানুষের আরও কাছাকাছি নিয়ে আসবে।"</p>
-                <div class="chairman-meta">ইউনিয়ন পরিষদ ডিজিটাল তথ্য সেবা কেন্দ্র</div>
+            <div class="carousel-nav-btns">
+                <button type="button" class="carousel-arrow-btn" id="chairman-prev-btn" aria-label="পূর্ববর্তী বাণী">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:18px;height:18px;"><polyline points="15 18 9 12 15 6"></polyline></svg>
+                </button>
+                <button type="button" class="carousel-arrow-btn" id="chairman-next-btn" aria-label="পরবর্তী বাণী">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:18px;height:18px;"><polyline points="9 18 15 12 9 6"></polyline></svg>
+                </button>
             </div>
         </div>
+
+        <div class="carousel-viewport" id="chairman-carousel-viewport">
+            <div class="carousel-track" id="chairman-carousel-track">
+                <div class="carousel-slide">
+                    <article class="chairman-card">
+                        <div class="chairman-card-top">
+                            <div class="chairman-avatar-frame" aria-hidden="true">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" style="width: 38px; height: 38px;">
+                                    <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+                                    <circle cx="12" cy="7" r="4"></circle>
+                                </svg>
+                            </div>
+                            <div class="chairman-identity">
+                                <div class="chairman-name">মোঃ ইসমাইল হোসেন</div>
+                                <div class="chairman-title">চেয়ারম্যান, ১ নং অষ্টধার ইউনিয়ন পরিষদ</div>
+                            </div>
+                        </div>
+                        <div class="chairman-saying">
+                            <p class="chairman-text">"স্মার্ট ইউনিয়ন বিনির্মাণে ইউনিয়ন পরিষদের সকল নাগরিক ও ভোটারের তথ্য একীভূত এবং সম্পূর্ণ ডিজিটাল করার লক্ষ্যে এই তথ্য পোর্টাল চালু করা হয়েছে। এখানে প্রতিটি নাগরিক সহজেই ভোটার সিরিয়াল ও প্রয়োজনীয় তথ্য যাচাই করতে পারবেন।"</p>
+                            <div class="chairman-meta-row">
+                                <div class="chairman-meta">ইউনিয়ন পরিষদ ডিজিটাল তথ্য সেবা কেন্দ্র</div>
+                                <button type="button" class="btn-card-more" aria-label="বিস্তারিত">বিস্তারিত →</button>
+                            </div>
+                        </div>
+                    </article>
+                </div>
+
+                <div class="carousel-slide">
+                    <article class="chairman-card">
+                        <div class="chairman-card-top">
+                            <div class="chairman-avatar-frame" aria-hidden="true">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" style="width: 38px; height: 38px;">
+                                    <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+                                    <circle cx="12" cy="7" r="4"></circle>
+                                </svg>
+                            </div>
+                            <div class="chairman-identity">
+                                <div class="chairman-name">ইউনিয়ন প্রশাসনিক কর্মকর্তা</div>
+                                <div class="chairman-title">সচিব, ১ নং অষ্টধার ইউনিয়ন পরিষদ</div>
+                            </div>
+                        </div>
+                        <div class="chairman-saying">
+                            <p class="chairman-text">"নাগরিক সেবা সহজ, স্বচ্ছ ও সময়সাশ্রয়ী করাই আমাদের মূল লক্ষ্য। অনলাইন ভোটার অনুসন্ধান ও ডিজিটাল রেজিস্ট্রি ব্যবস্থার মাধ্যমে ইউনিয়নের প্রতিটি পরিবার এখন দ্রুত সেবা পাচ্ছেন।"</p>
+                            <div class="chairman-meta-row">
+                                <div class="chairman-meta">ইউনিয়ন পরিষদ সচিবালয়</div>
+                                <button type="button" class="btn-card-more" aria-label="বিস্তারিত">বিস্তারিত →</button>
+                            </div>
+                        </div>
+                    </article>
+                </div>
+
+                <div class="carousel-slide">
+                    <article class="chairman-card">
+                        <div class="chairman-card-top">
+                            <div class="chairman-avatar-frame" aria-hidden="true">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" style="width: 38px; height: 38px;">
+                                    <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+                                    <circle cx="12" cy="7" r="4"></circle>
+                                </svg>
+                            </div>
+                            <div class="chairman-identity">
+                                <div class="chairman-name">প্যানেল চেয়ারম্যান</div>
+                                <div class="chairman-title">সদস্য, ১ নং অষ্টধার ইউনিয়ন পরিষদ</div>
+                            </div>
+                        </div>
+                        <div class="chairman-saying">
+                            <p class="chairman-text">"প্রযুক্তিনির্ভর এই উদ্যোগের ফলে এলাকার সাধারণ মানুষ ঘরে বসেই ভোটার নম্বর, ওয়ার্ড ও সিরিয়াল তথ্য জানতে পারছেন। আমাদের ইউনিয়নকে একটি আধুনিক ও স্বচ্ছ মডেল ইউনিয়ন হিসেবে গড়ে তুলতে সবার সহযোগিতা কাম্য।"</p>
+                            <div class="chairman-meta-row">
+                                <div class="chairman-meta">ইউনিয়ন পরিষদ সচিবালয়</div>
+                                <button type="button" class="btn-card-more" aria-label="বিস্তারিত">বিস্তারিত →</button>
+                            </div>
+                        </div>
+                    </article>
+                </div>
+            </div>
+        </div>
+        <div class="carousel-dots" id="chairman-carousel-dots" aria-label="স্লাইড নির্দেশক"></div>
     </section>
 
     <!-- Services Grid Section -->
@@ -696,6 +1280,34 @@
         </div>
     </section>
 
+    <!-- Admin Access Request Section -->
+    <section class="access-request-section" id="access-request">
+        <div class="access-request-card">
+            <div class="access-request-head">
+                <h3>অ্যাডমিন অ্যাক্সেসের আবেদন</h3>
+                <p>ইউনিয়ন পোর্টালে অ্যাডমিন বা কো-অ্যাডমিন হিসেবে কাজ করতে আপনার মোবাইল নম্বর, জিমেইল এবং এনআইডি নম্বর দিয়ে আবেদন করুন। অ্যাডমিন যাচাই করে অনুমোদন দিলে Google দিয়ে লগইন করতে পারবেন।</p>
+            </div>
+            <form id="access-request-form" class="access-request-grid" onsubmit="handleAccessRequestSubmit(event)">
+                <div class="form-group">
+                    <label class="form-label" for="req-mobile">ফোন নাম্বার <span>*</span></label>
+                    <input type="tel" id="req-mobile" class="form-control" placeholder="যেমন: 017XXXXXXXX" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="req-email">জিমেইল ঠিকানা <span>*</span></label>
+                    <input type="email" id="req-email" class="form-control" placeholder="example@gmail.com" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="req-nid">এনআইডি নাম্বার <span>*</span></label>
+                    <input type="text" id="req-nid" class="form-control" placeholder="জাতীয় পরিচয়পত্র নম্বর" required>
+                </div>
+                <button type="submit" class="btn-primary" id="req-submit-btn" style="height: 44px; white-space: nowrap;">
+                    আবেদন জমা দিন
+                </button>
+            </form>
+            <div id="access-request-feedback" class="access-request-feedback" role="status" aria-live="polite"></div>
+        </div>
+    </section>
+
     <!-- Quick Access Section -->
     <section class="quick-access-section">
         <div class="quick-access-card">
@@ -714,37 +1326,34 @@
     <!-- Landing Footer -->
     <footer class="landing-footer" id="contact">
         <div class="footer-container">
-            <div>
+            <div class="footer-col footer-col-logo">
                 <div class="footer-logo">
-                    <div class="logo-icon">AUP</div>
-                    <div class="footer-logo-text">
-                        <h2>ইউনিয়ন পোর্টাল</h2>
-                        <p>ডিজিটাল তথ্য সেবা পোর্টাল</p>
-                    </div>
+                    <img src="/logo.png" alt="ইউনিয়ন পোর্টাল" class="brand-logo-img">
                 </div>
+            </div>
+            <div class="footer-col footer-col-desc">
                 <p class="footer-text">স্মার্ট বাংলাদেশ এবং ডিজিটাল গভর্ন্যান্সের অংশ হিসেবে আমরা ইউনিয়নের নাগরিকদের হাতের মুঠোয় সরকারি সকল সেবা ও তথ্যাদি পৌঁছে দিতে নিরলস কাজ করে যাচ্ছি।</p>
             </div>
-            <div>
+            <div class="footer-col footer-col-links">
                 <h4 class="footer-title">জরুরি লিঙ্কসমূহ</h4>
                 <ul class="footer-links">
                     <li><a href="/">প্রধান পাতা</a></li>
                     <li><a href="/voters">ভোটার তালিকা</a></li>
-                    <li><a href="#services">সেবাসমূহ</a></li>
+                    <li><a href="/services">সেবাসমূহ</a></li>
                     <li data-auth-only style="display: none;"><a href="/profile" data-profile-link>প্রোফাইল</a></li>
                     <li data-guest-only><a href="/login">লগইন</a></li>
                 </ul>
             </div>
-            <div>
+            <div class="footer-col footer-col-contact">
                 <h4 class="footer-title">যোগাযোগ</h4>
-                <p class="footer-text"><strong>ঠিকানা:</strong> ইউনিয়ন পরিষদ কার্যালয়, বাংলাদেশ</p>
+                <p class="footer-text"><strong>ঠিকানা:</strong> ১ নং অষ্টধার ইউনিয়ন পরিষদ কার্যালয়</p>
                 <p class="footer-text"><strong>মোবাইল:</strong> +৮৮০ ১৭xxxxxxxx</p>
                 <p class="footer-text"><strong>ইমেইল:</strong> info@unioncouncil.gov.bd</p>
-                <p class="footer-text"><strong>কার্যদিবস:</strong> রবিবার - বৃহস্পতিবার (সকাল ৯:০০ - বিকেল ৫:০০)</p>
+                <p class="footer-text"><strong>কার্যদিবস:</strong> শনি - বৃহস্পতি (সকাল ৯:০০ - বিকাল ৫:০০)</p>
             </div>
         </div>
         <div class="footer-bottom">
-            <p>&copy; ২০২৬ ইউনিয়ন পোর্টাল। সর্বস্বত্ব সংরক্ষিত।</p>
-            <p style="font-family: var(--font-english);">Union Citizen Information System</p>
+            <p>&copy; ২০২৬ ১ নং অষ্টধার ইউনিয়ন পোর্টাল — <span style="font-family: var(--font-english); font-weight: 600;">Arafa Sajid</span></p>
         </div>
     </footer>
 
@@ -752,8 +1361,252 @@
         document.addEventListener("DOMContentLoaded", () => {
             initTheme();
             fetchLiveStats();
-            document.getElementById("theme-toggle").addEventListener("click", toggleTheme);
+            const cachedLead = (() => {
+                try { return sessionStorage.getItem("union_leadership_enabled"); } catch (e) { return null; }
+            })();
+            const chairmanSection = document.getElementById("chairman");
+            if (cachedLead === "false" && chairmanSection) {
+                chairmanSection.style.display = "none";
+            }
+            syncSiteSettingsAndLeadership();
+            const legacyThemeBtn = document.getElementById("theme-toggle");
+            if (legacyThemeBtn) legacyThemeBtn.addEventListener("click", toggleTheme);
         });
+
+        async function syncSiteSettingsAndLeadership() {
+            const chairmanSection = document.getElementById("chairman");
+            let enabled = true;
+            try {
+                const res = await fetch("/api/site-settings", { credentials: "same-origin", cache: "no-store" });
+                if (res.ok) {
+                    const data = await res.json();
+                    enabled = !(data && data.leadershipSectionEnabled === false);
+                    try { sessionStorage.setItem("union_leadership_enabled", String(enabled)); } catch (e) {}
+                }
+            } catch (e) {
+                // default to enabled on transient error
+            }
+            if (!enabled) {
+                if (chairmanSection) chairmanSection.style.display = "none";
+                return;
+            }
+            if (chairmanSection) chairmanSection.style.display = "";
+            loadLeadershipMessages().finally(() => {
+                initChairmanCarousel();
+            });
+        }
+
+        function escHtml(v) {
+            return String(v ?? "")
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#39;");
+        }
+
+        function safePhotoSrc(url) {
+            if (!url || typeof url !== "string") return "";
+            const t = url.trim();
+            if (t.startsWith("https://") || t.startsWith("http://") || t.startsWith("/") || t.startsWith("data:image/")) {
+                return t;
+            }
+            return "";
+        }
+
+        async function loadLeadershipMessages() {
+            const track = document.getElementById("chairman-carousel-track");
+            if (!track) return;
+            try {
+                const res = await fetch("/api/leadership-messages", { credentials: "same-origin" });
+                if (!res.ok) return;
+                const list = await res.json();
+                if (!Array.isArray(list) || list.length === 0) return;
+
+                const defaultAvatarSvg = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" style="width: 38px; height: 38px;"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>`;
+
+                track.innerHTML = list.map((item) => {
+                    const photo = safePhotoSrc(item.photoUrl);
+                    const avatarHtml = photo
+                        ? `<img src="${escHtml(photo)}" alt="${escHtml(item.name || "")}" referrerpolicy="no-referrer">`
+                        : defaultAvatarSvg;
+                    const footerText = item.footerLabel && String(item.footerLabel).trim()
+                        ? item.footerLabel.trim()
+                        : "ইউনিয়ন পরিষদ সচিবালয়";
+                    return `
+                        <div class="carousel-slide">
+                            <article class="chairman-card">
+                                <div class="chairman-card-top">
+                                    <div class="chairman-avatar-frame" aria-hidden="true">${avatarHtml}</div>
+                                    <div class="chairman-identity">
+                                        <div class="chairman-name">${escHtml(item.name || "")}</div>
+                                        <div class="chairman-title">${escHtml(item.designation || "")}</div>
+                                    </div>
+                                </div>
+                                <div class="chairman-saying">
+                                    <p class="chairman-text">"${escHtml(item.message || "")}"</p>
+                                    <div class="chairman-meta-row">
+                                        <div class="chairman-meta">${escHtml(footerText)}</div>
+                                        <button type="button" class="btn-card-more" aria-label="বিস্তারিত">বিস্তারিত →</button>
+                                    </div>
+                                </div>
+                            </article>
+                        </div>
+                    `;
+                }).join("");
+            } catch (e) {
+                // keep default fallback slides
+            }
+        }
+
+        function initChairmanCarousel() {
+            const viewport = document.getElementById("chairman-carousel-viewport");
+            const track = document.getElementById("chairman-carousel-track");
+            const dotsWrap = document.getElementById("chairman-carousel-dots");
+            const prevBtn = document.getElementById("chairman-prev-btn");
+            const nextBtn = document.getElementById("chairman-next-btn");
+            if (!viewport || !track || !dotsWrap) return;
+
+            const slides = Array.from(track.querySelectorAll(".carousel-slide"));
+            if (slides.length === 0) return;
+
+            let currentIndex = 0;
+            let timer = null;
+            let touchStartX = 0;
+
+            const getVisibleCount = () => window.innerWidth <= 767 ? 1 : 2;
+            const getMaxIndex = () => Math.max(0, slides.length - getVisibleCount());
+
+            const renderDots = () => {
+                const maxIdx = getMaxIndex();
+                dotsWrap.innerHTML = "";
+                for (let i = 0; i <= maxIdx; i++) {
+                    const dot = document.createElement("button");
+                    dot.type = "button";
+                    dot.className = `carousel-dot${i === currentIndex ? " active" : ""}`;
+                    dot.setAttribute("aria-label", `স্লাইড ${i + 1}`);
+                    dot.addEventListener("click", () => {
+                        currentIndex = i;
+                        updateSlide();
+                        restartAuto();
+                    });
+                    dotsWrap.appendChild(dot);
+                }
+            };
+
+            const updateSlide = () => {
+                const maxIdx = getMaxIndex();
+                if (currentIndex > maxIdx) currentIndex = 0;
+                if (currentIndex < 0) currentIndex = maxIdx;
+
+                const slideWidth = slides[0].getBoundingClientRect().width;
+                const styles = window.getComputedStyle(track);
+                const gap = parseFloat(styles.gap || styles.columnGap || "0") || 0;
+                const offset = currentIndex * (slideWidth + gap);
+                track.style.transform = `translate3d(-${offset}px, 0, 0)`;
+
+                dotsWrap.querySelectorAll(".carousel-dot").forEach((d, idx) => {
+                    d.classList.toggle("active", idx === currentIndex);
+                });
+            };
+
+            const next = () => {
+                const maxIdx = getMaxIndex();
+                currentIndex = currentIndex >= maxIdx ? 0 : currentIndex + 1;
+                updateSlide();
+            };
+
+            const prev = () => {
+                const maxIdx = getMaxIndex();
+                currentIndex = currentIndex <= 0 ? maxIdx : currentIndex - 1;
+                updateSlide();
+            };
+
+            const stopAuto = () => {
+                if (timer) {
+                    clearInterval(timer);
+                    timer = null;
+                }
+            };
+
+            const restartAuto = () => {
+                stopAuto();
+                if (getMaxIndex() > 0) {
+                    timer = setInterval(next, 4500);
+                }
+            };
+
+            if (prevBtn) prevBtn.addEventListener("click", () => { prev(); restartAuto(); });
+            if (nextBtn) nextBtn.addEventListener("click", () => { next(); restartAuto(); });
+
+            viewport.addEventListener("mouseenter", stopAuto);
+            viewport.addEventListener("mouseleave", restartAuto);
+            viewport.addEventListener("touchstart", (e) => {
+                touchStartX = e.touches[0].clientX;
+                stopAuto();
+            }, { passive: true });
+            viewport.addEventListener("touchend", (e) => {
+                const delta = e.changedTouches[0].clientX - touchStartX;
+                if (Math.abs(delta) > 40) {
+                    if (delta < 0) next();
+                    else prev();
+                }
+                restartAuto();
+            }, { passive: true });
+
+            window.addEventListener("resize", () => {
+                const maxIdx = getMaxIndex();
+                if (currentIndex > maxIdx) currentIndex = maxIdx;
+                renderDots();
+                updateSlide();
+            });
+
+            renderDots();
+            updateSlide();
+            restartAuto();
+        }
+
+        async function handleAccessRequestSubmit(e) {
+            e.preventDefault();
+            const mobileEl = document.getElementById("req-mobile");
+            const emailEl = document.getElementById("req-email");
+            const nidEl = document.getElementById("req-nid");
+            const btn = document.getElementById("req-submit-btn");
+            const feedback = document.getElementById("access-request-feedback");
+
+            if (!feedback) return;
+            feedback.className = "access-request-feedback";
+            feedback.textContent = "";
+
+            const mobile = mobileEl.value.trim();
+            const email = emailEl.value.trim().toLowerCase();
+            const nid = nidEl.value.trim();
+
+            btn.disabled = true;
+            try {
+                const res = await fetch("/api/access-requests", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    credentials: "same-origin",
+                    body: JSON.stringify({ mobile, email, nid })
+                });
+                const data = await res.json();
+                if (!res.ok) {
+                    throw new Error(data.error || "আবেদন জমা দেওয়া যায়নি।");
+                }
+                feedback.className = "access-request-feedback success";
+                feedback.textContent = data.message || "আপনার আবেদনটি সফলভাবে জমা হয়েছে।";
+                mobileEl.value = "";
+                emailEl.value = "";
+                nidEl.value = "";
+            } catch (err) {
+                feedback.className = "access-request-feedback error";
+                feedback.textContent = err.message || "আবেদন জমা দিতে সমস্যা হয়েছে।";
+            } finally {
+                btn.disabled = false;
+            }
+        }
+        window.handleAccessRequestSubmit = handleAccessRequestSubmit;
 
         function initTheme() {
             const currentTheme = localStorage.getItem("theme") || "light";

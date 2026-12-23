@@ -1,0 +1,1013 @@
+<!DOCTYPE html>
+<html lang="bn" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>কাস্টমাইজেশন ও হোমপেজ বাণী | ইউনিয়ন পোর্টাল</title>
+    <link rel="icon" type="image/png" href="/logo.png">
+    <link rel="stylesheet" href="/tailwind.css">
+    <link rel="stylesheet" href="/style.css">
+    <script src="/ui.js" defer></script>
+    <style>
+        .settings-layout {
+            display: grid;
+            grid-template-columns: minmax(320px, 1.05fr) minmax(320px, 1.35fr);
+            gap: 1.35rem;
+            align-items: start;
+        }
+        @media (max-width: 1024px) {
+            .settings-layout {
+                grid-template-columns: 1fr;
+            }
+        }
+        .card-header-flex {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 0.75rem;
+            border-bottom: 1px solid var(--divider-color);
+            padding-bottom: 0.85rem;
+            margin-bottom: 1.15rem;
+        }
+        .card-header-flex h3 {
+            font-size: 1.06rem;
+            font-weight: 700;
+            color: var(--text-primary);
+            margin: 0;
+        }
+        .photo-picker-row {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            flex-wrap: wrap;
+        }
+        .photo-preview-circle {
+            width: 72px;
+            height: 72px;
+            border-radius: 999px;
+            background: var(--primary-glow);
+            border: 2px solid var(--primary);
+            color: var(--primary);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            flex-shrink: 0;
+        }
+        .photo-preview-circle img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+        }
+        .photo-picker-controls {
+            flex: 1;
+            min-width: 180px;
+            display: flex;
+            flex-direction: column;
+            gap: 0.45rem;
+        }
+        .photo-picker-btns {
+            display: flex;
+            gap: 0.5rem;
+            flex-wrap: wrap;
+        }
+        .live-preview-wrap {
+            margin-top: 1.25rem;
+            padding-top: 1.15rem;
+            border-top: 1px dashed var(--card-border);
+        }
+        .live-preview-label {
+            font-size: 0.8rem;
+            font-weight: 700;
+            color: var(--text-muted);
+            margin-bottom: 0.65rem;
+            display: block;
+        }
+        .preview-chairman-card {
+            background-color: var(--bg-subtle);
+            border: 1px solid var(--card-border);
+            border-radius: 16px;
+            padding: 1.25rem;
+            display: flex;
+            flex-direction: column;
+            gap: 0.85rem;
+        }
+        .preview-card-top {
+            display: flex;
+            align-items: center;
+            gap: 0.85rem;
+        }
+        .preview-avatar {
+            width: 56px;
+            height: 56px;
+            border-radius: 999px;
+            border: 2px solid var(--primary);
+            background: var(--primary-glow);
+            color: var(--primary);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            flex-shrink: 0;
+        }
+        .preview-avatar img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+        }
+        .preview-name {
+            font-size: 1rem;
+            font-weight: 700;
+            color: var(--text-primary);
+            line-height: 1.3;
+        }
+        .preview-designation {
+            font-size: 0.82rem;
+            color: var(--primary);
+            font-weight: 600;
+        }
+        .preview-quote {
+            font-size: 0.9rem;
+            color: var(--text-secondary);
+            line-height: 1.68;
+            margin: 0;
+        }
+        .preview-meta-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 0.5rem;
+            padding-top: 0.65rem;
+            border-top: 1px solid var(--divider-color);
+            font-size: 0.78rem;
+            color: var(--text-muted);
+        }
+        .preview-more-tag {
+            display: inline-flex;
+            align-items: center;
+            padding: 0.25rem 0.65rem;
+            border-radius: 999px;
+            background: var(--card-bg);
+            border: 1px solid var(--card-border);
+            color: var(--primary);
+            font-weight: 700;
+            font-size: 0.76rem;
+        }
+        .messages-list {
+            display: flex;
+            flex-direction: column;
+            gap: 0.95rem;
+        }
+        .msg-item-card {
+            background-color: var(--card-bg);
+            border: 1px solid var(--card-border);
+            border-radius: 15px;
+            padding: 1.15rem 1.2rem;
+            display: flex;
+            flex-direction: column;
+            gap: 0.75rem;
+            transition: border-color 0.2s ease;
+        }
+        .msg-item-card:hover {
+            border-color: var(--primary);
+        }
+        .msg-item-top {
+            display: flex;
+            align-items: center;
+            gap: 0.85rem;
+        }
+        .msg-item-avatar {
+            width: 54px;
+            height: 54px;
+            border-radius: 999px;
+            background: var(--primary-glow);
+            border: 2px solid var(--primary);
+            color: var(--primary);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            flex-shrink: 0;
+        }
+        .msg-item-avatar img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+        .msg-item-info {
+            flex: 1;
+            min-width: 0;
+        }
+        .msg-item-name {
+            font-size: 1rem;
+            font-weight: 700;
+            color: var(--text-primary);
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            flex-wrap: wrap;
+        }
+        .msg-order-chip {
+            font-size: 0.74rem;
+            font-weight: 700;
+            padding: 0.14rem 0.5rem;
+            border-radius: 999px;
+            background: var(--bg-subtle);
+            border: 1px solid var(--card-border);
+            color: var(--text-secondary);
+        }
+        .msg-item-desig {
+            font-size: 0.84rem;
+            color: var(--primary);
+            font-weight: 600;
+        }
+        .msg-item-quote {
+            font-size: 0.9rem;
+            color: var(--text-secondary);
+            line-height: 1.65;
+            margin: 0;
+        }
+        .msg-item-footer {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.75rem;
+            flex-wrap: wrap;
+            padding-top: 0.65rem;
+            border-top: 1px solid var(--divider-color);
+        }
+        .msg-item-unit {
+            font-size: 0.8rem;
+            color: var(--text-muted);
+        }
+        .msg-item-actions {
+            display: flex;
+            gap: 0.45rem;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+        .btn-danger-soft {
+            background: rgba(220, 38, 38, 0.1);
+            color: #dc2626;
+            border: 1px solid rgba(220, 38, 38, 0.25);
+            border-radius: var(--radius-md);
+            padding: 0.42rem 0.8rem;
+            font-family: var(--font-bangla);
+            font-size: 0.84rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: var(--transition);
+        }
+        .btn-danger-soft:hover {
+            background: #dc2626;
+            color: #ffffff;
+        }
+        .btn-danger-solid {
+            background: #dc2626;
+            color: #ffffff;
+            border: 1px solid #dc2626;
+            border-radius: var(--radius-md);
+            padding: 0.42rem 0.8rem;
+            font-family: var(--font-bangla);
+            font-size: 0.84rem;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        .toast-banner {
+            position: fixed;
+            bottom: 1.5rem;
+            right: 1.5rem;
+            z-index: 200;
+            padding: 0.8rem 1.15rem;
+            border-radius: 12px;
+            background: #0f766e;
+            color: #ffffff;
+            font-size: 0.9rem;
+            font-weight: 600;
+            box-shadow: 0 14px 32px -12px rgba(15, 23, 42, 0.4);
+            opacity: 0;
+            transform: translateY(12px);
+            pointer-events: none;
+            transition: opacity 0.22s ease, transform 0.22s ease;
+        }
+        .toast-banner.show {
+            opacity: 1;
+            transform: translateY(0);
+        }
+        .toast-banner.error {
+            background: #dc2626;
+        }
+        @media (max-width: 767px) {
+            .main-content {
+                padding-bottom: 5.5rem;
+            }
+            .toast-banner {
+                bottom: 5rem;
+                left: 1rem;
+                right: 1rem;
+                text-align: center;
+            }
+        }
+        .visibility-card {
+            margin-bottom: 1.35rem;
+        }
+        .visibility-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 1.25rem;
+            flex-wrap: wrap;
+        }
+        .visibility-info h3 {
+            font-size: 1.06rem;
+            font-weight: 700;
+            color: var(--text-primary);
+            margin: 0 0 0.25rem;
+        }
+        .visibility-info p {
+            font-size: 0.9rem;
+            color: var(--text-secondary);
+            margin: 0;
+        }
+        .radio-toggle-group {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            flex-wrap: wrap;
+        }
+        .radio-toggle-option {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.55rem;
+            padding: 0.62rem 1.05rem;
+            border-radius: var(--radius-md);
+            border: 1px solid var(--card-border);
+            background-color: var(--bg-subtle);
+            color: var(--text-primary);
+            font-size: 0.92rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: var(--transition);
+            user-select: none;
+        }
+        .radio-toggle-option:hover {
+            border-color: var(--primary);
+        }
+        .radio-toggle-option input[type="radio"] {
+            width: 17px;
+            height: 17px;
+            accent-color: var(--primary);
+            cursor: pointer;
+            margin: 0;
+        }
+        .radio-toggle-option.is-selected-on {
+            background-color: rgba(15, 118, 110, 0.1);
+            border-color: var(--primary);
+            color: var(--primary);
+        }
+        .radio-toggle-option.is-selected-off {
+            background-color: rgba(220, 38, 38, 0.08);
+            border-color: rgba(220, 38, 38, 0.45);
+            color: #dc2626;
+        }
+        [data-theme="dark"] .radio-toggle-option.is-selected-off {
+            color: #fca5a5;
+        }
+        .radio-toggle-option input[type="radio"]:disabled {
+            cursor: not-allowed;
+        }
+        @media (max-width: 640px) {
+            .radio-toggle-group {
+                width: 100%;
+                display: grid;
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+            .radio-toggle-option {
+                justify-content: center;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="app-container">
+
+        <!-- Mobile Sidebar Backdrop -->
+        <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+
+        <!-- Sidebar Navigation -->
+        <aside class="sidebar" id="sidebar">
+            <div>
+                <div class="sidebar-logo">
+                    <a href="/dashboard" class="sidebar-brand-group" aria-label="ইউনিয়ন পোর্টাল">
+                        <img src="/logo.png" alt="ইউনিয়ন পোর্টাল" class="brand-logo-img">
+                    </a>
+                    <button type="button" class="sidebar-collapse-btn" data-sidebar-collapse aria-label="মেনু ছোট করুন" title="মেনু ছোট করুন">
+                        <svg viewBox="0 0 24 24"><polyline points="11 17 6 12 11 7"></polyline><polyline points="18 17 13 12 18 7"></polyline></svg>
+                    </button>
+                    <button type="button" class="sidebar-close-btn" id="sidebar-close-btn" aria-label="মেনু বন্ধ করুন" title="মেনু বন্ধ করুন">
+                        <svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                    </button>
+                </div>
+
+                <nav class="sidebar-nav">
+                    <a href="/dashboard" class="nav-item">
+                        <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1"></rect><rect x="14" y="3" width="7" height="5" rx="1"></rect><rect x="14" y="12" width="7" height="9" rx="1"></rect><rect x="3" y="16" width="7" height="5" rx="1"></rect></svg>
+                        ড্যাশবোর্ড
+                    </a>
+                    <a href="/citizens" class="nav-item">
+                        <svg viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
+                        ভোটার এলাকা ও তালিকা
+                    </a>
+                    <a href="/sms" class="nav-item">
+                        <svg viewBox="0 0 24 24"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path><polyline points="22,6 12,13 2,6"></polyline></svg>
+                        শুভেচ্ছা বার্তা (SMS)
+                    </a>
+                    <a href="/profile" class="nav-item">
+                        <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"></circle><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"></path></svg>
+                        প্রোফাইল
+                    </a>
+                    <a href="/admin" class="nav-item admin-only">
+                        <svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
+                        অ্যাডমিন ও রোল ব্যবস্থাপনা
+                    </a>
+                    <a href="/settings" class="nav-item active admin-only">
+                        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+                        কাস্টমাইজেশন
+                    </a>
+                    <div class="sidebar-dropdown">
+                        <button type="button" class="nav-item dropdown-toggle" onclick="this.parentElement.classList.toggle('open')">
+                            <svg viewBox="0 0 24 24"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path><polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline></svg>
+                            ডাটা ও রিপোর্ট
+                            <svg class="dropdown-arrow" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                        </button>
+                        <div class="sidebar-submenu">
+                            <a href="/citizens?action=print" class="nav-item">তালিকা প্রিন্ট করুন</a>
+                            <a href="/citizens?action=exportCSV" class="nav-item">CSV এক্সপোর্ট</a>
+                            <a href="/citizens?action=exportJSON" class="nav-item">JSON ব্যাকআপ</a>
+                            <a href="/citizens?action=import" class="nav-item">ব্যাকআপ রিস্টোর</a>
+                        </div>
+                    </div>
+                </nav>
+            </div>
+
+            <div class="sidebar-footer">
+                <div class="sidebar-site-wrap">
+                    <a href="/" class="sidebar-site-btn" title="ওয়েবসাইট / ফ্রন্টএন্ড দেখুন">
+                        <svg viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg>
+                        ওয়েবসাইট
+                    </a>
+                </div>
+                <div class="sidebar-footer-row">
+                    <div class="user-profile">
+                        <div class="user-avatar" id="current-user-avatar" data-user-avatar>ইউ</div>
+                        <div class="user-info">
+                            <h4 id="current-user-name" data-user-name>ইউনিয়ন সচিব</h4>
+                            <p data-user-role-short>ADMIN</p>
+                        </div>
+                    </div>
+                    <button type="button" class="sidebar-logout-btn" onclick="logoutAdmin()" title="লগআউট করুন" aria-label="লগআউট করুন">
+                        <svg viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>
+                    </button>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="main-content">
+
+            <header class="top-header">
+                <div class="header-left">
+                    <a href="/dashboard" class="topbar-mobile-logo" aria-label="ইউনিয়ন পোর্টাল">
+                        <img src="/logo.png" alt="ইউনিয়ন পোর্টাল" class="brand-logo-img">
+                    </a>
+                    <nav class="topbar-breadcrumb" aria-label="ব্রেডক্রাম্ব">
+                        <a href="/dashboard" class="topbar-crumb-root">ইউনিয়ন পোর্টাল</a>
+                        <span class="topbar-crumb-sep">/</span>
+                        <span class="topbar-crumb-current">কাস্টমাইজেশন</span>
+                    </nav>
+                </div>
+                <div class="header-actions">
+                    <form class="topbar-search" data-topbar-search role="search">
+                        <span class="topbar-search-icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                        </span>
+                        <input type="search" placeholder="যেকোনো কিছু খুঁজুন..." aria-label="যেকোনো কিছু খুঁজুন">
+                    </form>
+                    <div class="notif-menu-wrap">
+                        <button type="button" class="topbar-icon-btn" data-notif-trigger aria-haspopup="true" aria-expanded="false" aria-label="বিজ্ঞপ্তি" title="বিজ্ঞপ্তি">
+                            <svg viewBox="0 0 24 24"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>
+                        </button>
+                        <div class="notif-dropdown-menu" role="region" aria-label="বিজ্ঞপ্তি তালিকা">
+                            <div class="notif-dropdown-title">বিজ্ঞপ্তি</div>
+                            <div class="notif-empty-state">কোনো নতুন বিজ্ঞপ্তি নেই।<br>শীঘ্রই বিজ্ঞপ্তি সুবিধা চালু করা হবে।</div>
+                        </div>
+                    </div>
+                    <button type="button" class="mobile-menu-btn" id="mobile-menu-btn" aria-label="মেনু খুলুন" aria-expanded="false">
+                        <svg viewBox="0 0 24 24"><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>
+                    </button>
+                </div>
+            </header>
+
+            <div class="page-intro-bar">
+                <div>
+                    <h1>ওয়েবসাইট কাস্টমাইজেশন</h1>
+                    <p>হোমপেজের চেয়ারম্যান ও নেতৃত্বের বাণী যোগ, সম্পাদনা ও ছবি পরিবর্তন করুন</p>
+                </div>
+                <a href="/" class="btn-secondary btn-small">হোমপেজ দেখুন</a>
+            </div>
+
+            <section class="card visibility-card" aria-labelledby="leadership-visibility-title">
+                <div class="visibility-row">
+                    <div class="visibility-info">
+                        <h3 id="leadership-visibility-title">শুভেচ্ছা বার্তা সেকশন প্রদর্শন</h3>
+                        <p>হোমপেজে চেয়ারম্যান ও নেতৃত্বের বাণী (শুভেচ্ছা বার্তা) অংশটি চালু অথবা বন্ধ রাখুন।</p>
+                    </div>
+                    <div class="radio-toggle-group" role="radiogroup" aria-labelledby="leadership-visibility-title">
+                        <label class="radio-toggle-option is-selected-on" id="lbl-leadership-on">
+                            <input type="radio" name="leadershipSectionEnabled" id="radio-leadership-on" value="true" checked onchange="handleLeadershipVisibilityChange(true)">
+                            <span>চালু (অন)</span>
+                        </label>
+                        <label class="radio-toggle-option" id="lbl-leadership-off">
+                            <input type="radio" name="leadershipSectionEnabled" id="radio-leadership-off" value="false" onchange="handleLeadershipVisibilityChange(false)">
+                            <span>বন্ধ (অফ)</span>
+                        </label>
+                    </div>
+                </div>
+            </section>
+
+            <div class="settings-layout">
+                <!-- Left: Add / Edit Leadership Message Form -->
+                <section class="card">
+                    <div class="card-header-flex">
+                        <h3 id="form-card-title">নতুন বাণী যোগ করুন</h3>
+                        <button type="button" class="btn-secondary btn-small" id="btn-cancel-edit" style="display: none;" onclick="resetForm()">বাতিল</button>
+                    </div>
+
+                    <form id="leadership-form" onsubmit="handleSaveMessage(event)" style="display: flex; flex-direction: column; gap: 0.95rem;">
+                        <input type="hidden" id="msg-id" value="">
+
+                        <div class="form-group">
+                            <label class="form-label">প্রোফাইল ছবি (ঐচ্ছিক)</label>
+                            <div class="photo-picker-row">
+                                <div class="photo-preview-circle" id="photo-preview-circle"></div>
+                                <div class="photo-picker-controls">
+                                    <div class="photo-picker-btns">
+                                        <label class="btn-secondary btn-small" style="cursor: pointer; margin: 0;">
+                                            ছবি আপলোড
+                                            <input type="file" id="msg-photo-file" accept="image/jpeg,image/png,image/webp,image/gif" style="display: none;" onchange="handlePhotoUpload(event)">
+                                        </label>
+                                        <button type="button" class="btn-secondary btn-small" onclick="clearPhoto()">ছবি মুছুন</button>
+                                    </div>
+                                    <input type="url" id="msg-photo-url" class="form-control" placeholder="অথবা ছবির লিংক (https://...)" oninput="syncPhotoPreviewFromUrl()">
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="form-group">
+                            <label class="form-label" for="msg-name">নাম <span style="color: var(--danger);">*</span></label>
+                            <input type="text" id="msg-name" class="form-control" placeholder="যেমন: মোঃ ইসমাইল হোসেন" required maxlength="120" oninput="updateLivePreview()">
+                        </div>
+
+                        <div class="form-group">
+                            <label class="form-label" for="msg-designation">পদবি <span style="color: var(--danger);">*</span></label>
+                            <input type="text" id="msg-designation" class="form-control" placeholder="যেমন: চেয়ারম্যান, ১ নং অষ্টধার ইউনিয়ন পরিষদ" required maxlength="160" oninput="updateLivePreview()">
+                        </div>
+
+                        <div class="form-group">
+                            <label class="form-label" for="msg-text">বাণী / বার্তা <span style="color: var(--danger);">*</span></label>
+                            <textarea id="msg-text" class="form-control" rows="4" placeholder="এখানে চেয়ারম্যান বা নেতৃত্বের বাণী লিখুন..." required maxlength="1200" oninput="updateLivePreview()"></textarea>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div class="form-group">
+                                <label class="form-label" for="msg-footer-label">নিচের পরিচয় / সচিবালয়</label>
+                                <input type="text" id="msg-footer-label" class="form-control" value="ইউনিয়ন পরিষদ সচিবালয়" maxlength="120" oninput="updateLivePreview()">
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label" for="msg-sort-order">প্রদর্শন ক্রম</label>
+                                <input type="number" id="msg-sort-order" class="form-control" value="1" min="0" max="999">
+                            </div>
+                        </div>
+
+                        <button type="submit" class="btn-primary" id="btn-submit-msg" style="width: 100%; margin-top: 0.25rem;">
+                            বাণী সংরক্ষণ করুন
+                        </button>
+                    </form>
+
+                    <div class="live-preview-wrap">
+                        <span class="live-preview-label">লাইভ কার্ড প্রিভিউ</span>
+                        <article class="preview-chairman-card">
+                            <div class="preview-card-top">
+                                <div class="preview-avatar" id="live-preview-avatar"></div>
+                                <div>
+                                    <div class="preview-name" id="live-preview-name">মোঃ ইসমাইল হোসেন</div>
+                                    <div class="preview-designation" id="live-preview-designation">চেয়ারম্যান, ১ নং অষ্টধার ইউনিয়ন পরিষদ</div>
+                                </div>
+                            </div>
+                            <p class="preview-quote" id="live-preview-quote">"এখানে আপনার লেখা বাণী হোমপেজে এভাবে দেখাবে।"</p>
+                            <div class="preview-meta-row">
+                                <span id="live-preview-footer">ইউনিয়ন পরিষদ সচিবালয়</span>
+                                <span class="preview-more-tag">বিস্তারিত →</span>
+                            </div>
+                        </article>
+                    </div>
+                </section>
+
+                <!-- Right: Existing Messages List -->
+                <section class="card">
+                    <div class="card-header-flex">
+                        <h3>হোমপেজে প্রদর্শিত বাণীসমূহ (<span id="msg-count-bn">০</span>)</h3>
+                        <button type="button" class="btn-secondary btn-small" onclick="loadMessages()">রিফ্রেশ</button>
+                    </div>
+                    <div id="messages-list" class="messages-list">
+                        <div style="text-align: center; padding: 2rem; color: var(--text-muted);">লোড হচ্ছে...</div>
+                    </div>
+                </section>
+            </div>
+        </main>
+    </div>
+
+    <div id="toast-banner" class="toast-banner" role="status" aria-live="polite"></div>
+
+    <script>
+        const DEFAULT_AVATAR_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" style="width:30px;height:30px;"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>`;
+        let currentMessages = [];
+        let uploadedPhotoDataUrl = '';
+        let pendingDeleteId = '';
+
+        function toBanglaNums(num) {
+            const digits = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'];
+            return String(num).replace(/\d/g, d => digits[d]);
+        }
+
+        function escHtml(val) {
+            if (val === undefined || val === null) return '';
+            return String(val)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function safePhotoSrc(url) {
+            if (!url || typeof url !== 'string') return '';
+            const trimmed = url.trim();
+            if (/^data:image\/(jpeg|jpg|png|webp|gif);base64,/i.test(trimmed)) return trimmed;
+            if (trimmed.startsWith('https://') || trimmed.startsWith('http://') || (trimmed.startsWith('/') && !trimmed.startsWith('//'))) {
+                return trimmed;
+            }
+            return '';
+        }
+
+        let toastTimer = null;
+        function showToast(text, isError = false) {
+            const el = document.getElementById('toast-banner');
+            if (!el) return;
+            el.textContent = text;
+            el.className = 'toast-banner show' + (isError ? ' error' : '');
+            if (toastTimer) clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => el.classList.remove('show'), 3200);
+        }
+
+        function getActivePhotoValue() {
+            if (uploadedPhotoDataUrl) return uploadedPhotoDataUrl;
+            const urlVal = (document.getElementById('msg-photo-url').value || '').trim();
+            return safePhotoSrc(urlVal);
+        }
+
+        function renderAvatarInto(el, photoSrc) {
+            if (!el) return;
+            const safe = safePhotoSrc(photoSrc);
+            if (safe) {
+                el.innerHTML = `<img src="${escHtml(safe)}" alt="ছবি" referrerpolicy="no-referrer">`;
+            } else {
+                el.innerHTML = DEFAULT_AVATAR_SVG;
+            }
+        }
+
+        function updateLivePreview() {
+            const name = (document.getElementById('msg-name').value || '').trim() || 'নাম এখানে দেখাবে';
+            const desig = (document.getElementById('msg-designation').value || '').trim() || 'পদবি এখানে দেখাবে';
+            const text = (document.getElementById('msg-text').value || '').trim() || 'এখানে আপনার লেখা বাণী হোমপেজে এভাবে দেখাবে।';
+            const footer = (document.getElementById('msg-footer-label').value || '').trim() || 'ইউনিয়ন পরিষদ সচিবালয়';
+            document.getElementById('live-preview-name').textContent = name;
+            document.getElementById('live-preview-designation').textContent = desig;
+            document.getElementById('live-preview-quote').textContent = `"${text}"`;
+            document.getElementById('live-preview-footer').textContent = footer;
+            const activePhoto = getActivePhotoValue();
+            renderAvatarInto(document.getElementById('photo-preview-circle'), activePhoto);
+            renderAvatarInto(document.getElementById('live-preview-avatar'), activePhoto);
+        }
+
+        function syncPhotoPreviewFromUrl() {
+            uploadedPhotoDataUrl = '';
+            updateLivePreview();
+        }
+
+        function clearPhoto() {
+            uploadedPhotoDataUrl = '';
+            document.getElementById('msg-photo-url').value = '';
+            document.getElementById('msg-photo-file').value = '';
+            updateLivePreview();
+        }
+
+        function handlePhotoUpload(event) {
+            const file = event.target.files && event.target.files[0];
+            if (!file) return;
+            if (!/^image\/(jpeg|jpg|png|webp|gif)$/i.test(file.type)) {
+                showToast('শুধুমাত্র JPG, PNG, WebP বা GIF ছবি আপলোড করুন।', true);
+                event.target.value = '';
+                return;
+            }
+            const reader = new FileReader();
+            reader.onload = () => {
+                const img = new Image();
+                img.onload = () => {
+                    const maxSize = 320;
+                    const scale = Math.min(1, maxSize / Math.max(img.width, img.height));
+                    const w = Math.max(1, Math.round(img.width * scale));
+                    const h = Math.max(1, Math.round(img.height * scale));
+                    const canvas = document.createElement('canvas');
+                    canvas.width = w;
+                    canvas.height = h;
+                    const ctx = canvas.getContext('2d');
+                    ctx.drawImage(img, 0, 0, w, h);
+                    uploadedPhotoDataUrl = canvas.toDataURL('image/jpeg', 0.82);
+                    document.getElementById('msg-photo-url').value = '';
+                    updateLivePreview();
+                };
+                img.onerror = () => showToast('ছবি পড়া যায়নি। অন্য ছবি চেষ্টা করুন।', true);
+                img.src = reader.result;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function resetForm() {
+            document.getElementById('msg-id').value = '';
+            document.getElementById('msg-name').value = '';
+            document.getElementById('msg-designation').value = '';
+            document.getElementById('msg-text').value = '';
+            document.getElementById('msg-footer-label').value = 'ইউনিয়ন পরিষদ সচিবালয়';
+            document.getElementById('msg-sort-order').value = String(currentMessages.length + 1);
+            clearPhoto();
+            document.getElementById('form-card-title').textContent = 'নতুন বাণী যোগ করুন';
+            document.getElementById('btn-submit-msg').textContent = 'বাণী সংরক্ষণ করুন';
+            document.getElementById('btn-cancel-edit').style.display = 'none';
+            updateLivePreview();
+        }
+
+        function startEditMessage(id) {
+            const item = currentMessages.find(m => m.id === id);
+            if (!item) return;
+            document.getElementById('msg-id').value = item.id;
+            document.getElementById('msg-name').value = item.name || '';
+            document.getElementById('msg-designation').value = item.designation || '';
+            document.getElementById('msg-text').value = item.message || '';
+            document.getElementById('msg-footer-label').value = item.footerLabel || 'ইউনিয়ন পরিষদ সচিবালয়';
+            document.getElementById('msg-sort-order').value = String(item.sortOrder ?? 0);
+
+            const photo = safePhotoSrc(item.photoUrl || '');
+            if (photo.startsWith('data:image/')) {
+                uploadedPhotoDataUrl = photo;
+                document.getElementById('msg-photo-url').value = '';
+            } else {
+                uploadedPhotoDataUrl = '';
+                document.getElementById('msg-photo-url').value = photo;
+            }
+            document.getElementById('msg-photo-file').value = '';
+            document.getElementById('form-card-title').textContent = 'বাণী সম্পাদনা করুন';
+            document.getElementById('btn-submit-msg').textContent = 'পরিবর্তন সংরক্ষণ করুন';
+            document.getElementById('btn-cancel-edit').style.display = 'inline-flex';
+            updateLivePreview();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function renderMessagesList() {
+            const wrap = document.getElementById('messages-list');
+            const countEl = document.getElementById('msg-count-bn');
+            if (countEl) countEl.textContent = toBanglaNums(currentMessages.length);
+            if (!wrap) return;
+
+            if (currentMessages.length === 0) {
+                wrap.innerHTML = `<div style="text-align:center; padding:2rem; color:var(--text-muted);">এখনো কোনো বাণী যুক্ত করা হয়নি। বাম পাশের ফর্ম দিয়ে নতুন বাণী যোগ করুন।</div>`;
+                return;
+            }
+
+            wrap.innerHTML = currentMessages.map(item => {
+                const photo = safePhotoSrc(item.photoUrl || '');
+                const avatarHtml = photo
+                    ? `<img src="${escHtml(photo)}" alt="${escHtml(item.name)}" referrerpolicy="no-referrer">`
+                    : DEFAULT_AVATAR_SVG;
+                const isConfirming = pendingDeleteId === item.id;
+                const deleteActions = isConfirming
+                    ? `<button type="button" class="btn-danger-solid" onclick="confirmDeleteMessage('${escHtml(item.id)}')">নিশ্চিত মুছুন</button>
+                       <button type="button" class="btn-secondary btn-small" onclick="cancelDeleteConfirm()">না</button>`
+                    : `<button type="button" class="btn-danger-soft" onclick="askDeleteMessage('${escHtml(item.id)}')">মুছুন</button>`;
+
+                return `
+                    <article class="msg-item-card">
+                        <div class="msg-item-top">
+                            <div class="msg-item-avatar">${avatarHtml}</div>
+                            <div class="msg-item-info">
+                                <div class="msg-item-name">
+                                    <span>${escHtml(item.name)}</span>
+                                    <span class="msg-order-chip">ক্রম ${toBanglaNums(item.sortOrder ?? 0)}</span>
+                                </div>
+                                <div class="msg-item-desig">${escHtml(item.designation)}</div>
+                            </div>
+                        </div>
+                        <p class="msg-item-quote">"${escHtml(item.message)}"</p>
+                        <div class="msg-item-footer">
+                            <span class="msg-item-unit">${escHtml(item.footerLabel || 'ইউনিয়ন পরিষদ সচিবালয়')}</span>
+                            <div class="msg-item-actions">
+                                <button type="button" class="btn-secondary btn-small" onclick="startEditMessage('${escHtml(item.id)}')">সম্পাদনা</button>
+                                ${deleteActions}
+                            </div>
+                        </div>
+                    </article>
+                `;
+            }).join('');
+        }
+
+        function askDeleteMessage(id) {
+            pendingDeleteId = id;
+            renderMessagesList();
+        }
+
+        function cancelDeleteConfirm() {
+            pendingDeleteId = '';
+            renderMessagesList();
+        }
+
+        async function confirmDeleteMessage(id) {
+            try {
+                const res = await fetch('/api/leadership-messages/delete', {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ id })
+                });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok) {
+                    showToast(data.error || 'বাণী মুছতে সমস্যা হয়েছে।', true);
+                    return;
+                }
+                pendingDeleteId = '';
+                if (document.getElementById('msg-id').value === id) resetForm();
+                showToast('বাণী সফলভাবে মুছে ফেলা হয়েছে।');
+                await loadMessages();
+            } catch (e) {
+                showToast('সার্ভারের সাথে সংযোগ ব্যর্থ হয়েছে।', true);
+            }
+        }
+
+        async function loadMessages() {
+            const wrap = document.getElementById('messages-list');
+            try {
+                const res = await fetch('/api/leadership-messages', { credentials: 'same-origin', cache: 'no-store' });
+                if (!res.ok) throw new Error('Failed');
+                const data = await res.json();
+                currentMessages = Array.isArray(data) ? data : [];
+                renderMessagesList();
+                if (!document.getElementById('msg-id').value) {
+                    document.getElementById('msg-sort-order').value = String(currentMessages.length + 1);
+                }
+            } catch (e) {
+                if (wrap) wrap.innerHTML = `<div style="text-align:center; padding:1.75rem; color:var(--danger);">বাণী লোড করতে সমস্যা হয়েছে।</div>`;
+            }
+        }
+
+        async function handleSaveMessage(event) {
+            event.preventDefault();
+            const id = (document.getElementById('msg-id').value || '').trim();
+            const name = (document.getElementById('msg-name').value || '').trim();
+            const designation = (document.getElementById('msg-designation').value || '').trim();
+            const message = (document.getElementById('msg-text').value || '').trim();
+            const footerLabel = (document.getElementById('msg-footer-label').value || '').trim() || 'ইউনিয়ন পরিষদ সচিবালয়';
+            const sortOrder = parseInt(document.getElementById('msg-sort-order').value, 10);
+            const rawUrl = (document.getElementById('msg-photo-url').value || '').trim();
+            const photoUrl = uploadedPhotoDataUrl || rawUrl;
+
+            if (!name || !designation || !message) {
+                showToast('নাম, পদবি এবং বাণী অবশ্যই লিখতে হবে।', true);
+                return;
+            }
+            if (photoUrl && !safePhotoSrc(photoUrl)) {
+                showToast('সঠিক ছবির লিংক দিন অথবা ছবি আপলোড করুন।', true);
+                return;
+            }
+
+            const btn = document.getElementById('btn-submit-msg');
+            btn.disabled = true;
+            try {
+                const endpoint = id ? '/api/leadership-messages/update' : '/api/leadership-messages';
+                const payload = {
+                    ...(id ? { id } : {}),
+                    name,
+                    designation,
+                    message,
+                    footerLabel,
+                    photoUrl: safePhotoSrc(photoUrl),
+                    sortOrder: Number.isFinite(sortOrder) ? sortOrder : 1
+                };
+                const res = await fetch(endpoint, {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok) {
+                    showToast(data.error || 'বাণী সংরক্ষণ করা যায়নি।', true);
+                    return;
+                }
+                showToast(id ? 'বাণী সফলভাবে হালনাগাদ হয়েছে।' : 'নতুন বাণী সফলভাবে যুক্ত হয়েছে।');
+                await loadMessages();
+                resetForm();
+            } catch (e) {
+                showToast('সার্ভারের সাথে সংযোগ ব্যর্থ হয়েছে।', true);
+            } finally {
+                btn.disabled = false;
+            }
+        }
+
+        async function logoutAdmin() {
+            if (window.UnionUI) window.UnionUI.clearAuth();
+            try {
+                await fetch('/api/logout', { method: 'POST', credentials: 'same-origin' });
+            } catch (e) {}
+            window.location.href = '/login';
+        }
+
+        function applyLeadershipVisibilityUI(enabled) {
+            const onRadio = document.getElementById('radio-leadership-on');
+            const offRadio = document.getElementById('radio-leadership-off');
+            const onLabel = document.getElementById('lbl-leadership-on');
+            const offLabel = document.getElementById('lbl-leadership-off');
+            if (onRadio) onRadio.checked = !!enabled;
+            if (offRadio) offRadio.checked = !enabled;
+            if (onLabel) onLabel.classList.toggle('is-selected-on', !!enabled);
+            if (offLabel) offLabel.classList.toggle('is-selected-off', !enabled);
+        }
+
+        async function loadSiteSettings() {
+            try {
+                const res = await fetch('/api/site-settings', { credentials: 'same-origin', cache: 'no-store' });
+                if (!res.ok) return;
+                const data = await res.json();
+                const enabled = !(data && data.leadershipSectionEnabled === false);
+                applyLeadershipVisibilityUI(enabled);
+                try { sessionStorage.setItem('union_leadership_enabled', String(enabled)); } catch (e) {}
+            } catch (e) {}
+        }
+
+        async function handleLeadershipVisibilityChange(enabled) {
+            const onRadio = document.getElementById('radio-leadership-on');
+            const offRadio = document.getElementById('radio-leadership-off');
+            applyLeadershipVisibilityUI(enabled);
+            if (onRadio) onRadio.disabled = true;
+            if (offRadio) offRadio.disabled = true;
+            try {
+                const res = await fetch('/api/site-settings', {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ leadershipSectionEnabled: !!enabled })
+                });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok) {
+                    applyLeadershipVisibilityUI(!enabled);
+                    showToast(data.error || 'সেটিংস সংরক্ষণ করা যায়নি।', true);
+                    return;
+                }
+                const saved = !(data.settings && data.settings.leadershipSectionEnabled === false);
+                applyLeadershipVisibilityUI(saved);
+                try { sessionStorage.setItem('union_leadership_enabled', String(saved)); } catch (e) {}
+                showToast(saved ? 'হোমপেজে শুভেচ্ছা বার্তা সেকশন চালু করা হয়েছে।' : 'হোমপেজে শুভেচ্ছা বার্তা সেকশন বন্ধ করা হয়েছে।');
+            } catch (e) {
+                applyLeadershipVisibilityUI(!enabled);
+                showToast('সার্ভারের সাথে সংযোগ ব্যর্থ হয়েছে।', true);
+            } finally {
+                if (onRadio) onRadio.disabled = false;
+                if (offRadio) offRadio.disabled = false;
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            const theme = localStorage.getItem('theme') || 'light';
+            document.documentElement.setAttribute('data-theme', theme);
+            if (window.UnionUI) {
+                window.UnionUI.updateThemeControls(theme);
+                window.UnionUI.syncUserBadges();
+            }
+            updateLivePreview();
+            loadSiteSettings();
+            loadMessages();
+        });
+    </script>
+</body>
+</html>

@@ -332,6 +332,154 @@ function readSMSLogsFile(callback) {
     });
 }
 
+const ACCESS_REQUESTS_FILE = path.join(__dirname, 'access_requests.json');
+
+function toAsciiDigitsLocal(str) {
+    const bn = '০১২৩৪৫৬৭৮৯';
+    return String(str || '').replace(/[০-৯]/g, (d) => String(bn.indexOf(d)));
+}
+
+function writeAccessRequestsFile(list, callback) {
+    fs.writeFile(ACCESS_REQUESTS_FILE, JSON.stringify(list, null, 4), 'utf8', callback);
+}
+
+function readAccessRequestsFile(callback) {
+    fs.exists(ACCESS_REQUESTS_FILE, (exists) => {
+        if (!exists) {
+            writeAccessRequestsFile([], (err) => {
+                if (err) return callback(err, null);
+                callback(null, []);
+            });
+        } else {
+            fs.readFile(ACCESS_REQUESTS_FILE, 'utf8', (err, content) => {
+                if (err) return callback(err, null);
+                try {
+                    const parsed = JSON.parse(content);
+                    callback(null, Array.isArray(parsed) ? parsed : []);
+                } catch (e) {
+                    callback(null, []);
+                }
+            });
+        }
+    });
+}
+
+function validateAccessRequestInput(payload) {
+    const rawMobile = toAsciiDigitsLocal(payload && payload.mobile).replace(/[\s\-()]/g, '');
+    const email = String((payload && payload.email) || '').trim().toLowerCase();
+    const rawNid = toAsciiDigitsLocal(payload && payload.nid).replace(/[\s\-]/g, '');
+
+    if (!rawMobile || !/^\+?\d{10,15}$/.test(rawMobile)) {
+        return { error: 'সঠিক মোবাইল নম্বর দিন (যেমন: 017XXXXXXXX)।' };
+    }
+    if (!email || email.length > 120 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        return { error: 'সঠিক Gmail / ইমেইল ঠিকানা লিখুন।' };
+    }
+    if (!rawNid || !/^\d{8,20}$/.test(rawNid)) {
+        return { error: 'সঠিক জাতীয় পরিচয়পত্র (NID) নম্বর দিন।' };
+    }
+    return { mobile: rawMobile, email, nid: rawNid };
+}
+
+const LEADERSHIP_MESSAGES_FILE = path.join(__dirname, 'leadership_messages.json');
+const SITE_SETTINGS_FILE = path.join(__dirname, 'site_settings.json');
+
+function readSiteSettingsFile(callback) {
+    fs.exists(SITE_SETTINGS_FILE, (exists) => {
+        if (!exists) {
+            return callback(null, { leadershipSectionEnabled: true });
+        }
+        fs.readFile(SITE_SETTINGS_FILE, 'utf8', (err, content) => {
+            if (err) return callback(null, { leadershipSectionEnabled: true });
+            try {
+                const parsed = JSON.parse(content);
+                callback(null, {
+                    leadershipSectionEnabled: !(parsed && parsed.leadershipSectionEnabled === false)
+                });
+            } catch (e) {
+                callback(null, { leadershipSectionEnabled: true });
+            }
+        });
+    });
+}
+
+function writeSiteSettingsFile(settings, callback) {
+    fs.writeFile(SITE_SETTINGS_FILE, JSON.stringify(settings, null, 4), 'utf8', callback);
+}
+
+function writeLeadershipFile(list, callback) {
+    fs.writeFile(LEADERSHIP_MESSAGES_FILE, JSON.stringify(list, null, 4), 'utf8', callback);
+}
+
+function readLeadershipFile(callback) {
+    fs.exists(LEADERSHIP_MESSAGES_FILE, (exists) => {
+        if (!exists) {
+            const defaults = db.DEFAULT_LEADERSHIP_MESSAGES.map((m) => ({
+                ...m,
+                createdAt: new Date().toISOString(),
+                updatedAt: new Date().toISOString()
+            }));
+            writeLeadershipFile(defaults, (err) => {
+                if (err) return callback(err, null);
+                callback(null, defaults);
+            });
+        } else {
+            fs.readFile(LEADERSHIP_MESSAGES_FILE, 'utf8', (err, content) => {
+                if (err) return callback(err, null);
+                try {
+                    const parsed = JSON.parse(content);
+                    callback(null, Array.isArray(parsed) ? parsed : []);
+                } catch (e) {
+                    callback(null, []);
+                }
+            });
+        }
+    });
+}
+
+function safeLeadershipPhotoUrl(url) {
+    if (!url || typeof url !== 'string') return '';
+    const trimmed = url.trim();
+    if (!trimmed) return '';
+    if (/^data:image\/(jpeg|jpg|png|webp|gif);base64,[A-Za-z0-9+/=\s]+$/i.test(trimmed)) {
+        if (trimmed.length > 650 * 1024) return null;
+        return trimmed;
+    }
+    if (/^https?:\/\//i.test(trimmed) || (trimmed.startsWith('/') && !trimmed.startsWith('//'))) {
+        if (trimmed.length > 2000) return null;
+        return trimmed;
+    }
+    return null;
+}
+
+function validateLeadershipInput(payload) {
+    const name = String((payload && payload.name) || '').trim();
+    const designation = String((payload && payload.designation) || '').trim();
+    const message = String((payload && payload.message) || '').trim();
+    const footerLabel = String((payload && payload.footerLabel) || 'ইউনিয়ন পরিষদ সচিবালয়').trim() || 'ইউনিয়ন পরিষদ সচিবালয়';
+    const rawPhoto = payload && payload.photoUrl !== undefined ? String(payload.photoUrl || '') : '';
+    const safePhoto = safeLeadershipPhotoUrl(rawPhoto);
+    const sortOrderRaw = Number(payload && payload.sortOrder);
+    const sortOrder = Number.isFinite(sortOrderRaw) ? Math.max(0, Math.min(999, Math.round(sortOrderRaw))) : 1;
+
+    if (!name || name.length > 120) {
+        return { error: 'সঠিক নাম লিখুন (সর্বোচ্চ ১২০ অক্ষর)।' };
+    }
+    if (!designation || designation.length > 160) {
+        return { error: 'সঠিক পদবি লিখুন (সর্বোচ্চ ১৬০ অক্ষর)।' };
+    }
+    if (!message || message.length > 1200) {
+        return { error: 'সঠিক বাণী লিখুন (সর্বোচ্চ ১২০০ অক্ষর)।' };
+    }
+    if (footerLabel.length > 120) {
+        return { error: 'নিচের পরিচয়ের লেখা সর্বোচ্চ ১২০ অক্ষর হতে পারে।' };
+    }
+    if (safePhoto === null) {
+        return { error: 'অবৈধ ছবি বা ছবির আকার অনেক বড় (সর্বোচ্চ ৬০০ KB JPG/PNG/WebP)।' };
+    }
+    return { name, designation, message, footerLabel, photoUrl: safePhoto, sortOrder };
+}
+
 const MIME_TYPES = {
     '.html': 'text/html; charset=utf-8',
     '.css': 'text/css; charset=utf-8',
@@ -339,6 +487,8 @@ const MIME_TYPES = {
     '.json': 'application/json; charset=utf-8',
     '.png': 'image/png',
     '.jpg': 'image/jpeg',
+    '.jpeg': 'image/jpeg',
+    '.webp': 'image/webp',
     '.gif': 'image/gif',
     '.svg': 'image/svg+xml'
 };
@@ -1036,6 +1186,458 @@ const server = http.createServer((req, res) => {
         return;
     }
 
+    // 2. API: Public Admin Access Request Submission
+    if (pathname === '/api/access-requests' && req.method === 'POST') {
+        if (!isSameOriginRequest(req)) {
+            sendJson(res, 403, { error: 'অবৈধ রিকোয়েস্ট উৎস (Invalid Origin)' });
+            return;
+        }
+        (async () => {
+            try {
+                const payload = await readJsonBody(req, 16 * 1024);
+                const validated = validateAccessRequestInput(payload);
+                if (validated.error) {
+                    sendJson(res, 400, { error: validated.error });
+                    return;
+                }
+
+                if (db.isDatabaseEnabled()) {
+                    const created = await db.createAccessRequest(validated);
+                    sendJson(res, 201, {
+                        success: true,
+                        message: 'আপনার আবেদনটি সফলভাবে জমা হয়েছে। অ্যাডমিন যাচাই করে অনুমোদন দিলে Google দিয়ে লগইন করতে পারবেন।',
+                        request: created
+                    });
+                    return;
+                }
+
+                readAccessRequestsFile((rErr, list) => {
+                    const current = (!rErr && Array.isArray(list)) ? list : [];
+                    const dup = current.find(r => r.email && r.email.toLowerCase() === validated.email && r.status === 'pending');
+                    if (dup) {
+                        sendJson(res, 409, { error: 'এই জিমেইল দিয়ে ইতোমধ্যে একটি আবেদন অপেক্ষমান রয়েছে। অনুগ্রহ করে অ্যাডমিনের অনুমোদনের অপেক্ষা করুন।' });
+                        return;
+                    }
+                    const created = {
+                        id: `req-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+                        mobile: validated.mobile,
+                        email: validated.email,
+                        nid: validated.nid,
+                        status: 'pending',
+                        assignedRole: null,
+                        reviewedBy: null,
+                        reviewedAt: null,
+                        createdAt: new Date().toISOString()
+                    };
+                    current.unshift(created);
+                    writeAccessRequestsFile(current, (wErr) => {
+                        if (wErr) {
+                            sendJson(res, 500, { error: 'আবেদন সংরক্ষণ করা যায়নি।' });
+                            return;
+                        }
+                        sendJson(res, 201, {
+                            success: true,
+                            message: 'আপনার আবেদনটি সফলভাবে জমা হয়েছে। অ্যাডমিন যাচাই করে অনুমোদন দিলে Google দিয়ে লগইন করতে পারবেন।',
+                            request: created
+                        });
+                    });
+                });
+            } catch (e) {
+                if (e && e.statusCode === 409) {
+                    sendJson(res, 409, { error: e.message });
+                } else if (e && (e.message === 'INVALID_JSON' || e.message === 'PAYLOAD_TOO_LARGE')) {
+                    sendJson(res, e.message === 'PAYLOAD_TOO_LARGE' ? 413 : 400, { error: 'Invalid JSON' });
+                } else {
+                    sendDbError(res, e);
+                }
+            }
+        })();
+        return;
+    }
+
+    // 2b. API: List Admin Access Requests (Admin only)
+    if (pathname === '/api/access-requests' && req.method === 'GET') {
+        if (!isAdmin) {
+            sendJson(res, 403, { error: 'অনাধিকার প্রবেশ নিষিদ্ধ (Access Denied)' });
+            return;
+        }
+        if (db.isDatabaseEnabled()) {
+            db.getAccessRequests()
+                .then((list) => sendJson(res, 200, list))
+                .catch((err) => sendDbError(res, err));
+            return;
+        }
+        readAccessRequestsFile((err, list) => {
+            if (err) {
+                sendJson(res, 500, { error: 'Database error' });
+                return;
+            }
+            const sorted = [...list].sort((a, b) => {
+                const aPend = a.status === 'pending' ? 0 : 1;
+                const bPend = b.status === 'pending' ? 0 : 1;
+                if (aPend !== bPend) return aPend - bPend;
+                return new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime();
+            });
+            sendJson(res, 200, sorted);
+        });
+        return;
+    }
+
+    // 2c. API: Approve or Reject Admin Access Request (Admin only)
+    if ((pathname === '/api/access-requests/approve' || pathname === '/api/access-requests/reject') && req.method === 'POST') {
+        if (!isAdmin) {
+            sendJson(res, 403, { error: 'অনাধিকার প্রবেশ নিষিদ্ধ (Access Denied)' });
+            return;
+        }
+        if (!isSameOriginRequest(req)) {
+            sendJson(res, 403, { error: 'অবৈধ রিকোয়েস্ট উৎস (Invalid Origin)' });
+            return;
+        }
+        const action = pathname.endsWith('/approve') ? 'approve' : 'reject';
+        (async () => {
+            try {
+                const payload = await readJsonBody(req, 16 * 1024);
+                const id = String((payload && payload.id) || '').trim();
+                const role = payload && payload.role === 'admin' ? 'admin' : 'co_admin';
+                if (!id) {
+                    sendJson(res, 400, { error: 'আবেদনের আইডি পাওয়া যায়নি।' });
+                    return;
+                }
+
+                if (db.isDatabaseEnabled()) {
+                    const result = await db.reviewAccessRequest({
+                        id,
+                        action,
+                        role,
+                        reviewedBy: sessionUsername || sessionName || 'admin'
+                    });
+                    if (!result) {
+                        sendJson(res, 404, { error: 'আবেদনটি পাওয়া যায়নি।' });
+                        return;
+                    }
+                    sendJson(res, 200, {
+                        success: true,
+                        action,
+                        request: result.request,
+                        user: result.invitedUser ? sanitizeUserForClient(result.invitedUser) : null
+                    });
+                    return;
+                }
+
+                readAccessRequestsFile((rErr, list) => {
+                    const current = (!rErr && Array.isArray(list)) ? list : [];
+                    const target = current.find(r => r.id === id);
+                    if (!target) {
+                        sendJson(res, 404, { error: 'আবেদনটি পাওয়া যায়নি।' });
+                        return;
+                    }
+                    target.status = action === 'approve' ? 'approved' : 'rejected';
+                    target.assignedRole = action === 'approve' ? role : null;
+                    target.reviewedBy = sessionUsername || sessionName || 'admin';
+                    target.reviewedAt = new Date().toISOString();
+
+                    writeAccessRequestsFile(current, (wErr) => {
+                        if (wErr) {
+                            sendJson(res, 500, { error: 'তথ্য সংরক্ষণ করা যায়নি।' });
+                            return;
+                        }
+                        if (action !== 'approve') {
+                            sendJson(res, 200, { success: true, action, request: target, user: null });
+                            return;
+                        }
+                        readUsersFile((uErr, users) => {
+                            const userList = (!uErr && Array.isArray(users)) ? users : [];
+                            const email = String(target.email || '').trim().toLowerCase();
+                            let existing = userList.find(u =>
+                                (u.email && u.email.toLowerCase() === email) ||
+                                (u.username && u.username.toLowerCase() === email)
+                            );
+                            if (existing) {
+                                existing.email = email;
+                                existing.role = role;
+                                if (!existing.mobile && target.mobile) existing.mobile = target.mobile;
+                            } else {
+                                existing = {
+                                    id: `user-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+                                    username: email,
+                                    email,
+                                    name: email.split('@')[0],
+                                    mobile: target.mobile || '',
+                                    role,
+                                    needsSetup: true,
+                                    inviteStatus: 'pending',
+                                    invitedBy: sessionUsername || 'admin',
+                                    invitedAt: new Date().toISOString()
+                                };
+                                userList.push(existing);
+                            }
+                            writeUsersFile(userList, (uwErr) => {
+                                if (uwErr) {
+                                    sendJson(res, 500, { error: 'ইউজার তালিকায় যোগ করা যায়নি।' });
+                                    return;
+                                }
+                                sendJson(res, 200, {
+                                    success: true,
+                                    action,
+                                    request: target,
+                                    user: sanitizeUserForClient(existing)
+                                });
+                            });
+                        });
+                    });
+                });
+            } catch (e) {
+                if (e && (e.message === 'INVALID_JSON' || e.message === 'PAYLOAD_TOO_LARGE')) {
+                    sendJson(res, 400, { error: 'Invalid JSON' });
+                } else {
+                    sendDbError(res, e);
+                }
+            }
+        })();
+        return;
+    }
+
+    // 2c-ii. API: Site Settings (Public GET, Admin-only POST)
+    if (pathname === '/api/site-settings' && req.method === 'GET') {
+        if (db.isDatabaseEnabled()) {
+            db.getSiteSettings()
+                .then((settings) => sendJson(res, 200, settings, { 'Cache-Control': 'no-cache' }))
+                .catch((err) => sendDbError(res, err));
+            return;
+        }
+        readSiteSettingsFile((err, settings) => {
+            sendJson(res, 200, settings || { leadershipSectionEnabled: true }, { 'Cache-Control': 'no-cache' });
+        });
+        return;
+    }
+
+    if (pathname === '/api/site-settings' && req.method === 'POST') {
+        if (!isAdmin) {
+            sendJson(res, 403, { error: 'শুধুমাত্র অ্যাডমিন সেটিংস পরিবর্তন করতে পারবেন।' });
+            return;
+        }
+        if (!isSameOriginRequest(req)) {
+            sendJson(res, 403, { error: 'অবৈধ রিকোয়েস্ট উৎস (Invalid Origin)' });
+            return;
+        }
+        (async () => {
+            try {
+                const payload = await readJsonBody(req, 64 * 1024);
+                if (!payload || typeof payload.leadershipSectionEnabled !== 'boolean') {
+                    sendJson(res, 400, { error: 'সঠিক অন/অফ মান প্রদান করুন।' });
+                    return;
+                }
+                const next = { leadershipSectionEnabled: payload.leadershipSectionEnabled };
+                if (db.isDatabaseEnabled()) {
+                    const updated = await db.updateSiteSettings(next);
+                    sendJson(res, 200, { success: true, settings: updated });
+                    return;
+                }
+                writeSiteSettingsFile(next, (wErr) => {
+                    if (wErr) {
+                        sendJson(res, 500, { error: 'সেটিংস সংরক্ষণ করা যায়নি।' });
+                        return;
+                    }
+                    sendJson(res, 200, { success: true, settings: next });
+                });
+            } catch (err) {
+                if (err && err.message === 'Payload too large') {
+                    sendJson(res, 413, { error: 'অনুরোধের আকার অনেক বড়।' });
+                } else if (err && err.message === 'Invalid JSON') {
+                    sendJson(res, 400, { error: 'অবৈধ তথ্য ফরম্যাট।' });
+                } else {
+                    sendDbError(res, err);
+                }
+            }
+        })();
+        return;
+    }
+
+    // 2d. API: Leadership / Chairman Messages (Public GET, Admin-only Create/Update/Delete)
+    if (pathname === '/api/leadership-messages' && req.method === 'GET') {
+        if (db.isDatabaseEnabled()) {
+            db.getLeadershipMessages()
+                .then((list) => sendJson(res, 200, list, { 'Cache-Control': 'no-cache' }))
+                .catch((err) => sendDbError(res, err));
+            return;
+        }
+        readLeadershipFile((err, list) => {
+            if (err) {
+                sendJson(res, 500, { error: 'বাণী লোড করতে সমস্যা হয়েছে।' });
+                return;
+            }
+            const sorted = [...list].sort((a, b) => (Number(a.sortOrder) || 0) - (Number(b.sortOrder) || 0));
+            sendJson(res, 200, sorted, { 'Cache-Control': 'no-cache' });
+        });
+        return;
+    }
+
+    if (pathname === '/api/leadership-messages' && req.method === 'POST') {
+        if (!isAdmin) {
+            sendJson(res, 403, { error: 'শুধুমাত্র অ্যাডমিন নতুন বাণী যোগ করতে পারবেন।' });
+            return;
+        }
+        if (!isSameOriginRequest(req)) {
+            sendJson(res, 403, { error: 'অবৈধ রিকোয়েস্ট উৎস (Invalid Origin)' });
+            return;
+        }
+        (async () => {
+            try {
+                const payload = await readJsonBody(req, 1024 * 1024);
+                const validated = validateLeadershipInput(payload);
+                if (validated.error) {
+                    sendJson(res, 400, { error: validated.error });
+                    return;
+                }
+                if (db.isDatabaseEnabled()) {
+                    const created = await db.createLeadershipMessage(validated);
+                    sendJson(res, 201, { success: true, item: created });
+                    return;
+                }
+                readLeadershipFile((rErr, list) => {
+                    const current = (!rErr && Array.isArray(list)) ? list : [];
+                    const now = new Date().toISOString();
+                    const created = {
+                        id: `lead-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+                        ...validated,
+                        createdAt: now,
+                        updatedAt: now
+                    };
+                    current.push(created);
+                    writeLeadershipFile(current, (wErr) => {
+                        if (wErr) {
+                            sendJson(res, 500, { error: 'বাণী সংরক্ষণ করা যায়নি।' });
+                            return;
+                        }
+                        sendJson(res, 201, { success: true, item: created });
+                    });
+                });
+            } catch (e) {
+                if (e && (e.message === 'INVALID_JSON' || e.message === 'PAYLOAD_TOO_LARGE')) {
+                    sendJson(res, e.message === 'PAYLOAD_TOO_LARGE' ? 413 : 400, { error: 'অবৈধ ডেটা বা ছবির আকার বেশি বড়।' });
+                } else {
+                    sendDbError(res, e);
+                }
+            }
+        })();
+        return;
+    }
+
+    if (pathname === '/api/leadership-messages/update' && req.method === 'POST') {
+        if (!isAdmin) {
+            sendJson(res, 403, { error: 'শুধুমাত্র অ্যাডমিন বাণী সম্পাদনা করতে পারবেন।' });
+            return;
+        }
+        if (!isSameOriginRequest(req)) {
+            sendJson(res, 403, { error: 'অবৈধ রিকোয়েস্ট উৎস (Invalid Origin)' });
+            return;
+        }
+        (async () => {
+            try {
+                const payload = await readJsonBody(req, 1024 * 1024);
+                const id = String((payload && payload.id) || '').trim();
+                if (!id) {
+                    sendJson(res, 400, { error: 'বাণীর আইডি পাওয়া যায়নি।' });
+                    return;
+                }
+                const validated = validateLeadershipInput(payload);
+                if (validated.error) {
+                    sendJson(res, 400, { error: validated.error });
+                    return;
+                }
+                if (db.isDatabaseEnabled()) {
+                    const updated = await db.updateLeadershipMessage({ id, ...validated });
+                    if (!updated) {
+                        sendJson(res, 404, { error: 'বাণীটি পাওয়া যায়নি।' });
+                        return;
+                    }
+                    sendJson(res, 200, { success: true, item: updated });
+                    return;
+                }
+                readLeadershipFile((rErr, list) => {
+                    const current = (!rErr && Array.isArray(list)) ? list : [];
+                    const idx = current.findIndex((item) => item.id === id);
+                    if (idx === -1) {
+                        sendJson(res, 404, { error: 'বাণীটি পাওয়া যায়নি।' });
+                        return;
+                    }
+                    current[idx] = {
+                        ...current[idx],
+                        ...validated,
+                        id,
+                        updatedAt: new Date().toISOString()
+                    };
+                    writeLeadershipFile(current, (wErr) => {
+                        if (wErr) {
+                            sendJson(res, 500, { error: 'বাণী হালনাগাদ করা যায়নি।' });
+                            return;
+                        }
+                        sendJson(res, 200, { success: true, item: current[idx] });
+                    });
+                });
+            } catch (e) {
+                if (e && (e.message === 'INVALID_JSON' || e.message === 'PAYLOAD_TOO_LARGE')) {
+                    sendJson(res, e.message === 'PAYLOAD_TOO_LARGE' ? 413 : 400, { error: 'অবৈধ ডেটা বা ছবির আকার বেশি বড়।' });
+                } else {
+                    sendDbError(res, e);
+                }
+            }
+        })();
+        return;
+    }
+
+    if (pathname === '/api/leadership-messages/delete' && req.method === 'POST') {
+        if (!isAdmin) {
+            sendJson(res, 403, { error: 'শুধুমাত্র অ্যাডমিন বাণী মুছতে পারবেন।' });
+            return;
+        }
+        if (!isSameOriginRequest(req)) {
+            sendJson(res, 403, { error: 'অবৈধ রিকোয়েস্ট উৎস (Invalid Origin)' });
+            return;
+        }
+        (async () => {
+            try {
+                const payload = await readJsonBody(req, 16 * 1024);
+                const id = String((payload && payload.id) || '').trim();
+                if (!id) {
+                    sendJson(res, 400, { error: 'বাণীর আইডি পাওয়া যায়নি।' });
+                    return;
+                }
+                if (db.isDatabaseEnabled()) {
+                    const deleted = await db.deleteLeadershipMessage(id);
+                    if (!deleted) {
+                        sendJson(res, 404, { error: 'বাণীটি পাওয়া যায়নি।' });
+                        return;
+                    }
+                    sendJson(res, 200, { success: true });
+                    return;
+                }
+                readLeadershipFile((rErr, list) => {
+                    const current = (!rErr && Array.isArray(list)) ? list : [];
+                    const next = current.filter((item) => item.id !== id);
+                    if (next.length === current.length) {
+                        sendJson(res, 404, { error: 'বাণীটি পাওয়া যায়নি।' });
+                        return;
+                    }
+                    writeLeadershipFile(next, (wErr) => {
+                        if (wErr) {
+                            sendJson(res, 500, { error: 'বাণী মুছা যায়নি।' });
+                            return;
+                        }
+                        sendJson(res, 200, { success: true });
+                    });
+                });
+            } catch (e) {
+                if (e && (e.message === 'INVALID_JSON' || e.message === 'PAYLOAD_TOO_LARGE')) {
+                    sendJson(res, 400, { error: 'Invalid JSON' });
+                } else {
+                    sendDbError(res, e);
+                }
+            }
+        })();
+        return;
+    }
+
     // 3. API: Logout
     if (pathname === '/api/logout' || pathname === '/api/admin/logout' || pathname === '/api/citizen/logout') {
         const clearAttrs = `${getCookieAttrs(req, false)}; Max-Age=0`;
@@ -1430,8 +2032,12 @@ const server = http.createServer((req, res) => {
         '/frontend/send_sms.html': '/sms',
         '/admin_profile.html': '/admin',
         '/frontend/admin_profile.html': '/admin',
+        '/settings.html': '/settings',
+        '/backend/settings.html': '/settings',
         '/profile.html': '/profile',
-        '/frontend/profile.html': '/profile'
+        '/frontend/profile.html': '/profile',
+        '/services.html': '/services',
+        '/frontend/services.html': '/services'
     };
 
     if (Object.prototype.hasOwnProperty.call(LEGACY_REDIRECTS, pathname)) {
@@ -1448,7 +2054,8 @@ const server = http.createServer((req, res) => {
         '/dashboard': 'dashboard.html',
         '/citizens': 'citizen_list.html',
         '/sms': 'send_sms.html',
-        '/admin': 'admin_profile.html'
+        '/admin': 'admin_profile.html',
+        '/settings': 'settings.html'
     };
 
     if (Object.prototype.hasOwnProperty.call(PANEL_ROUTES, normalizedPath)) {
@@ -1457,7 +2064,7 @@ const server = http.createServer((req, res) => {
             res.end();
             return;
         }
-        if (normalizedPath === '/admin' && !isAdmin) {
+        if ((normalizedPath === '/admin' || normalizedPath === '/settings') && !isAdmin) {
             res.writeHead(403, { 'Content-Type': 'text/html; charset=utf-8' });
             res.end('<h1>অনাধিকার প্রবেশ নিষিদ্ধ</h1><p>শুধুমাত্র অ্যাডমিন এই পেজটি অ্যাক্সেস করতে পারেন।</p>');
             return;
@@ -1500,7 +2107,8 @@ const server = http.createServer((req, res) => {
         '/': path.join(rootDir, 'index.html'),
         '/login': path.join(frontendDir, 'login.html'),
         '/voters': path.join(frontendDir, 'voters.html'),
-        '/voter-list': path.join(frontendDir, 'voters.html')
+        '/voter-list': path.join(frontendDir, 'voters.html'),
+        '/services': path.join(frontendDir, 'services.html')
     };
 
     if (Object.prototype.hasOwnProperty.call(PUBLIC_ROUTES, normalizedPath)) {
@@ -1545,7 +2153,10 @@ const server = http.createServer((req, res) => {
                 res.end(`সার্ভার ত্রুটি: ${err.code}`);
             }
         } else {
-            res.writeHead(200, { 'Content-Type': contentType, 'Cache-Control': 'no-cache' });
+            const cacheControl = ['.css', '.js', '.png', '.jpg', '.jpeg', '.webp', '.gif', '.svg'].includes(extname.toLowerCase())
+                ? 'public, max-age=3600'
+                : 'no-cache';
+            res.writeHead(200, { 'Content-Type': contentType, 'Cache-Control': cacheControl });
             res.end(content);
         }
     });

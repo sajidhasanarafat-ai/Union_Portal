@@ -91,7 +91,6 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
     }
     setupRolePermissions();
-    setupSidebarDrawer();
     loadPersistentSearchPrefs();
     await loadCitizens();
     renderDashboard();
@@ -101,6 +100,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const action = urlParams.get("action");
     const editId = urlParams.get("edit");
     const areaParam = urlParams.get("area");
+    const pageParam = parseInt(urlParams.get("page") || "1", 10) || 1;
     const queryParam = urlParams.get("q");
 
     if (queryParam) {
@@ -115,15 +115,13 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     if (areaParam) {
-        openAreaDetail(areaParam);
+        openAreaDetail(areaParam, pageParam);
     }
 
     if (editId) {
         openEditModal(editId);
     } else if (action === "new") {
         openAddModal();
-    } else if (action === "pdf") {
-        openPdfImportModal();
     } else if (action === "print") {
         setTimeout(() => window.print(), 600);
     } else if (action === "exportCSV") {
@@ -134,28 +132,6 @@ document.addEventListener("DOMContentLoaded", async () => {
         triggerImport();
     }
 });
-
-function setupSidebarDrawer() {
-    const menuBtn = document.getElementById("mobile-menu-btn");
-    const sidebar = document.getElementById("sidebar") || document.querySelector(".sidebar");
-    const backdrop = document.getElementById("sidebar-backdrop");
-    if (!sidebar) return;
-
-    const closeDrawer = () => {
-        sidebar.classList.remove("open");
-        if (backdrop) backdrop.classList.remove("show");
-    };
-
-    if (menuBtn) {
-        menuBtn.addEventListener("click", () => {
-            const isOpen = sidebar.classList.toggle("open");
-            if (backdrop) backdrop.classList.toggle("show", isOpen);
-        });
-    }
-    if (backdrop) {
-        backdrop.addEventListener("click", closeDrawer);
-    }
-}
 
 function setupRolePermissions() {
     const role = getCurrentRole();
@@ -270,11 +246,67 @@ function toBanglaNums(num) {
     return String(num).replace(/\d/g, d => banglaDigits[d]);
 }
 
+function normDigits(val) {
+    if (val === undefined || val === null) return "";
+    const map = { "০": "0", "১": "1", "২": "2", "৩": "3", "৪": "4", "৫": "5", "৬": "6", "৭": "7", "৮": "8", "৯": "9" };
+    return String(val).replace(/[০-৯]/g, c => map[c]);
+}
+
 function normalizeText(str) {
     return String(str || "")
         .trim()
         .toLowerCase()
         .replace(/\s+/g, " ");
+}
+
+function normalizeSearchName(str) {
+    return String(str || "")
+        .toLowerCase()
+        .replace(/[\u200B-\u200D\uFEFF]/g, "")
+        .replace(/[.:ঃ,।'"`\-]/g, " ")
+        .replace(/\s+/g, " ")
+        .trim();
+}
+
+function stripHonorifics(str) {
+    return normalizeSearchName(str)
+        .replace(/^(মোছা|মো|মুহাম্মদ|মুহাম্মাদ|মোহাম্মদ|মোহাম্মাদ|md|mst|mohammad|muhammad)\s+/g, "")
+        .trim();
+}
+
+function scoreNameMatch(candidate, rawQ, normQ, coreQ, qTokens) {
+    const rawBn = String(candidate.nameBn || "").trim().toLowerCase();
+    const rawEn = String(candidate.nameEn || "").trim().toLowerCase();
+    const normBn = normalizeSearchName(candidate.nameBn);
+    const normEn = normalizeSearchName(candidate.nameEn);
+    const coreBn = stripHonorifics(candidate.nameBn);
+    const coreEn = stripHonorifics(candidate.nameEn);
+    const combined = `${normBn} ${normEn}`.trim();
+    const words = combined ? combined.split(/\s+/) : [];
+
+    if (!rawQ) return 0;
+    if (rawBn === rawQ || rawEn === rawQ || normBn === normQ || normEn === normQ || (coreQ && (coreBn === coreQ || coreEn === coreQ))) {
+        return 0;
+    }
+    if (rawBn.startsWith(rawQ) || rawEn.startsWith(rawQ) || normBn.startsWith(normQ) || normEn.startsWith(normQ) || (coreQ && (coreBn.startsWith(coreQ) || coreEn.startsWith(coreQ)))) {
+        return 1;
+    }
+    if (words.some(w => w.startsWith(normQ) || (coreQ && w.startsWith(coreQ)))) {
+        return 2;
+    }
+    if (rawBn.includes(rawQ) || rawEn.includes(rawQ) || combined.includes(normQ) || (coreQ && (coreBn.includes(coreQ) || coreEn.includes(coreQ)))) {
+        return 3;
+    }
+    if (qTokens.length > 0 && qTokens.every(t => combined.includes(t))) {
+        return 4;
+    }
+    if (qTokens.length > 1) {
+        const matchedTokens = qTokens.filter(t => combined.includes(t)).length;
+        if (matchedTokens > 0) {
+            return 5 + (qTokens.length - matchedTokens);
+        }
+    }
+    return -1;
 }
 
 function getCitizenAreaKey(c) {
@@ -546,11 +578,11 @@ function renderVoterAreaCards(areasList) {
                 <span class="area-card-code">এলাকা কোড: ${escapeHtml(area.code)}</span>
                 <span class="area-card-gender ${gClass}">${escapeHtml(area.gender)}</span>
             </div>
-            <div class="area-card-title">${escapeHtml(area.name)}</div>
-            <div class="area-card-meta">
-                <span>ওয়ার্ড নং: <strong>${escapeHtml(area.ward === "—" ? "—" : toBanglaNums(area.ward))}</strong></span>
-                ${pendingInArea > 0 ? `<span style="color: var(--warning); font-weight: 600;">অপেক্ষমান: ${toBanglaNums(pendingInArea)}</span>` : ""}
+            <div class="area-card-title-row">
+                <div class="area-card-title">${escapeHtml(area.name)}</div>
+                <span class="area-card-ward">ওয়ার্ড নং: ${escapeHtml(area.ward === "—" ? "—" : toBanglaNums(area.ward))}</span>
             </div>
+            ${pendingInArea > 0 ? `<div class="area-card-meta"><span style="color: var(--warning); font-weight: 600;">অপেক্ষমান: ${toBanglaNums(pendingInArea)}</span></div>` : ""}
             <div class="area-card-footer">
                 <span class="area-card-count">মোট ভোটার: ${toBanglaNums(area.citizens.length)} জন</span>
                 <span class="area-card-cta">তালিকা দেখুন →</span>
@@ -560,9 +592,25 @@ function renderVoterAreaCards(areasList) {
     });
 }
 
-function openAreaDetail(areaKey) {
+function syncAdminAreaUrl() {
+    const url = new URL(window.location.href);
+    if (state.selectedAreaKey) {
+        url.searchParams.set("area", state.selectedAreaKey);
+        if (state.currentPage > 1) {
+            url.searchParams.set("page", String(state.currentPage));
+        } else {
+            url.searchParams.delete("page");
+        }
+    } else {
+        url.searchParams.delete("area");
+        url.searchParams.delete("page");
+    }
+    history.replaceState(null, "", url.pathname + url.search + url.hash);
+}
+
+function openAreaDetail(areaKey, initialPage = 1) {
     state.selectedAreaKey = areaKey;
-    state.currentPage = 1;
+    state.currentPage = Math.max(1, parseInt(initialPage, 10) || 1);
     state.filters.search = "";
     state.filters.occupation = "";
     state.filters.status = "all";
@@ -580,14 +628,17 @@ function openAreaDetail(areaKey) {
     if (areasSection) areasSection.style.display = "none";
     if (detailSection) detailSection.style.display = "block";
 
+    syncAdminAreaUrl();
     renderAreaDetail();
-    if (detailSection) {
+    if (detailSection && initialPage === 1) {
         detailSection.scrollIntoView({ behavior: "smooth", block: "start" });
     }
 }
 
 function closeAreaDetail() {
     state.selectedAreaKey = null;
+    state.currentPage = 1;
+    syncAdminAreaUrl();
     const areasSection = document.getElementById("voter-areas-section");
     const detailSection = document.getElementById("area-detail-section");
     if (detailSection) detailSection.style.display = "none";
@@ -651,11 +702,12 @@ function renderAreaDetail() {
     }
 
     const searchLower = state.filters.search.trim().toLowerCase();
+    const searchNormDigits = normDigits(searchLower);
     const filtered = area.citizens.filter(c => {
         const matchesSearch =
             !searchLower ||
-            (c.serialNo && String(c.serialNo).toLowerCase().includes(searchLower)) ||
-            (c.voterNo && String(c.voterNo).toLowerCase().includes(searchLower)) ||
+            (c.serialNo && (String(c.serialNo).toLowerCase().includes(searchLower) || normDigits(c.serialNo).includes(searchNormDigits))) ||
+            (c.voterNo && (String(c.voterNo).toLowerCase().includes(searchLower) || normDigits(c.voterNo).includes(searchNormDigits))) ||
             (c.nameBn && c.nameBn.toLowerCase().includes(searchLower)) ||
             (c.nameEn && c.nameEn.toLowerCase().includes(searchLower)) ||
             (c.fatherName && c.fatherName.toLowerCase().includes(searchLower)) ||
@@ -855,7 +907,10 @@ function renderAreaGrid(rows, startIndex) {
                         <div>পিতার নাম: <strong>${escapeHtml(c.fatherName || "—")}</strong></div>
                         <div>মাতার নাম: <strong>${escapeHtml(c.motherName || "—")}</strong></div>
                     </div>
-                    <div class="voter-card-area">${escapeHtml(c.voterAreaName || c.village || "—")}</div>
+                    <div class="voter-card-area-right">
+                        <div class="voter-card-area">${escapeHtml(c.voterAreaName || c.village || "—")}</div>
+                        <div class="voter-card-area-code">এলাকা নং: ${escapeHtml(toBanglaNums(c.voterAreaCode || "—"))}</div>
+                    </div>
                 </div>
                 <div>পেশা: <strong>${escapeHtml(c.occupation || "—")}</strong></div>
                 <div>জন্ম তারিখ: <strong class="tabular-nums">${escapeHtml(c.dob || "—")}</strong></div>
@@ -885,6 +940,7 @@ function renderPagination(current, total) {
 
     const goToPage = (p) => {
         state.currentPage = p;
+        syncAdminAreaUrl();
         renderAreaDetail();
         const sec = document.getElementById("area-detail-section");
         if (sec) sec.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -986,7 +1042,7 @@ function clearPersistentSearchPrefs() {
 }
 
 function handleVoterSearch(e) {
-    if (e) e.preventDefault();
+    if (e && typeof e.preventDefault === "function") e.preventDefault();
     const wardEl = document.getElementById("voter-search-ward");
     const genderEl = document.getElementById("voter-search-gender");
     const nameInput = document.getElementById("voter-search-name");
@@ -999,29 +1055,48 @@ function handleVoterSearch(e) {
 
     const queryWard = wardEl ? wardEl.value.trim() : state.searchPrefs.ward;
     const queryGender = genderEl ? genderEl.value.trim() : state.searchPrefs.gender;
-    const queryName = normalizeText(nameInput ? nameInput.value : "");
+    const rawNameVal = nameInput ? nameInput.value : "";
+    const rawQ = rawNameVal.trim().toLowerCase();
+    const normQ = normalizeSearchName(rawNameVal);
+    const coreQ = stripHonorifics(rawNameVal);
+    const qTokens = (coreQ || normQ).split(/\s+/).filter(Boolean);
     const queryDob = dobInput ? dobInput.value.trim() : "";
 
-    // Keep ward & gender synced & persisted on every search
+    // Keep ward & gender synced & persisted on every change/search
     state.searchPrefs.ward = queryWard;
     state.searchPrefs.gender = queryGender;
     savePersistentSearchPrefs();
     renderVoterAreaCards();
 
-    if (!queryName && !queryDob && !queryWard && !queryGender) {
-        showToast("অনুগ্রহ করে নাম, জন্ম তারিখ, ওয়ার্ড অথবা লিঙ্গ নির্বাচন করুন।", "info");
+    if (!rawQ && !queryDob && !queryWard && !queryGender) {
         wrap.style.display = "none";
         return;
     }
 
-    const matches = state.citizens.filter(c => {
-        const wardOk = !queryWard || (c.ward && c.ward.trim() === queryWard);
-        const genderOk = !queryGender || (c.gender && c.gender.trim() === queryGender);
-        const fullName = normalizeText(`${c.nameBn || ""} ${c.nameEn || ""}`);
-        const nameOk = !queryName || fullName.includes(queryName);
-        const dobOk = !queryDob || (c.dob && c.dob.trim() === queryDob);
-        return wardOk && genderOk && nameOk && dobOk;
+    const ranked = [];
+    for (const c of state.citizens) {
+        if (queryWard && normDigits(c.ward) !== normDigits(queryWard)) continue;
+        if (queryGender && (c.gender || "").trim() !== queryGender) continue;
+        if (queryDob && (c.dob || "").trim() !== queryDob) continue;
+
+        const score = rawQ ? scoreNameMatch(c, rawQ, normQ, coreQ, qTokens) : 0;
+        if (score < 0) continue;
+
+        ranked.push({ c, score });
+    }
+
+    ranked.sort((a, b) => {
+        if (a.score !== b.score) return a.score - b.score;
+        const aLen = String(a.c.nameBn || a.c.nameEn || "").length;
+        const bLen = String(b.c.nameBn || b.c.nameEn || "").length;
+        if (rawQ && aLen !== bLen) return aLen - bLen;
+        const aSer = parseInt(normDigits(a.c.serialNo), 10);
+        const bSer = parseInt(normDigits(b.c.serialNo), 10);
+        if (!Number.isNaN(aSer) && !Number.isNaN(bSer) && aSer !== bSer) return aSer - bSer;
+        return String(a.c.nameBn || "").localeCompare(String(b.c.nameBn || ""), "bn");
     });
+
+    const matches = ranked.map(r => r.c);
 
     wrap.style.display = "block";
     grid.innerHTML = "";
@@ -1045,7 +1120,7 @@ function handleVoterSearch(e) {
         return;
     }
 
-    matches.forEach(c => {
+    matches.slice(0, 60).forEach(c => {
         const areaCode = (c.voterAreaCode || "—").trim();
         const areaName = (c.voterAreaName || c.village || "অনির্ধারিত এলাকা").trim();
         const ward = c.ward ? toBanglaNums(c.ward) : "—";
@@ -1119,31 +1194,32 @@ function resetVoterSearch() {
 function setupEventListeners() {
     const wardSearchEl = document.getElementById("voter-search-ward");
     if (wardSearchEl) {
-        wardSearchEl.addEventListener("change", e => {
-            state.searchPrefs.ward = e.target.value.trim();
-            savePersistentSearchPrefs();
-            renderVoterAreaCards();
-            const wrap = document.getElementById("voter-search-results-wrap");
-            const nameVal = (document.getElementById("voter-search-name")?.value || "").trim();
-            const dobVal = (document.getElementById("voter-search-dob")?.value || "").trim();
-            if ((wrap && wrap.style.display !== "none") || nameVal || dobVal) {
-                handleVoterSearch();
-            }
+        wardSearchEl.addEventListener("change", () => {
+            handleVoterSearch();
         });
     }
 
     const genderSearchEl = document.getElementById("voter-search-gender");
     if (genderSearchEl) {
-        genderSearchEl.addEventListener("change", e => {
-            state.searchPrefs.gender = e.target.value.trim();
-            savePersistentSearchPrefs();
-            renderVoterAreaCards();
-            const wrap = document.getElementById("voter-search-results-wrap");
-            const nameVal = (document.getElementById("voter-search-name")?.value || "").trim();
-            const dobVal = (document.getElementById("voter-search-dob")?.value || "").trim();
-            if ((wrap && wrap.style.display !== "none") || nameVal || dobVal) {
-                handleVoterSearch();
-            }
+        genderSearchEl.addEventListener("change", () => {
+            handleVoterSearch();
+        });
+    }
+
+    const nameSearchEl = document.getElementById("voter-search-name");
+    if (nameSearchEl) {
+        nameSearchEl.addEventListener("input", () => {
+            handleVoterSearch();
+        });
+    }
+
+    const dobSearchEl = document.getElementById("voter-search-dob");
+    if (dobSearchEl) {
+        dobSearchEl.addEventListener("input", () => {
+            handleVoterSearch();
+        });
+        dobSearchEl.addEventListener("change", () => {
+            handleVoterSearch();
         });
     }
 

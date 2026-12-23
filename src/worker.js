@@ -18,8 +18,12 @@ const LEGACY_REDIRECTS = {
     '/frontend/send_sms.html': '/sms',
     '/admin_profile.html': '/admin',
     '/frontend/admin_profile.html': '/admin',
+    '/settings.html': '/settings',
+    '/backend/settings.html': '/settings',
     '/profile.html': '/profile',
-    '/frontend/profile.html': '/profile'
+    '/frontend/profile.html': '/profile',
+    '/services.html': '/services',
+    '/frontend/services.html': '/services'
 };
 
 const KNOWN_CITIZEN_KEYS = new Set([
@@ -515,6 +519,85 @@ async function purgePublicCaches(origin) {
     }
 }
 
+async function purgeLeadershipCache(origin) {
+    try {
+        await caches.default.delete(new Request(`${origin}/api/leadership-messages`));
+    } catch {
+        // Ignore cache API errors
+    }
+}
+
+async function purgeSiteSettingsCache(origin) {
+    try {
+        await caches.default.delete(new Request(`${origin}/api/site-settings`));
+    } catch {
+        // Ignore cache API errors
+    }
+}
+
+const DEFAULT_LEADERSHIP_MESSAGES = [
+    {
+        id: 'lead-chairman',
+        name: 'মোঃ ইসমাইল হোসেন',
+        designation: 'চেয়ারম্যান, ১ নং অষ্টধার ইউনিয়ন পরিষদ',
+        message: 'স্মার্ট ইউনিয়ন বিনির্মাণে ইউনিয়ন পরিষদের সকল নাগরিক ও ভোটারের তথ্য একীভূত এবং সম্পূর্ণ ডিজিটাল করার লক্ষ্যে এই তথ্য পোর্টাল চালু করা হয়েছে। এখানে প্রতিটি নাগরিক সহজেই ভোটার সিরিয়াল ও প্রয়োজনীয় তথ্য যাচাই করতে পারবেন।',
+        footerLabel: 'ইউনিয়ন পরিষদ ডিজিটাল তথ্য সেবা কেন্দ্র',
+        photoUrl: '',
+        sortOrder: 1
+    },
+    {
+        id: 'lead-secretary',
+        name: 'ইউনিয়ন প্রশাসনিক কর্মকর্তা',
+        designation: 'সচিব, ১ নং অষ্টধার ইউনিয়ন পরিষদ',
+        message: 'নাগরিক সেবা সহজ, স্বচ্ছ ও সময়সাশ্রয়ী করাই আমাদের মূল লক্ষ্য। অনলাইন ভোটার অনুসন্ধান ও ডিজিটাল রেজিস্ট্রি ব্যবস্থার মাধ্যমে ইউনিয়নের প্রতিটি পরিবার এখন দ্রুত সেবা পাচ্ছেন।',
+        footerLabel: 'ইউনিয়ন পরিষদ সচিবালয়',
+        photoUrl: '',
+        sortOrder: 2
+    },
+    {
+        id: 'lead-panel',
+        name: 'প্যানেল চেয়ারম্যান',
+        designation: 'সদস্য, ১ নং অষ্টধার ইউনিয়ন পরিষদ',
+        message: 'প্রযুক্তিনির্ভর এই উদ্যোগের ফলে এলাকার সাধারণ মানুষ ঘরে বসেই ভোটার নম্বর, ওয়ার্ড ও সিরিয়াল তথ্য জানতে পারছেন। আমাদের ইউনিয়নকে একটি আধুনিক ও স্বচ্ছ মডেল ইউনিয়ন হিসেবে গড়ে তুলতে সবার সহযোগিতা কাম্য।',
+        footerLabel: 'ইউনিয়ন পরিষদ সচিবালয়',
+        photoUrl: '',
+        sortOrder: 3
+    }
+];
+
+function safeLeadershipPhotoUrl(url) {
+    if (!url || typeof url !== 'string') return '';
+    const trimmed = url.trim();
+    if (!trimmed) return '';
+    if (/^data:image\/(jpeg|jpg|png|webp|gif);base64,[A-Za-z0-9+/=\s]+$/i.test(trimmed)) {
+        if (trimmed.length > 650 * 1024) return null;
+        return trimmed;
+    }
+    if (/^https?:\/\//i.test(trimmed) || (trimmed.startsWith('/') && !trimmed.startsWith('//'))) {
+        if (trimmed.length > 2000) return null;
+        return trimmed;
+    }
+    return null;
+}
+
+function validateLeadershipInput(payload) {
+    const name = String((payload && payload.name) || '').trim();
+    const designation = String((payload && payload.designation) || '').trim();
+    const message = String((payload && payload.message) || '').trim();
+    const footerLabel = String((payload && payload.footerLabel) || 'ইউনিয়ন পরিষদ সচিবালয়').trim() || 'ইউনিয়ন পরিষদ সচিবালয়';
+    const rawPhoto = payload && payload.photoUrl !== undefined ? String(payload.photoUrl || '') : '';
+    const safePhoto = safeLeadershipPhotoUrl(rawPhoto);
+    const sortOrderRaw = Number(payload && payload.sortOrder);
+    const sortOrder = Number.isFinite(sortOrderRaw) ? Math.max(0, Math.min(999, Math.round(sortOrderRaw))) : 1;
+
+    if (!name || name.length > 120) return { error: 'সঠিক নাম লিখুন (সর্বোচ্চ ১২০ অক্ষর)।' };
+    if (!designation || designation.length > 160) return { error: 'সঠিক পদবি লিখুন (সর্বোচ্চ ১৬০ অক্ষর)।' };
+    if (!message || message.length > 1200) return { error: 'সঠিক বাণী লিখুন (সর্বোচ্চ ১২০০ অক্ষর)।' };
+    if (footerLabel.length > 120) return { error: 'নিচের পরিচয়ের লেখা সর্বোচ্চ ১২০ অক্ষর হতে পারে।' };
+    if (safePhoto === null) return { error: 'অবৈধ ছবি বা ছবির আকার অনেক বড় (সর্বোচ্চ ৬০০ KB JPG/PNG/WebP)।' };
+    return { name, designation, message, footerLabel, photoUrl: safePhoto, sortOrder };
+}
+
 export default {
     async fetch(request, env, ctx) {
         const url = new URL(request.url);
@@ -562,7 +645,7 @@ export default {
             if (!isPanelUser) {
                 return Response.redirect(`${url.origin}/login`, 302);
             }
-            if (normalizedPath === '/admin' && !isAdmin) {
+            if ((normalizedPath === '/admin' || normalizedPath === '/settings') && !isAdmin) {
                 return new Response('<h1>অনাধিকার প্রবেশ নিষিদ্ধ</h1><p>শুধুমাত্র অ্যাডমিন এই পেজটি অ্যাক্সেস করতে পারেন।</p>', {
                     status: 403,
                     headers: { 'Content-Type': 'text/html; charset=utf-8' }
@@ -1178,6 +1261,373 @@ export default {
                 })));
             } catch (err) {
                 return errorResponse(request, err);
+            }
+        }
+
+        // Admin Access Requests: lazy table init + public submit + admin list/approve/reject
+        if (normalizedPath === '/api/access-requests' || normalizedPath === '/api/access-requests/approve' || normalizedPath === '/api/access-requests/reject') {
+            const ensureTable = async (sql) => {
+                await sql`
+                    CREATE TABLE IF NOT EXISTS admin_access_requests (
+                        id TEXT PRIMARY KEY,
+                        mobile TEXT NOT NULL,
+                        email TEXT NOT NULL,
+                        nid TEXT NOT NULL,
+                        status TEXT NOT NULL DEFAULT 'pending',
+                        assigned_role TEXT,
+                        reviewed_by TEXT,
+                        reviewed_at TIMESTAMPTZ,
+                        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+                    )
+                `;
+            };
+            const mapReq = (row) => ({
+                id: row.id,
+                mobile: row.mobile || '',
+                email: row.email || '',
+                nid: row.nid || '',
+                status: row.status || 'pending',
+                assignedRole: row.assigned_role || null,
+                reviewedBy: row.reviewed_by || null,
+                reviewedAt: row.reviewed_at ? new Date(row.reviewed_at).toISOString() : null,
+                createdAt: row.created_at ? new Date(row.created_at).toISOString() : new Date().toISOString()
+            });
+
+            if (normalizedPath === '/api/access-requests' && method === 'POST') {
+                if (!isSameOriginRequest(request)) {
+                    return jsonResponse(request, { error: 'অবৈধ রিকোয়েস্ট উৎস (Invalid Origin)' }, 403);
+                }
+                try {
+                    const payload = await request.json();
+                    const mobile = toAsciiDigits(payload && payload.mobile).replace(/[\s\-()]/g, '');
+                    const email = String((payload && payload.email) || '').trim().toLowerCase();
+                    const nid = toAsciiDigits(payload && payload.nid).replace(/[\s\-]/g, '');
+
+                    if (!mobile || !/^\+?\d{10,15}$/.test(mobile)) {
+                        return jsonResponse(request, { error: 'সঠিক মোবাইল নম্বর দিন (যেমন: 017XXXXXXXX)।' }, 400);
+                    }
+                    if (!email || email.length > 120 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+                        return jsonResponse(request, { error: 'সঠিক Gmail / ইমেইল ঠিকানা লিখুন।' }, 400);
+                    }
+                    if (!nid || !/^\d{8,20}$/.test(nid)) {
+                        return jsonResponse(request, { error: 'সঠিক জাতীয় পরিচয়পত্র (NID) নম্বর দিন।' }, 400);
+                    }
+
+                    const sql = getSql(env);
+                    await ensureTable(sql);
+                    const existing = await sql`
+                        SELECT id FROM admin_access_requests
+                        WHERE LOWER(email) = ${email} AND status = 'pending'
+                        LIMIT 1
+                    `;
+                    if (existing && existing.length > 0) {
+                        return jsonResponse(request, {
+                            error: 'এই জিমেইল দিয়ে ইতোমধ্যে একটি আবেদন অপেক্ষমান রয়েছে। অনুগ্রহ করে অ্যাডমিনের অনুমোদনের অপেক্ষা করুন।'
+                        }, 409);
+                    }
+                    const id = `req-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+                    const rows = await sql`
+                        INSERT INTO admin_access_requests (id, mobile, email, nid, status)
+                        VALUES (${id}, ${mobile}, ${email}, ${nid}, 'pending')
+                        RETURNING *
+                    `;
+                    return jsonResponse(request, {
+                        success: true,
+                        message: 'আপনার আবেদনটি সফলভাবে জমা হয়েছে। অ্যাডমিন যাচাই করে অনুমোদন দিলে Google দিয়ে লগইন করতে পারবেন।',
+                        request: mapReq(rows[0])
+                    }, 201);
+                } catch (err) {
+                    return errorResponse(request, err);
+                }
+            }
+
+            if (normalizedPath === '/api/access-requests' && method === 'GET') {
+                if (!isAdmin) return jsonResponse(request, { error: 'অনাধিকার প্রবেশ নিষিদ্ধ (Access Denied)' }, 403);
+                try {
+                    const sql = getSql(env);
+                    await ensureTable(sql);
+                    const rows = await sql`
+                        SELECT * FROM admin_access_requests
+                        ORDER BY
+                            CASE WHEN status = 'pending' THEN 0 ELSE 1 END,
+                            created_at DESC
+                        LIMIT 300
+                    `;
+                    return jsonResponse(request, rows.map(mapReq));
+                } catch (err) {
+                    return errorResponse(request, err);
+                }
+            }
+
+            if ((normalizedPath === '/api/access-requests/approve' || normalizedPath === '/api/access-requests/reject') && method === 'POST') {
+                if (!isAdmin) return jsonResponse(request, { error: 'অনাধিকার প্রবেশ নিষিদ্ধ (Access Denied)' }, 403);
+                if (!isSameOriginRequest(request)) return jsonResponse(request, { error: 'অবৈধ রিকোয়েস্ট উৎস (Invalid Origin)' }, 403);
+                const action = normalizedPath.endsWith('/approve') ? 'approve' : 'reject';
+                try {
+                    const payload = await request.json();
+                    const id = String((payload && payload.id) || '').trim();
+                    const role = payload && payload.role === 'admin' ? 'admin' : 'co_admin';
+                    if (!id) return jsonResponse(request, { error: 'আবেদনের আইডি পাওয়া যায়নি।' }, 400);
+
+                    const sql = getSql(env);
+                    await ensureTable(sql);
+                    const found = await sql`SELECT * FROM admin_access_requests WHERE id = ${id} LIMIT 1`;
+                    if (!found[0]) return jsonResponse(request, { error: 'আবেদনটি পাওয়া যায়নি।' }, 404);
+                    const reqRow = found[0];
+
+                    const nextStatus = action === 'approve' ? 'approved' : 'rejected';
+                    const assignedRole = action === 'approve' ? role : null;
+                    const updatedRows = await sql`
+                        UPDATE admin_access_requests
+                        SET status = ${nextStatus},
+                            assigned_role = ${assignedRole},
+                            reviewed_by = ${nullIfEmpty(sessionUsername || sessionName || 'admin')},
+                            reviewed_at = NOW()
+                        WHERE id = ${id}
+                        RETURNING *
+                    `;
+
+                    let userObj = null;
+                    if (action === 'approve') {
+                        const email = String(reqRow.email || '').trim().toLowerCase();
+                        const existingUser = await sql`
+                            SELECT * FROM users WHERE LOWER(COALESCE(email, '')) = ${email} OR LOWER(username) = ${email} LIMIT 1
+                        `;
+                        if (existingUser[0]) {
+                            const uUpd = await sql`
+                                UPDATE users
+                                SET email = ${email}, role = ${assignedRole}, is_active = TRUE,
+                                    mobile = COALESCE(NULLIF(mobile, ''), ${nullIfEmpty(reqRow.mobile)})
+                                WHERE id = ${existingUser[0].id}
+                                RETURNING *
+                            `;
+                            userObj = sanitizeUserForClient(rowToUser(uUpd[0]));
+                        } else {
+                            const inviterRows = sessionUsername
+                                ? await sql`SELECT id FROM users WHERE LOWER(username) = LOWER(${sessionUsername}) OR LOWER(COALESCE(email, '')) = LOWER(${sessionUsername}) LIMIT 1`
+                                : [];
+                            const invitedById = inviterRows[0] ? inviterRows[0].id : null;
+                            const newId = `user-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+                            const inserted = await sql`
+                                INSERT INTO users (id, username, email, name, mobile, role, needs_setup, invite_status, invited_by, invited_at, is_active)
+                                VALUES (${newId}, ${email}, ${email}, ${email.split('@')[0]}, ${nullIfEmpty(reqRow.mobile)}, ${assignedRole}, TRUE, 'pending', ${invitedById}, NOW(), TRUE)
+                                RETURNING *
+                            `;
+                            userObj = sanitizeUserForClient(rowToUser(inserted[0]));
+                        }
+                    }
+
+                    return jsonResponse(request, {
+                        success: true,
+                        action,
+                        request: mapReq(updatedRows[0]),
+                        user: userObj
+                    });
+                } catch (err) {
+                    return errorResponse(request, err);
+                }
+            }
+        }
+
+        // Site Settings (Public cached GET, Admin-only POST)
+        if (normalizedPath === '/api/site-settings') {
+            const ensureSiteSettingsTable = async (sql) => {
+                await sql`
+                    CREATE TABLE IF NOT EXISTS site_settings (
+                        setting_key TEXT PRIMARY KEY,
+                        setting_value JSONB NOT NULL,
+                        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+                    )
+                `;
+            };
+
+            if (method === 'GET') {
+                const cacheKey = new Request(`${url.origin}/api/site-settings`);
+                const cache = caches.default;
+                const cached = await cache.match(cacheKey);
+                if (cached) return cached;
+                try {
+                    const sql = getSql(env);
+                    await ensureSiteSettingsTable(sql);
+                    const rows = await sql`
+                        SELECT setting_value FROM site_settings
+                        WHERE setting_key = 'portal'
+                        LIMIT 1
+                    `;
+                    const val = rows[0] && rows[0].setting_value && typeof rows[0].setting_value === 'object'
+                        ? rows[0].setting_value
+                        : {};
+                    const resp = jsonResponse(request, {
+                        leadershipSectionEnabled: val.leadershipSectionEnabled !== false
+                    }, 200, {
+                        'Cache-Control': 'public, max-age=30, s-maxage=120'
+                    });
+                    ctx.waitUntil(cache.put(cacheKey, resp.clone()));
+                    return resp;
+                } catch (err) {
+                    return errorResponse(request, err);
+                }
+            }
+
+            if (method === 'POST') {
+                if (!isAdmin) return jsonResponse(request, { error: 'শুধুমাত্র অ্যাডমিন সেটিংস পরিবর্তন করতে পারবেন।' }, 403);
+                if (!isSameOriginRequest(request)) return jsonResponse(request, { error: 'অবৈধ রিকোয়েস্ট উৎস (Invalid Origin)' }, 403);
+                try {
+                    const payload = await request.json();
+                    if (!payload || typeof payload.leadershipSectionEnabled !== 'boolean') {
+                        return jsonResponse(request, { error: 'সঠিক অন/অফ মান প্রদান করুন।' }, 400);
+                    }
+                    const next = { leadershipSectionEnabled: payload.leadershipSectionEnabled };
+                    const sql = getSql(env);
+                    await ensureSiteSettingsTable(sql);
+                    await sql`
+                        INSERT INTO site_settings (setting_key, setting_value, updated_at)
+                        VALUES ('portal', ${JSON.stringify(next)}::jsonb, NOW())
+                        ON CONFLICT (setting_key)
+                        DO UPDATE SET setting_value = ${JSON.stringify(next)}::jsonb, updated_at = NOW()
+                    `;
+                    ctx.waitUntil(purgeSiteSettingsCache(url.origin));
+                    return jsonResponse(request, { success: true, settings: next }, 200);
+                } catch (err) {
+                    return errorResponse(request, err);
+                }
+            }
+        }
+
+        // Leadership / Chairman Messages (Public cached GET, Admin-only Create/Update/Delete)
+        if (normalizedPath === '/api/leadership-messages' || normalizedPath === '/api/leadership-messages/update' || normalizedPath === '/api/leadership-messages/delete') {
+            const ensureLeadershipTable = async (sql) => {
+                await sql`
+                    CREATE TABLE IF NOT EXISTS leadership_messages (
+                        id TEXT PRIMARY KEY,
+                        name TEXT NOT NULL,
+                        designation TEXT NOT NULL,
+                        message TEXT NOT NULL,
+                        footer_label TEXT NOT NULL DEFAULT 'ইউনিয়ন পরিষদ সচিবালয়',
+                        photo_url TEXT NOT NULL DEFAULT '',
+                        sort_order INTEGER NOT NULL DEFAULT 0,
+                        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+                    )
+                `;
+                const countRows = await sql`SELECT COUNT(*)::int AS count FROM leadership_messages`;
+                if (((countRows[0] && countRows[0].count) || 0) === 0) {
+                    for (const item of DEFAULT_LEADERSHIP_MESSAGES) {
+                        await sql`
+                            INSERT INTO leadership_messages (id, name, designation, message, footer_label, photo_url, sort_order)
+                            VALUES (${item.id}, ${item.name}, ${item.designation}, ${item.message}, ${item.footerLabel}, ${item.photoUrl}, ${item.sortOrder})
+                            ON CONFLICT (id) DO NOTHING
+                        `;
+                    }
+                }
+            };
+            const mapMsg = (row) => ({
+                id: row.id,
+                name: row.name || '',
+                designation: row.designation || '',
+                message: row.message || '',
+                footerLabel: row.footer_label || 'ইউনিয়ন পরিষদ সচিবালয়',
+                photoUrl: row.photo_url || '',
+                sortOrder: Number.isFinite(Number(row.sort_order)) ? Number(row.sort_order) : 0,
+                createdAt: row.created_at ? new Date(row.created_at).toISOString() : new Date().toISOString(),
+                updatedAt: row.updated_at ? new Date(row.updated_at).toISOString() : new Date().toISOString()
+            });
+
+            if (normalizedPath === '/api/leadership-messages' && method === 'GET') {
+                const cacheKey = new Request(`${url.origin}/api/leadership-messages`);
+                const cache = caches.default;
+                const cached = await cache.match(cacheKey);
+                if (cached) return cached;
+                try {
+                    const sql = getSql(env);
+                    await ensureLeadershipTable(sql);
+                    const rows = await sql`
+                        SELECT * FROM leadership_messages
+                        ORDER BY sort_order ASC, created_at ASC
+                    `;
+                    const resp = jsonResponse(request, rows.map(mapMsg), 200, {
+                        'Cache-Control': 'public, max-age=60, s-maxage=300'
+                    });
+                    ctx.waitUntil(cache.put(cacheKey, resp.clone()));
+                    return resp;
+                } catch (err) {
+                    return errorResponse(request, err);
+                }
+            }
+
+            if (normalizedPath === '/api/leadership-messages' && method === 'POST') {
+                if (!isAdmin) return jsonResponse(request, { error: 'শুধুমাত্র অ্যাডমিন নতুন বাণী যোগ করতে পারবেন।' }, 403);
+                if (!isSameOriginRequest(request)) return jsonResponse(request, { error: 'অবৈধ রিকোয়েস্ট উৎস (Invalid Origin)' }, 403);
+                try {
+                    const payload = await request.json();
+                    const validated = validateLeadershipInput(payload);
+                    if (validated.error) return jsonResponse(request, { error: validated.error }, 400);
+                    const sql = getSql(env);
+                    await ensureLeadershipTable(sql);
+                    const id = `lead-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+                    const rows = await sql`
+                        INSERT INTO leadership_messages (id, name, designation, message, footer_label, photo_url, sort_order)
+                        VALUES (${id}, ${validated.name}, ${validated.designation}, ${validated.message}, ${validated.footerLabel}, ${validated.photoUrl}, ${validated.sortOrder})
+                        RETURNING *
+                    `;
+                    ctx.waitUntil(purgeLeadershipCache(url.origin));
+                    return jsonResponse(request, { success: true, item: mapMsg(rows[0]) }, 201);
+                } catch (err) {
+                    return errorResponse(request, err);
+                }
+            }
+
+            if (normalizedPath === '/api/leadership-messages/update' && method === 'POST') {
+                if (!isAdmin) return jsonResponse(request, { error: 'শুধুমাত্র অ্যাডমিন বাণী সম্পাদনা করতে পারবেন।' }, 403);
+                if (!isSameOriginRequest(request)) return jsonResponse(request, { error: 'অবৈধ রিকোয়েস্ট উৎস (Invalid Origin)' }, 403);
+                try {
+                    const payload = await request.json();
+                    const id = String((payload && payload.id) || '').trim();
+                    if (!id) return jsonResponse(request, { error: 'বাণীর আইডি পাওয়া যায়নি।' }, 400);
+                    const validated = validateLeadershipInput(payload);
+                    if (validated.error) return jsonResponse(request, { error: validated.error }, 400);
+                    const sql = getSql(env);
+                    await ensureLeadershipTable(sql);
+                    const rows = await sql`
+                        UPDATE leadership_messages
+                        SET name = ${validated.name},
+                            designation = ${validated.designation},
+                            message = ${validated.message},
+                            footer_label = ${validated.footerLabel},
+                            photo_url = ${validated.photoUrl},
+                            sort_order = ${validated.sortOrder},
+                            updated_at = NOW()
+                        WHERE id = ${id}
+                        RETURNING *
+                    `;
+                    if (!rows[0]) return jsonResponse(request, { error: 'বাণীটি পাওয়া যায়নি।' }, 404);
+                    ctx.waitUntil(purgeLeadershipCache(url.origin));
+                    return jsonResponse(request, { success: true, item: mapMsg(rows[0]) }, 200);
+                } catch (err) {
+                    return errorResponse(request, err);
+                }
+            }
+
+            if (normalizedPath === '/api/leadership-messages/delete' && method === 'POST') {
+                if (!isAdmin) return jsonResponse(request, { error: 'শুধুমাত্র অ্যাডমিন বাণী মুছতে পারবেন।' }, 403);
+                if (!isSameOriginRequest(request)) return jsonResponse(request, { error: 'অবৈধ রিকোয়েস্ট উৎস (Invalid Origin)' }, 403);
+                try {
+                    const payload = await request.json();
+                    const id = String((payload && payload.id) || '').trim();
+                    if (!id) return jsonResponse(request, { error: 'বাণীর আইডি পাওয়া যায়নি।' }, 400);
+                    const sql = getSql(env);
+                    await ensureLeadershipTable(sql);
+                    const rows = await sql`
+                        DELETE FROM leadership_messages
+                        WHERE id = ${id}
+                        RETURNING id
+                    `;
+                    if (rows.length === 0) return jsonResponse(request, { error: 'বাণীটি পাওয়া যায়নি।' }, 404);
+                    ctx.waitUntil(purgeLeadershipCache(url.origin));
+                    return jsonResponse(request, { success: true }, 200);
+                } catch (err) {
+                    return errorResponse(request, err);
+                }
             }
         }
 
