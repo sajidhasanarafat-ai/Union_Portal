@@ -1270,24 +1270,55 @@
 
         function cleanOcrValue(val, script = 'any') {
             let s = String(val || '')
-                .replace(/^[|:ঃ;=\-.,'"`~•·*+\\/\s]+/, '')
-                .replace(/[|:;=\-'"`~•·*+\\/\s]+$/, '')
+                .replace(/^[|:ঃ;=\-.,'"`~•·*+\\/@\s]+/, '')
+                .replace(/[|:;=\-'"`~•·*+\\/@\s]+$/, '')
                 .replace(/\s+/g, ' ')
                 .trim();
             if (script === 'bn') {
-                // Keep Bengali characters, spaces, dots, hyphens
                 const stripped = s.replace(/[^\u0980-\u09FF\s.\-]/g, ' ').replace(/\s+/g, ' ').trim();
                 if (stripped.length >= 2) s = stripped;
             } else if (script === 'en') {
-                // Keep English letters, spaces, dots, hyphens, apostrophes
                 const stripped = s.replace(/[^A-Za-z\s.'\-]/g, ' ').replace(/\s+/g, ' ').trim();
                 if (stripped.length >= 2) s = stripped;
             }
             return s;
         }
 
+        function cleanBnPersonName(raw) {
+            let s = cleanOcrValue(raw, 'bn');
+            if (!s) return '';
+            // If a strong Bengali name honorific appears mid-line, drop watermark garbage before it (e.g., "৬ রী মোঃ ..." -> "মোঃ ...", "জিপ মোছাঃ ..." -> "মোছাঃ ...")
+            const honorificIdx = s.search(/(?:^|\s)(?:মোঃ|মো\.|মোহাম্মদ|মুহাম্মদ|মোছাঃ|মোছা\.|মৃত\.?|আলহাজ্ব|হাজী|শ্রীমতী|শ্রী|শেখ|সৈয়দ|সৈয়দ|ডাঃ|ডা\.)(?=\s|$)/);
+            if (honorificIdx > 0) {
+                s = s.slice(honorificIdx).trim();
+            }
+            // Trim leading isolated 1-char Bengali/digit noise tokens
+            s = s.replace(/^(?:[\u09E6-\u09EF]+|\S)\s+(?=\S{2,})/, (tok) => (/^(মো|শ্রী|ডা)/.test(tok) ? tok : ''));
+            // Drop obvious OCR trailing artifact tokens (single char, digits, or 2-char repeated consonant like "সস") when at least 2 real words precede it
+            const parts = s.split(/\s+/).filter(Boolean);
+            while (parts.length >= 3) {
+                const last = parts[parts.length - 1];
+                if (/^[\u09E6-\u09EF0-9]+$/.test(last) || last.length === 1 || /^([\u0995-\u09B9])\1$/.test(last)) {
+                    parts.pop();
+                } else {
+                    break;
+                }
+            }
+            return parts.join(' ').trim();
+        }
+
+        function isLikelyRealName(val) {
+            if (!val) return false;
+            const s = String(val).trim();
+            const words = s.split(/\s+/).filter(Boolean);
+            // A single 1-3 character token like "চু" is almost always watermark noise
+            if (words.length >= 2 && s.replace(/\s+/g, '').length >= 4) return true;
+            if (words.length === 1 && s.length >= 4 && !/(পিতা|মাতা|স্বামী|নাম)/.test(s)) return true;
+            return false;
+        }
+
         function isHeaderNoiseLine(line) {
-            return /(গণপ্রজাতন্ত্রী|বাংলাদেশ\s*সরকার|জাত[ীি]য়\s*পরিচয়|পরিচয়\s*পত্র|Government|People'?s\s*Republic|Bangladesh|National\s*ID|Smart\s*Card|Date\s*of\s*Birth|জন্ম\s*তারিখ|NID\s*No|ID\s*NO|Signature|স্বাক্ষর|Blood|রক্ত)/i.test(line);
+            return /(গণপ্রজাতন্ত্রী|বাংলাদেশ\s*সরকার|জাত[ীি]য়\s*পরিচয়|পরিচয়\s*পত্র|Government|People'?s\s*Republ|Bangladesh|National\s*ID|Smart\s*Card|Date\s*of\s*Birth|জন্ম\s*তারিখ|NID\s*No|ID\s*NO|Signature|স্বাক্ষর|Blood|রক্ত)/i.test(line);
         }
 
         function parseFreeOcrText(raw) {
@@ -1304,42 +1335,71 @@
                 return '';
             };
 
-            const isBnLine = (s) => /[\u0980-\u09FF]{2,}/.test(s) && !/(পিতা|মাতা|স্বামী|জন্ম|ঠিকানা|তারিখ|পরিচয়|নাম\s*[:ঃ])/.test(s);
+            const isBnNameCandidate = (s) => {
+                const bnCount = (String(s || '').match(/[\u0980-\u09FF]/g) || []).length;
+                return bnCount >= 4 && !/(পিতা|মাতা|স্বামী|জন্ম|ঠিকানা|তারিখ|পরিচয়|সরকার|গণপ্রজাতন্ত্রী|নাম\s*[:ঃ])/.test(s);
+            };
             const isEnNameLine = (s) => {
                 const cleaned = cleanOcrValue(s, 'en');
-                return /^[A-Za-z][A-Za-z .'\-]{2,}$/.test(cleaned) && !isHeaderNoiseLine(cleaned);
+                return /^[A-Za-z][A-Za-z .'\-]{3,}$/.test(cleaned) && !isHeaderNoiseLine(cleaned);
             };
+
+            const usedBnIndices = new Set();
 
             for (let i = 0; i < lines.length; i++) {
                 const line = lines[i];
 
-                // Father / Husband (must be checked BEFORE generic "নাম" so "পিতার নাম" isn't caught as Name)
+                // Father / Husband (checked BEFORE generic "নাম")
                 if (!out.fatherName) {
-                    const fMatch = line.match(/(?:^|[\s|।,:;~"'`\-])(?:পিতার\s*নাম|স্বামীর\s*নাম|পিতা|স্বামী|Father(?:'s\s*Name)?|Husband(?:'s\s*Name)?)\s*[:ঃ;=\-|.]*\s*(.*)$/i);
+                    const fMatch = line.match(/(?:^|[\s|।,:;~"'`\-])(?:পিতার\s*নাম|স্বামীর\s*নাম|পিতা|স্বামী|Father(?:'s\s*Name)?|Husband(?:'s\s*Name)?)\s*[:ঃ;=\-|.@]*\s*(.*)$/i);
                     if (fMatch) {
-                        let val = cleanOcrValue(fMatch[1], /[\u0980-\u09FF]/.test(fMatch[1]) ? 'bn' : 'any');
-                        if (!val || val.length < 2) val = cleanOcrValue(nextUsefulLine(i, isBnLine), 'bn');
-                        if (val && val.length >= 2) out.fatherName = val;
+                        let val = cleanBnPersonName(fMatch[1]);
+                        if (!isLikelyRealName(val)) {
+                            const nextLine = nextUsefulLine(i, isBnNameCandidate);
+                            const nextVal = cleanBnPersonName(nextLine);
+                            if (isLikelyRealName(nextVal)) {
+                                val = nextVal;
+                                usedBnIndices.add(lines.indexOf(nextLine));
+                            } else {
+                                val = '';
+                            }
+                        }
+                        if (isLikelyRealName(val)) out.fatherName = val;
                     }
                 }
 
-                // Mother (must be checked BEFORE generic "নাম" so "মাতার নাম" isn't caught as Name)
+                // Mother (checked BEFORE generic "নাম")
                 if (!out.motherName) {
-                    const mMatch = line.match(/(?:^|[\s|।,:;~"'`\-])(?:মাতার\s*নাম|মাতা|Mother(?:'s\s*Name)?)\s*[:ঃ;=\-|.]*\s*(.*)$/i);
+                    const mMatch = line.match(/(?:^|[\s|।,:;~"'`\-])(?:মাতার\s*নাম|মাতা|Mother(?:'s\s*Name)?)\s*[:ঃ;=\-|.@]*\s*(.*)$/i);
                     if (mMatch) {
-                        let val = cleanOcrValue(mMatch[1], /[\u0980-\u09FF]/.test(mMatch[1]) ? 'bn' : 'any');
-                        if (!val || val.length < 2) val = cleanOcrValue(nextUsefulLine(i, isBnLine), 'bn');
-                        if (val && val.length >= 2) out.motherName = val;
+                        let val = cleanBnPersonName(mMatch[1]);
+                        if (!isLikelyRealName(val)) {
+                            const nextLine = nextUsefulLine(i, isBnNameCandidate);
+                            const nextVal = cleanBnPersonName(nextLine);
+                            if (isLikelyRealName(nextVal)) {
+                                val = nextVal;
+                                usedBnIndices.add(lines.indexOf(nextLine));
+                            } else {
+                                val = '';
+                            }
+                        }
+                        if (isLikelyRealName(val)) out.motherName = val;
                     }
                 }
 
                 // Bengali Name (Unicode-safe, NO \b; skips পিতার নাম / মাতার নাম / স্বামীর নাম)
                 if (!out.nameBn && !/(পিতার|মাতার|স্বামীর)\s*নাম/.test(line)) {
-                    const bnMatch = line.match(/(?:^|[\s|।,:;~"'`\-])নাম\s*[:ঃ;=\-|.]*\s*(.*)$/);
+                    const bnMatch = line.match(/(?:^|[\s|।,:;~"'`\-])নাম\s*[:ঃ;=\-|.@]*\s*(.*)$/);
                     if (bnMatch) {
-                        let val = cleanOcrValue(bnMatch[1], 'bn');
-                        if (!val || val.length < 2) val = cleanOcrValue(nextUsefulLine(i, isBnLine), 'bn');
-                        if (val && val.length >= 2 && !isHeaderNoiseLine(val)) out.nameBn = val;
+                        let val = cleanBnPersonName(bnMatch[1]);
+                        if (!isLikelyRealName(val)) {
+                            const nextLine = nextUsefulLine(i, isBnNameCandidate);
+                            val = cleanBnPersonName(nextLine);
+                        }
+                        if (isLikelyRealName(val) && !isHeaderNoiseLine(val)) {
+                            out.nameBn = val;
+                            usedBnIndices.add(i);
+                        }
                     }
                 }
 
@@ -1361,9 +1421,15 @@
                     if (d) out.dob = d;
                 }
 
-                // NID / Smart NID Number
+                // NID / Smart NID Number (tolerate OCR letter swaps O->0, I/l->1, S->5, B->8 only on NID lines)
                 if (!out.nid && /(NID\s*No|NID|ID\s*NO|জাত[ীি]য়\s*পরিচয়|আইডি)/i.test(line)) {
-                    const compact = toAsciiDigits(line + ' ' + (lines[i + 1] || '')).replace(/[^\d\s]/g, ' ').replace(/\s+/g, ' ');
+                    const combined = (line + ' ' + (lines[i + 1] || ''))
+                        .replace(/NID\s*No\.?|ID\s*NO\.?|NID/gi, ' ')
+                        .replace(/[Oo]/g, '0')
+                        .replace(/[Il|]/g, '1')
+                        .replace(/[Ss]/g, '5')
+                        .replace(/[B]/g, '8');
+                    const compact = toAsciiDigits(combined).replace(/[^\d\s]/g, ' ').replace(/\s+/g, ' ');
                     const digits = compact.match(/(?:\d\s*){10,17}/);
                     if (digits) {
                         const clean = digits[0].replace(/\D/g, '');
@@ -1380,16 +1446,35 @@
                 }
             }
 
-            // Fallback: find English ALL-CAPS name line right above DOB if Name label was unreadable
-            if (!out.nameEn && out.dob) {
-                const dobIdx = lines.findIndex((l) => Boolean(normalizeDateToIso(l)));
-                if (dobIdx > 0) {
-                    for (let j = dobIdx - 1; j >= Math.max(0, dobIdx - 4); j--) {
-                        const cand = cleanOcrValue(lines[j], 'en');
-                        if (/^[A-Z][A-Z .'\-]{4,}$/.test(cand) && !isHeaderNoiseLine(cand) && cand.split(/\s+/).length >= 2) {
-                            out.nameEn = cand;
-                            break;
-                        }
+            // Positional fallback 1: Find ALL-CAPS English full name anywhere above DOB/NID (even if "Name" label was dropped!)
+            let nameEnLineIdx = -1;
+            if (!out.nameEn) {
+                for (let i = 0; i < lines.length; i++) {
+                    const line = lines[i];
+                    if (isHeaderNoiseLine(line) || /(পিতা|মাতা|স্বামী|father|mother|husband|date|birth|nid)/i.test(line)) continue;
+                    const cand = cleanOcrValue(line, 'en');
+                    const words = cand.split(/\s+/).filter((w) => w.length >= 2);
+                    if (words.length >= 2 && words.length <= 6 && /^[A-Z][A-Z .'\-]{5,}$/.test(cand)) {
+                        out.nameEn = cand;
+                        nameEnLineIdx = i;
+                        break;
+                    }
+                }
+            } else {
+                nameEnLineIdx = lines.findIndex((l) => cleanOcrValue(l, 'en').toUpperCase().includes(out.nameEn));
+            }
+
+            // Positional fallback 2: If Bengali "নাম" label was dropped, grab the clean Bengali name line right above English name!
+            if (!out.nameBn && nameEnLineIdx > 0) {
+                for (let j = nameEnLineIdx - 1; j >= Math.max(0, nameEnLineIdx - 3); j--) {
+                    if (usedBnIndices.has(j)) continue;
+                    const rawCand = lines[j];
+                    if (isHeaderNoiseLine(rawCand) || !isBnNameCandidate(rawCand)) continue;
+                    const cleaned = cleanBnPersonName(rawCand);
+                    if (isLikelyRealName(cleaned)) {
+                        out.nameBn = cleaned;
+                        usedBnIndices.add(j);
+                        break;
                     }
                 }
             }
@@ -1431,7 +1516,7 @@
                 const imgData = ctx.getImageData(0, 0, w, h);
                 const d = imgData.data;
 
-                // Grayscale + percentile-style contrast stretch to suppress NID guilloche watermarks
+                // Soft grayscale + contrast stretch (gentle enough to keep dark bottom NID digits readable!)
                 let minL = 255, maxL = 0;
                 for (let i = 0; i < d.length; i += 16) {
                     const lum = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
@@ -1442,8 +1527,7 @@
                 for (let i = 0; i < d.length; i += 4) {
                     const lum = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
                     let norm = ((lum - minL) / span) * 255;
-                    // Push light watermark backgrounds toward white and dark printed text toward black
-                    norm = (norm - 135) * 1.65 + 145;
+                    norm = (norm - 128) * 1.38 + 138;
                     const v = norm < 0 ? 0 : (norm > 255 ? 255 : Math.round(norm));
                     d[i] = v;
                     d[i + 1] = v;
