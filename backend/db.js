@@ -174,6 +174,58 @@ function rowToCitizen(row, options = {}) {
     return citizen;
 }
 
+const CITIZEN_SUMMARY_COLUMNS = `
+    id,
+    serial_no,
+    voter_area_code,
+    voter_area_name,
+    voter_no,
+    nid,
+    smart_nid,
+    name_bn,
+    name_en,
+    father_name,
+    mother_name,
+    dob,
+    gender,
+    blood_group,
+    occupation,
+    mobile,
+    post_office,
+    ward,
+    village,
+    address,
+    approved
+`;
+
+function rowToCitizenSummary(row) {
+    const out = {
+        id: row.id,
+        approved: Boolean(row.approved)
+    };
+    if (row.serial_no) out.serialNo = row.serial_no;
+    if (row.voter_area_code) out.voterAreaCode = row.voter_area_code;
+    if (row.voter_area_name) out.voterAreaName = row.voter_area_name;
+    if (row.voter_no) out.voterNo = row.voter_no;
+    if (row.nid) out.nid = row.nid;
+    if (row.smart_nid) out.smartNid = row.smart_nid;
+    if (row.name_bn) out.nameBn = row.name_bn;
+    if (row.name_en) out.nameEn = row.name_en;
+    if (row.father_name) out.fatherName = row.father_name;
+    if (row.mother_name) out.motherName = row.mother_name;
+    const dob = formatDateOutput(row.dob);
+    if (dob) out.dob = dob;
+    if (row.gender) out.gender = row.gender;
+    if (row.blood_group) out.bloodGroup = row.blood_group;
+    if (row.occupation) out.occupation = row.occupation;
+    if (row.mobile) out.mobile = row.mobile;
+    if (row.post_office) out.postOffice = row.post_office;
+    if (row.ward) out.ward = row.ward;
+    if (row.village) out.village = row.village;
+    if (row.address) out.address = row.address;
+    return out;
+}
+
 function rowToUser(row) {
     return {
         id: row.id,
@@ -387,6 +439,87 @@ async function getCitizens(options = {}) {
         ORDER BY created_at DESC, id ASC
     `;
     return rows.map((r) => rowToCitizen(r, options));
+}
+
+async function getCitizensPaginated({ limit, offset = 0, options = {} } = {}) {
+    const sql = getSql();
+    const safeOffset = Math.max(0, parseInt(offset, 10) || 0);
+    const hasLimit = limit !== undefined && limit !== null && String(limit).trim() !== '';
+    const safeLimit = hasLimit ? Math.max(1, Math.min(10000, parseInt(limit, 10) || 5000)) : null;
+
+    if (safeLimit === null) {
+        const rows = await sql`
+            SELECT *
+            FROM citizens
+            WHERE is_active = TRUE
+            ORDER BY created_at DESC, id ASC
+        `;
+        return {
+            items: rows.map((r) => rowToCitizen(r, options)),
+            total: rows.length,
+            offset: 0,
+            limit: rows.length,
+            hasMore: false
+        };
+    }
+
+    const [countRows, rows] = await Promise.all([
+        sql`SELECT COUNT(*)::int AS count FROM citizens WHERE is_active = TRUE`,
+        sql`
+            SELECT *
+            FROM citizens
+            WHERE is_active = TRUE
+            ORDER BY created_at DESC, id ASC
+            LIMIT ${safeLimit} OFFSET ${safeOffset}
+        `
+    ]);
+    const total = (countRows[0] && countRows[0].count) || 0;
+    const items = rows.map((r) => rowToCitizen(r, options));
+    return {
+        items,
+        total,
+        offset: safeOffset,
+        limit: safeLimit,
+        hasMore: safeOffset + items.length < total
+    };
+}
+
+async function getCitizensSummary({ limit, offset = 0 } = {}) {
+    const sql = getSql();
+    const safeOffset = Math.max(0, parseInt(offset, 10) || 0);
+    const hasLimit = limit !== undefined && limit !== null && String(limit).trim() !== '';
+    const safeLimit = hasLimit ? Math.max(1, Math.min(10000, parseInt(limit, 10) || 5000)) : null;
+
+    if (safeLimit === null) {
+        const rows = await sql.query(
+            `SELECT ${CITIZEN_SUMMARY_COLUMNS} FROM citizens WHERE is_active = TRUE ORDER BY created_at DESC, id ASC`,
+            []
+        );
+        return {
+            items: rows.map(rowToCitizenSummary),
+            total: rows.length,
+            offset: 0,
+            limit: rows.length,
+            hasMore: false
+        };
+    }
+
+    const [countRows, rows] = await Promise.all([
+        sql`SELECT COUNT(*)::int AS count FROM citizens WHERE is_active = TRUE`,
+        sql.query(
+            `SELECT ${CITIZEN_SUMMARY_COLUMNS} FROM citizens WHERE is_active = TRUE ORDER BY created_at DESC, id ASC LIMIT $1 OFFSET $2`,
+            [safeLimit, safeOffset]
+        )
+    ]);
+    const total = (countRows[0] && countRows[0].count) || 0;
+    const items = rows.map(rowToCitizenSummary);
+    return {
+        items,
+        total,
+        offset: safeOffset,
+        limit: safeLimit,
+        hasMore: safeOffset + items.length < total
+    };
 }
 
 async function getCitizenById(id, options = {}) {
@@ -763,6 +896,56 @@ function mapPgError(err) {
     return { status: 500, message: 'ডাটাবেসে তথ্য সংরক্ষণ বা পড়তে সমস্যা হয়েছে।' };
 }
 
+async function upsertSingleCitizen(rawCitizen, { isAdmin = false, isCoAdmin = false } = {}) {
+    const sql = getSql();
+    const candidate = { ...(rawCitizen || {}) };
+    const incomingId = nullIfEmpty(candidate.id);
+    let existingRow = null;
+    if (incomingId) {
+        const rows = await sql`SELECT * FROM citizens WHERE id = ${incomingId} LIMIT 1`;
+        existingRow = rows[0] || null;
+    }
+
+    const existing = existingRow ? rowToCitizen(existingRow, { includeAuthSecrets: true }) : null;
+    const merged = existing ? { ...existing, ...candidate, id: existing.id } : { ...candidate };
+
+    if (isCoAdmin) {
+        if (existing && existing.role) merged.role = existing.role;
+        else delete merged.role;
+        merged.approved = false;
+    } else if (isAdmin) {
+        if (merged.approved === undefined) merged.approved = existing ? Boolean(existing.approved) : true;
+    }
+
+    const params = buildCitizenParams(merged, existingRow ? (existingRow.extra_data || {}) : {});
+    await sql.query(CITIZEN_UPSERT_SQL, params);
+    const savedRows = await sql`SELECT * FROM citizens WHERE id = ${params[0]} LIMIT 1`;
+    return savedRows[0] ? rowToCitizen(savedRows[0], { includeAuthSecrets: false }) : null;
+}
+
+async function deleteSingleCitizen(id) {
+    const sql = getSql();
+    const cleanId = nullIfEmpty(id);
+    if (!cleanId) return false;
+    const rows = await sql`DELETE FROM citizens WHERE id = ${cleanId} RETURNING id`;
+    return rows.length > 0;
+}
+
+async function approveSingleCitizen(id, approvedById) {
+    const sql = getSql();
+    const cleanId = nullIfEmpty(id);
+    if (!cleanId) return false;
+    const rows = await sql`
+        UPDATE citizens
+        SET approved = TRUE,
+            approved_at = NOW(),
+            approved_by = COALESCE(${nullIfEmpty(approvedById)}, approved_by)
+        WHERE id = ${cleanId} AND is_active = TRUE
+        RETURNING id
+    `;
+    return rows.length > 0;
+}
+
 async function approveAllCitizens(approvedById) {
     const sql = getSql();
     const rows = await sql`
@@ -1078,11 +1261,17 @@ module.exports = {
     safeDate,
     formatDateOutput,
     getCitizens,
+    getCitizensPaginated,
+    getCitizensSummary,
+    rowToCitizenSummary,
     getCitizenById,
     getCitizenCount,
     getPublicVoters,
     findCitizenForLogin,
     syncCitizens,
+    upsertSingleCitizen,
+    deleteSingleCitizen,
+    approveSingleCitizen,
     approveAllCitizens,
     getUsers,
     getUserCount,

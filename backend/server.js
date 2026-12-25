@@ -1772,16 +1772,27 @@ const server = http.createServer((req, res) => {
         return;
     }
 
-    // 6. API: Get all citizens (Admin & Co-Admin/Staff only)
+    // 6. API: Get all citizens (Admin & Co-Admin/Staff only; lightweight summary by default so 24k+ rows stay fast)
     if (pathname === '/api/citizens' && req.method === 'GET') {
         if (!isPanelUser) {
             sendJson(res, 403, { error: "অনাধিকার প্রবেশ নিষিদ্ধ (Access Denied)" });
             return;
         }
 
+        const wantFull = parsedUrl.searchParams.get('full') === '1';
+        const wantEnvelope = parsedUrl.searchParams.get('envelope') === '1';
+        const limitParam = parsedUrl.searchParams.get('limit');
+        const offsetParam = parsedUrl.searchParams.get('offset');
+        const hasLimit = limitParam !== null && String(limitParam).trim() !== '';
+        const safeLimit = hasLimit ? Math.max(1, Math.min(10000, parseInt(limitParam, 10) || 5000)) : null;
+        const safeOffset = Math.max(0, parseInt(offsetParam || '0', 10) || 0);
+
         if (db.isDatabaseEnabled()) {
-            db.getCitizens()
-                .then((data) => sendJson(res, 200, data))
+            const promise = wantFull
+                ? db.getCitizensPaginated({ limit: safeLimit, offset: safeOffset })
+                : db.getCitizensSummary({ limit: safeLimit, offset: safeOffset });
+            promise
+                .then((result) => sendJson(res, 200, wantEnvelope ? result : result.items, { 'Cache-Control': 'no-store' }))
                 .catch((err) => sendDbError(res, err));
             return;
         }
@@ -1789,19 +1800,234 @@ const server = http.createServer((req, res) => {
         readDataFile((err, data) => {
             if (err) {
                 sendJson(res, 500, { error: "Database error" });
-            } else {
-                sendJson(res, 200, data.map((c) => {
+                return;
+            }
+            const list = Array.isArray(data) ? data : [];
+            const total = list.length;
+            const sliced = safeLimit !== null ? list.slice(safeOffset, safeOffset + safeLimit) : list;
+            const items = sliced.map((c) => {
+                if (wantFull) {
                     const safe = { ...c };
                     delete safe.password;
                     delete safe.passwordHash;
                     return safe;
-                }));
-            }
+                }
+                const out = { id: c.id, approved: c.approved !== false };
+                const copyKeys = [
+                    'serialNo', 'voterAreaCode', 'voterAreaName', 'voterNo', 'nid', 'smartNid',
+                    'nameBn', 'nameEn', 'fatherName', 'motherName', 'dob', 'gender',
+                    'bloodGroup', 'occupation', 'mobile', 'postOffice', 'ward', 'village', 'address'
+                ];
+                for (const k of copyKeys) {
+                    if (c[k]) out[k] = c[k];
+                }
+                return out;
+            });
+            const payload = wantEnvelope
+                ? {
+                    items,
+                    total,
+                    offset: safeOffset,
+                    limit: safeLimit !== null ? safeLimit : total,
+                    hasMore: safeLimit !== null ? (safeOffset + items.length < total) : false
+                }
+                : items;
+            sendJson(res, 200, payload, { 'Cache-Control': 'no-store' });
         });
         return;
     }
 
-    // 6b. API: Approve all pending citizens at once (Admin only)
+    // 6a. API: Upsert a single citizen safely (Admin or Co-Admin/Staff; avoids re-uploading 24k+ rows)
+    if (pathname === '/api/citizens/upsert' && req.method === 'POST') {
+        if (!isPanelUser) {
+            sendJson(res, 403, { error: "অনাধিকার প্রবেশ নিষিদ্ধ (Access Denied)" });
+            return;
+        }
+        if (!isSameOriginRequest(req)) {
+            sendJson(res, 403, { error: "অবৈধ রিকোয়েস্ট উৎস (Invalid Origin)" });
+            return;
+        }
+        (async () => {
+            try {
+                const payload = await readJsonBody(req, 6 * 1024 * 1024);
+                const incoming = (payload && typeof payload === 'object' && payload.citizen && typeof payload.citizen === 'object')
+                    ? payload.citizen
+                    : payload;
+                if (!incoming || typeof incoming !== 'object' || Array.isArray(incoming)) {
+                    sendJson(res, 400, { error: "Invalid citizen data" });
+                    return;
+                }
+                const nameBn = String(incoming.nameBn || incoming.nameEn || '').trim();
+                if (!nameBn) {
+                    sendJson(res, 400, { error: "অনুগ্রহ করে অন্তত ভোটারের নাম (বাংলা) লিখুন।" });
+                    return;
+                }
+                if (!incoming.id) {
+                    incoming.id = `citizen-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+                }
+
+                if (db.isDatabaseEnabled()) {
+                    const saved = await db.upsertSingleCitizen(incoming, { isAdmin, isCoAdmin });
+                    sendJson(res, 200, { success: true, citizen: saved });
+                    return;
+                }
+
+                readDataFile((err, existingData) => {
+                    if (err) {
+                        sendJson(res, 500, { error: "Database error" });
+                        return;
+                    }
+                    const list = Array.isArray(existingData) ? [...existingData] : [];
+                    const idx = list.findIndex((c) => c.id === incoming.id);
+                    const prev = idx !== -1 ? list[idx] : null;
+                    const merged = prev ? { ...prev, ...incoming, id: prev.id } : { ...incoming };
+                    if (isCoAdmin) {
+                        if (prev && prev.role) merged.role = prev.role;
+                        else delete merged.role;
+                        merged.approved = false;
+                    } else if (isAdmin) {
+                        if (merged.approved === undefined) merged.approved = prev ? prev.approved !== false : true;
+                    }
+                    if (idx !== -1) list[idx] = merged;
+                    else list.unshift(merged);
+                    writeDataFile(list, (wErr) => {
+                        if (wErr) {
+                            sendJson(res, 500, { error: "Database save error" });
+                        } else {
+                            const safe = { ...merged };
+                            delete safe.password;
+                            delete safe.passwordHash;
+                            sendJson(res, 200, { success: true, citizen: safe });
+                        }
+                    });
+                });
+            } catch (e) {
+                if (e && (e.message === 'INVALID_JSON' || e.message === 'PAYLOAD_TOO_LARGE')) {
+                    sendJson(res, e.message === 'PAYLOAD_TOO_LARGE' ? 413 : 400, { error: "Invalid JSON" });
+                } else {
+                    sendDbError(res, e);
+                }
+            }
+        })();
+        return;
+    }
+
+    // 6b. API: Delete a single citizen (Admin only)
+    if (pathname === '/api/citizens/delete' && req.method === 'POST') {
+        if (!isAdmin) {
+            sendJson(res, 403, { error: "শুধুমাত্র অ্যাডমিন তথ্য মুছে ফেলতে পারবেন।" });
+            return;
+        }
+        if (!isSameOriginRequest(req)) {
+            sendJson(res, 403, { error: "অবৈধ রিকোয়েস্ট উৎস (Invalid Origin)" });
+            return;
+        }
+        (async () => {
+            try {
+                const payload = await readJsonBody(req, 64 * 1024);
+                const id = String((payload && payload.id) || '').trim();
+                if (!id) {
+                    sendJson(res, 400, { error: "নাগরিকের আইডি পাওয়া যায়নি।" });
+                    return;
+                }
+                if (db.isDatabaseEnabled()) {
+                    const deleted = await db.deleteSingleCitizen(id);
+                    if (!deleted) {
+                        sendJson(res, 404, { error: "নাগরিক পাওয়া যায়নি।" });
+                        return;
+                    }
+                    sendJson(res, 200, { success: true, id });
+                    return;
+                }
+                readDataFile((err, existingData) => {
+                    if (err) {
+                        sendJson(res, 500, { error: "Database error" });
+                        return;
+                    }
+                    const list = Array.isArray(existingData) ? existingData : [];
+                    const nextData = list.filter((c) => c.id !== id);
+                    if (nextData.length === list.length) {
+                        sendJson(res, 404, { error: "নাগরিক পাওয়া যায়নি।" });
+                        return;
+                    }
+                    writeDataFile(nextData, (wErr) => {
+                        if (wErr) sendJson(res, 500, { error: "Database save error" });
+                        else sendJson(res, 200, { success: true, id });
+                    });
+                });
+            } catch (e) {
+                if (e && (e.message === 'INVALID_JSON' || e.message === 'PAYLOAD_TOO_LARGE')) {
+                    sendJson(res, 400, { error: "Invalid JSON" });
+                } else {
+                    sendDbError(res, e);
+                }
+            }
+        })();
+        return;
+    }
+
+    // 6c. API: Approve a single citizen (Admin only)
+    if (pathname === '/api/citizens/approve' && req.method === 'POST') {
+        if (!isAdmin) {
+            sendJson(res, 403, { error: "শুধুমাত্র অ্যাডমিন অনুমোদন করতে পারবেন।" });
+            return;
+        }
+        if (!isSameOriginRequest(req)) {
+            sendJson(res, 403, { error: "অবৈধ রিকোয়েস্ট উৎস (Invalid Origin)" });
+            return;
+        }
+        (async () => {
+            try {
+                const payload = await readJsonBody(req, 64 * 1024);
+                const id = String((payload && payload.id) || '').trim();
+                if (!id) {
+                    sendJson(res, 400, { error: "নাগরিকের আইডি পাওয়া যায়নি।" });
+                    return;
+                }
+                if (db.isDatabaseEnabled()) {
+                    const approvedById = await db.findUserIdBySessionUsername(sessionUsername).catch(() => null);
+                    const ok = await db.approveSingleCitizen(id, approvedById);
+                    if (!ok) {
+                        sendJson(res, 404, { error: "নাগরিক পাওয়া যায়নি।" });
+                        return;
+                    }
+                    sendJson(res, 200, { success: true, id });
+                    return;
+                }
+                readDataFile((err, existingData) => {
+                    if (err) {
+                        sendJson(res, 500, { error: "Database error" });
+                        return;
+                    }
+                    let found = false;
+                    const nextData = (Array.isArray(existingData) ? existingData : []).map((c) => {
+                        if (c.id === id) {
+                            found = true;
+                            return { ...c, approved: true };
+                        }
+                        return c;
+                    });
+                    if (!found) {
+                        sendJson(res, 404, { error: "নাগরিক পাওয়া যায়নি।" });
+                        return;
+                    }
+                    writeDataFile(nextData, (wErr) => {
+                        if (wErr) sendJson(res, 500, { error: "Database save error" });
+                        else sendJson(res, 200, { success: true, id });
+                    });
+                });
+            } catch (e) {
+                if (e && (e.message === 'INVALID_JSON' || e.message === 'PAYLOAD_TOO_LARGE')) {
+                    sendJson(res, 400, { error: "Invalid JSON" });
+                } else {
+                    sendDbError(res, e);
+                }
+            }
+        })();
+        return;
+    }
+
+    // 6d. API: Approve all pending citizens at once (Admin only)
     if (pathname === '/api/citizens/approve-all' && req.method === 'POST') {
         if (!isAdmin) {
             sendJson(res, 403, { error: "শুধুমাত্র অ্যাডমিন সব তথ্য অনুমোদন করতে পারবেন।" });

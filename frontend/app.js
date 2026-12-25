@@ -29,6 +29,9 @@ function isPanelRole() {
 // App State
 let state = {
     citizens: [],
+    loadedFullIds: new Set(),
+    loadError: "",
+    isLoading: false,
     currentPage: 1,
     itemsPerPage: 100,
     selectedAreaKey: null,
@@ -54,6 +57,7 @@ let state = {
 };
 
 const API_URL = "/api/citizens";
+const CITIZENS_CHUNK_SIZE = 5000;
 
 // HTML escape helper to prevent XSS when inserting user data
 function escapeHtml(value) {
@@ -157,28 +161,122 @@ function setupRolePermissions() {
     }
 }
 
-// Load citizens from API
+// Load citizens from API in lightweight chunks (handles 24k–100k+ voters cleanly without memory timeouts)
 async function loadCitizens() {
+    state.isLoading = true;
+    state.loadError = "";
+    state.loadedFullIds = new Set();
+
+    const readErrorMessage = async (response) => {
+        try {
+            const errJson = await response.json();
+            if (errJson && errJson.error) return String(errJson.error);
+        } catch (_) {}
+        return `সার্ভার ত্রুটি (HTTP ${response.status})। অনুগ্রহ করে কিছুক্ষণ পর আবার চেষ্টা করুন।`;
+    };
+
     try {
-        const response = await fetch(API_URL, { method: "GET", credentials: "same-origin" });
-        if (response.status === 401) {
+        const firstUrl = `${API_URL}?limit=${CITIZENS_CHUNK_SIZE}&offset=0&envelope=1`;
+        const firstRes = await fetch(firstUrl, { method: "GET", credentials: "same-origin", cache: "no-store" });
+        if (firstRes.status === 401) {
             window.location.href = "/login";
-            return;
+            return false;
         }
-        if (response.ok) {
-            const data = await response.json();
-            state.citizens = Array.isArray(data)
-                ? data.map(c => ({ ...c, approved: c.approved !== false }))
-                : [];
-            return;
+        if (!firstRes.ok) {
+            const msg = await readErrorMessage(firstRes);
+            state.loadError = msg;
+            state.citizens = [];
+            showToast(msg, "error");
+            return false;
         }
+
+        const firstPayload = await firstRes.json();
+        // Support plain array fallback if talking to an older response shape
+        if (Array.isArray(firstPayload)) {
+            state.citizens = firstPayload.map(c => ({ ...c, approved: c.approved !== false }));
+            return true;
+        }
+
+        const allItems = Array.isArray(firstPayload && firstPayload.items)
+            ? firstPayload.items.map(c => ({ ...c, approved: c.approved !== false }))
+            : [];
+        const total = Number((firstPayload && firstPayload.total) || allItems.length);
+        const offsets = [];
+        for (let off = CITIZENS_CHUNK_SIZE; off < total; off += CITIZENS_CHUNK_SIZE) {
+            offsets.push(off);
+        }
+
+        // Fetch remaining chunks in parallel batches of 3 to keep Worker/Neon load gentle
+        for (let i = 0; i < offsets.length; i += 3) {
+            const batchOffsets = offsets.slice(i, i + 3);
+            const batchResults = await Promise.all(
+                batchOffsets.map(async (off) => {
+                    const res = await fetch(
+                        `${API_URL}?limit=${CITIZENS_CHUNK_SIZE}&offset=${off}&envelope=1`,
+                        { method: "GET", credentials: "same-origin", cache: "no-store" }
+                    );
+                    if (res.status === 401) {
+                        window.location.href = "/login";
+                        throw new Error("UNAUTHORIZED");
+                    }
+                    if (!res.ok) {
+                        throw new Error(await readErrorMessage(res));
+                    }
+                    const json = await res.json();
+                    return Array.isArray(json && json.items) ? json.items : (Array.isArray(json) ? json : []);
+                })
+            );
+            for (const items of batchResults) {
+                for (const c of items) {
+                    allItems.push({ ...c, approved: c.approved !== false });
+                }
+            }
+        }
+
+        state.citizens = allItems;
+        return true;
     } catch (e) {
-        showToast("সার্ভার থেকে তথ্য লোড করা যায়নি।", "error");
+        if (e && e.message === "UNAUTHORIZED") return false;
+        const msg = (e && e.message && e.message !== "Failed to fetch")
+            ? e.message
+            : "সার্ভার থেকে তথ্য লোড করা যায়নি। ইন্টারনেট বা সার্ভার সংযোগ যাচাই করে আবার চেষ্টা করুন।";
+        state.loadError = msg;
+        state.citizens = [];
+        showToast(msg, "error");
+        return false;
+    } finally {
+        state.isLoading = false;
     }
-    state.citizens = [];
 }
 
-// Save citizens to API
+async function retryLoadCitizens() {
+    await loadCitizens();
+    renderDashboard();
+}
+
+// Fetch full citizen record (with photos, NID, extra fields) on demand
+async function fetchFullCitizenById(id) {
+    if (!id) return null;
+    try {
+        const res = await fetch(`/api/citizen/profile?id=${encodeURIComponent(id)}`, {
+            method: "GET",
+            credentials: "same-origin",
+            cache: "no-store"
+        });
+        if (!res.ok) return null;
+        const full = await res.json();
+        if (full && full.id) {
+            const normalized = { ...full, approved: full.approved !== false };
+            const idx = state.citizens.findIndex(c => c.id === normalized.id);
+            if (idx !== -1) state.citizens[idx] = normalized;
+            state.loadedFullIds.add(normalized.id);
+            return normalized;
+        }
+    } catch (_) {}
+    return null;
+}
+
+// Save all citizens to API (used only for full JSON backup restore)
 async function saveCitizens() {
     try {
         const response = await fetch(API_URL, {
@@ -197,6 +295,19 @@ async function saveCitizens() {
         showToast("সার্ভার সংযোগে সমস্যা হয়েছে!", "error");
         return false;
     }
+}
+
+function toSummarySnapshot(c) {
+    const out = { id: c.id, approved: c.approved !== false };
+    const keys = [
+        "serialNo", "voterAreaCode", "voterAreaName", "voterNo", "nid", "smartNid",
+        "nameBn", "nameEn", "fatherName", "motherName", "dob", "gender",
+        "bloodGroup", "occupation", "mobile", "postOffice", "ward", "village", "address"
+    ];
+    for (const k of keys) {
+        if (c[k]) out[k] = c[k];
+    }
+    return out;
 }
 
 // Theme controls
@@ -745,6 +856,19 @@ function renderVoterAreaCards(areasList) {
     grid.innerHTML = "";
 
     if (allAreas.length === 0) {
+        if (state.loadError) {
+            grid.innerHTML = `
+                <div class="card no-data-state" style="grid-column: 1 / -1;">
+                    <div class="no-data-icon" style="color: var(--danger); background: var(--danger-bg);">
+                        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
+                    </div>
+                    <h3>তথ্য লোড করতে সমস্যা হয়েছে</h3>
+                    <p>${escapeHtml(state.loadError)}</p>
+                    <button type="button" class="btn-primary" onclick="retryLoadCitizens()">পুনরায় চেষ্টা করুন</button>
+                </div>
+            `;
+            return;
+        }
         grid.innerHTML = `
             <div class="card no-data-state" style="grid-column: 1 / -1;">
                 <div class="no-data-icon">
@@ -1679,13 +1803,18 @@ function openAddModal() {
     document.getElementById("form-modal").classList.add("show");
 }
 
-function openEditModal(id) {
+async function openEditModal(id) {
     if (!isPanelRole()) {
         showToast("নাগরিক তথ্য সম্পাদন করতে লগইন করুন!", "error");
         return;
     }
-    const citizen = state.citizens.find(c => c.id === id);
+    let citizen = state.citizens.find(c => c.id === id);
     if (!citizen) return;
+
+    if (!state.loadedFullIds.has(id)) {
+        const fetched = await fetchFullCitizenById(id);
+        if (fetched) citizen = fetched;
+    }
 
     state.currentEditingId = id;
     document.getElementById("modal-form-title").textContent = "নাগরিক তথ্য সম্পাদন";
@@ -1843,34 +1972,37 @@ async function handleFormSubmit(e) {
         return;
     }
 
-    const previousState = [...state.citizens];
     const isAdmin = isAdminRole();
     const editingId = state.currentEditingId;
+    const prevCitizen = editingId ? state.citizens.find(c => c.id === editingId) : null;
+    const submitId = editingId || ("citizen-" + Date.now() + "-" + Math.random().toString(36).slice(2, 6));
 
-    if (editingId) {
-        const index = state.citizens.findIndex(c => c.id === editingId);
-        if (index !== -1) {
-            const prev = state.citizens[index];
-            state.citizens[index] = {
-                ...prev,
-                ...record,
-                id: editingId,
-                role: isAdmin ? (record.role || prev.role || "citizen") : (prev.role || "citizen"),
-                approved: isAdmin ? prev.approved !== false : false
-            };
-        }
-    } else {
-        state.citizens.push({
-            id: "citizen-" + Date.now(),
-            ...record,
-            role: isAdmin ? (record.role || "citizen") : "citizen",
-            approved: isAdmin
+    const payloadRecord = {
+        ...record,
+        id: submitId,
+        approved: editingId ? (isAdmin ? (prevCitizen ? prevCitizen.approved !== false : true) : false) : isAdmin
+    };
+    if (!isAdmin) delete payloadRecord.role;
+
+    try {
+        const res = await fetch("/api/citizens/upsert", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            credentials: "same-origin",
+            body: JSON.stringify(payloadRecord)
         });
-    }
-
-    const saved = await saveCitizens();
-    if (!saved) {
-        state.citizens = previousState;
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.success) {
+            showToast(data.error || "সার্ভারে ডাটা সংরক্ষণ করা যায়নি!", "error");
+            return;
+        }
+        const savedCitizen = data.citizen ? { ...data.citizen, approved: data.citizen.approved !== false } : payloadRecord;
+        state.loadedFullIds.add(savedCitizen.id);
+        const existingIdx = state.citizens.findIndex(c => c.id === savedCitizen.id);
+        if (existingIdx !== -1) state.citizens[existingIdx] = toSummarySnapshot(savedCitizen);
+        else state.citizens.unshift(toSummarySnapshot(savedCitizen));
+    } catch (err) {
+        showToast("সার্ভার সংযোগে সমস্যা হয়েছে!", "error");
         return;
     }
 
@@ -1950,14 +2082,25 @@ window.deleteCitizen = function (id) {
         cancelText: "বাতিল",
         isDanger: true,
         onConfirm: async () => {
-            const prev = [...state.citizens];
-            state.citizens = state.citizens.filter(c => c.id !== id);
-            if (!(await saveCitizens())) {
-                state.citizens = prev;
-                return;
+            try {
+                const res = await fetch("/api/citizens/delete", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    credentials: "same-origin",
+                    body: JSON.stringify({ id })
+                });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok || !data.success) {
+                    showToast(data.error || "তথ্য মুছে ফেলা যায়নি।", "error");
+                    return;
+                }
+                state.citizens = state.citizens.filter(c => c.id !== id);
+                state.loadedFullIds.delete(id);
+                renderDashboard();
+                showToast("তথ্য সফলভাবে মুছে ফেলা হয়েছে।", "success");
+            } catch (err) {
+                showToast("সার্ভার সংযোগে সমস্যা হয়েছে।", "error");
             }
-            renderDashboard();
-            showToast("তথ্য সফলভাবে মুছে ফেলা হয়েছে।", "success");
         }
     });
 };
@@ -1977,13 +2120,24 @@ window.approveCitizen = function (id) {
         cancelText: "বাতিল",
         isDanger: false,
         onConfirm: async () => {
-            citizen.approved = true;
-            if (!(await saveCitizens())) {
-                citizen.approved = false;
-                return;
+            try {
+                const res = await fetch("/api/citizens/approve", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    credentials: "same-origin",
+                    body: JSON.stringify({ id })
+                });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok || !data.success) {
+                    showToast(data.error || "অনুমোদন করা যায়নি।", "error");
+                    return;
+                }
+                citizen.approved = true;
+                renderDashboard();
+                showToast(`"${citizen.nameBn}"-এর তথ্য অনুমোদিত হয়েছে।`, "success");
+            } catch (err) {
+                showToast("সার্ভার সংযোগে সমস্যা হয়েছে।", "error");
             }
-            renderDashboard();
-            showToast(`"${citizen.nameBn}"-এর তথ্য অনুমোদিত হয়েছে।`, "success");
         }
     });
 };
@@ -2031,84 +2185,125 @@ window.approveAllPendingCitizens = function () {
 
 // Quick View Modal
 window.viewProfile = function (id) {
-    const citizen = state.citizens.find(c => c.id === id);
-    if (!citizen) return;
+    const summary = state.citizens.find(c => c.id === id);
+    if (!summary) return;
 
-    const age = calculateAge(citizen.dob);
-    const body = document.getElementById("profile-detail-body");
-    const fullLink = document.getElementById("profile-full-link");
-    if (fullLink) fullLink.href = `/profile?id=${encodeURIComponent(citizen.id)}`;
+    const renderModal = (citizen) => {
+        const age = calculateAge(citizen.dob);
+        const body = document.getElementById("profile-detail-body");
+        const fullLink = document.getElementById("profile-full-link");
+        if (!body) return;
+        if (fullLink) fullLink.href = `/profile?id=${encodeURIComponent(citizen.id)}`;
 
-    const field = (label, val, mono = false) => `
-        <div class="profile-detail-item">
-            <span class="profile-label">${escapeHtml(label)}</span>
-            <span class="profile-value ${mono ? "tabular-nums" : ""}">${escapeHtml(val || "—")}</span>
-        </div>
-    `;
-
-    const photoSrc = safeImageUrl(citizen.photoUrl);
-    const docThumb = (label, src) => {
-        const clean = safeImageUrl(src);
-        if (!clean) return "";
-        return `
-            <div style="border: 1px solid var(--card-border); border-radius: var(--radius-sm); overflow: hidden; background: var(--bg-subtle);">
-                <img src="${escapeHtml(clean)}" alt="${escapeHtml(label)}" referrerpolicy="no-referrer" style="width: 100%; height: 110px; object-fit: cover; display: block;">
-                <div style="padding: 0.35rem 0.5rem; font-size: 0.78rem; color: var(--text-secondary); font-weight: 600;">${escapeHtml(label)}</div>
+        const field = (label, val, mono = false) => `
+            <div class="profile-detail-item">
+                <span class="profile-label">${escapeHtml(label)}</span>
+                <span class="profile-value ${mono ? "tabular-nums" : ""}">${escapeHtml(val || "—")}</span>
             </div>
         `;
+
+        const photoSrc = safeImageUrl(citizen.photoUrl);
+        const docThumb = (label, src) => {
+            const clean = safeImageUrl(src);
+            if (!clean) return "";
+            return `
+                <div style="border: 1px solid var(--card-border); border-radius: var(--radius-sm); overflow: hidden; background: var(--bg-subtle);">
+                    <img src="${escapeHtml(clean)}" alt="${escapeHtml(label)}" referrerpolicy="no-referrer" style="width: 100%; height: 110px; object-fit: cover; display: block;">
+                    <div style="padding: 0.35rem 0.5rem; font-size: 0.78rem; color: var(--text-secondary); font-weight: 600;">${escapeHtml(label)}</div>
+                </div>
+            `;
+        };
+
+        const docsHtml = [
+            docThumb("NID সামনের অংশ", citizen.nidFrontUrl),
+            docThumb("NID পিছনের অংশ", citizen.nidBackUrl),
+            docThumb("জন্ম নিবন্ধন", citizen.birthCertUrl),
+            docThumb("স্বাক্ষর", citizen.signatureUrl)
+        ].filter(Boolean).join("");
+
+        const roleLabel = citizen.role === "admin" ? "অ্যাডমিন" : (citizen.role === "co_admin" || citizen.role === "staff" ? "কো-অ্যাডমিন" : "নাগরিক");
+
+        body.innerHTML = `
+            <div style="display: flex; align-items: center; gap: 1rem; margin-bottom: 1.25rem; padding-bottom: 1rem; border-bottom: 1px solid var(--divider-color);">
+                <div class="citizen-avatar" style="width: 60px; height: 60px; font-size: 1.2rem;">
+                    ${photoSrc ? `<img src="${escapeHtml(photoSrc)}" alt="${escapeHtml(citizen.nameBn || "")}" referrerpolicy="no-referrer">` : escapeHtml((citizen.nameBn || "না").charAt(0))}
+                </div>
+                <div>
+                    <div style="font-size: 1.2rem; font-weight: 700; color: var(--text-primary);">${escapeHtml(citizen.nameBn || "—")}</div>
+                    <div style="font-size: 0.86rem; color: var(--text-secondary);">${escapeHtml(citizen.nameEn || "")}</div>
+                    <span class="status-label ${citizen.approved !== false ? "verified" : "pending"}" style="margin-top: 0.25rem;">
+                        ${citizen.approved !== false ? "যাচাইকৃত" : "অপেক্ষমান"} • ${escapeHtml(roleLabel)}
+                    </span>
+                </div>
+            </div>
+            <div class="profile-detail-grid">
+                ${field("ভোটার এলাকা কোড", citizen.voterAreaCode, true)}
+                ${field("ভোটার এলাকা / গ্রাম", citizen.voterAreaName || citizen.village)}
+                ${field("ওয়ার্ড নং", citizen.ward ? toBanglaNums(citizen.ward) : "—")}
+                ${field("লিঙ্গ", citizen.gender)}
+                ${field("ক্রমিক নং", citizen.serialNo, true)}
+                ${field("ভোটার নম্বর", citizen.voterNo, true)}
+                ${field("পিতার নাম", citizen.fatherName)}
+                ${field("মাতার নাম", citizen.motherName)}
+                ${field("পেশা", citizen.occupation)}
+                ${field("জন্ম তারিখ ও বয়স", citizen.dob ? `${citizen.dob}${age !== null ? ` (${toBanglaNums(age)} বছর)` : ""}` : "—")}
+                ${field("ঠিকানা", formatDisplayAddress(citizen))}
+                ${field("মোবাইল নম্বর", citizen.mobile, true)}
+                ${field("এনআইডি (NID)", citizen.nid, true)}
+                ${field("রক্তের গ্রুপ", citizen.bloodGroup)}
+            </div>
+            ${docsHtml ? `<div class="form-section-title" style="margin-top: 1.25rem;">সংযুক্ত ডকুমেন্টসমূহ</div><div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 0.75rem;">${docsHtml}</div>` : ""}
+        `;
+
+        const modal = document.getElementById("profile-modal");
+        if (modal) modal.classList.add("show");
     };
 
-    const docsHtml = [
-        docThumb("NID সামনের অংশ", citizen.nidFrontUrl),
-        docThumb("NID পিছনের অংশ", citizen.nidBackUrl),
-        docThumb("জন্ম নিবন্ধন", citizen.birthCertUrl),
-        docThumb("স্বাক্ষর", citizen.signatureUrl)
-    ].filter(Boolean).join("");
-
-    const roleLabel = citizen.role === "admin" ? "অ্যাডমিন" : (citizen.role === "co_admin" || citizen.role === "staff" ? "কো-অ্যাডমিন" : "নাগরিক");
-
-    body.innerHTML = `
-        <div style="display: flex; align-items: center; gap: 1rem; margin-bottom: 1.25rem; padding-bottom: 1rem; border-bottom: 1px solid var(--divider-color);">
-            <div class="citizen-avatar" style="width: 60px; height: 60px; font-size: 1.2rem;">
-                ${photoSrc ? `<img src="${escapeHtml(photoSrc)}" alt="${escapeHtml(citizen.nameBn || "")}" referrerpolicy="no-referrer">` : escapeHtml((citizen.nameBn || "না").charAt(0))}
-            </div>
-            <div>
-                <div style="font-size: 1.2rem; font-weight: 700; color: var(--text-primary);">${escapeHtml(citizen.nameBn || "—")}</div>
-                <div style="font-size: 0.86rem; color: var(--text-secondary);">${escapeHtml(citizen.nameEn || "")}</div>
-                <span class="status-label ${citizen.approved !== false ? "verified" : "pending"}" style="margin-top: 0.25rem;">
-                    ${citizen.approved !== false ? "যাচাইকৃত" : "অপেক্ষমান"} • ${escapeHtml(roleLabel)}
-                </span>
-            </div>
-        </div>
-        <div class="profile-detail-grid">
-            ${field("ভোটার এলাকা কোড", citizen.voterAreaCode, true)}
-            ${field("ভোটার এলাকা / গ্রাম", citizen.voterAreaName || citizen.village)}
-            ${field("ওয়ার্ড নং", citizen.ward ? toBanglaNums(citizen.ward) : "—")}
-            ${field("লিঙ্গ", citizen.gender)}
-            ${field("ক্রমিক নং", citizen.serialNo, true)}
-            ${field("ভোটার নম্বর", citizen.voterNo, true)}
-            ${field("পিতার নাম", citizen.fatherName)}
-            ${field("মাতার নাম", citizen.motherName)}
-            ${field("পেশা", citizen.occupation)}
-            ${field("জন্ম তারিখ ও বয়স", citizen.dob ? `${citizen.dob}${age !== null ? ` (${toBanglaNums(age)} বছর)` : ""}` : "—")}
-            ${field("ঠিকানা", formatDisplayAddress(citizen))}
-            ${field("মোবাইল নম্বর", citizen.mobile, true)}
-            ${field("এনআইডি (NID)", citizen.nid, true)}
-            ${field("রক্তের গ্রুপ", citizen.bloodGroup)}
-        </div>
-        ${docsHtml ? `<div class="form-section-title" style="margin-top: 1.25rem;">সংযুক্ত ডকুমেন্টসমূহ</div><div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 0.75rem;">${docsHtml}</div>` : ""}
-    `;
-
-    document.getElementById("profile-modal").classList.add("show");
+    renderModal(summary);
+    if (!state.loadedFullIds.has(id)) {
+        fetchFullCitizenById(id).then((full) => {
+            if (full) renderModal(full);
+        });
+    }
 };
 
 // Exports & Backups
-function exportJSON() {
-    const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(state.citizens, null, 2));
+async function exportJSON() {
+    let dataset = state.citizens;
+    if (dataset.length > 0 && dataset.some(c => !state.loadedFullIds.has(c.id))) {
+        showToast("সম্পূর্ণ JSON ব্যাকআপ প্রস্তুত করা হচ্ছে...", "info");
+        try {
+            const fullItems = [];
+            const chunk = 2000;
+            let offset = 0;
+            let hasMore = true;
+            while (hasMore) {
+                const res = await fetch(`${API_URL}?full=1&limit=${chunk}&offset=${offset}&envelope=1`, {
+                    method: "GET",
+                    credentials: "same-origin",
+                    cache: "no-store"
+                });
+                if (!res.ok) throw new Error("EXPORT_FAILED");
+                const json = await res.json();
+                const items = Array.isArray(json && json.items) ? json.items : (Array.isArray(json) ? json : []);
+                for (const item of items) fullItems.push(item);
+                hasMore = Boolean(json && json.hasMore && items.length > 0);
+                offset += items.length;
+            }
+            if (fullItems.length > 0) dataset = fullItems;
+        } catch (_) {
+            showToast("পূর্ণ ব্যাকআপ আনতে সমস্যা হয়েছে; তালিকাভুক্ত তথ্য ডাউনলোড হচ্ছে।", "error");
+        }
+    }
+    const blob = new Blob([JSON.stringify(dataset, null, 2)], { type: "application/json;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
     const dl = document.createElement("a");
-    dl.setAttribute("href", dataStr);
-    dl.setAttribute("download", `union_citizen_backup_${Date.now()}.json`);
+    dl.href = url;
+    dl.download = `union_citizen_backup_${Date.now()}.json`;
+    document.body.appendChild(dl);
     dl.click();
+    document.body.removeChild(dl);
+    URL.revokeObjectURL(url);
     showToast("JSON ব্যাকআপ ডাউনলোড হয়েছে।", "success");
 }
 
@@ -2252,4 +2447,5 @@ window.exportJSON = exportJSON;
 window.exportCSV = exportCSV;
 window.triggerImport = triggerImport;
 window.handleImport = handleImport;
+window.retryLoadCitizens = retryLoadCitizens;
 window.adminLogout = adminLogout;

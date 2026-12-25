@@ -375,6 +375,37 @@ function rowToCitizen(row, includeAuthSecrets = false) {
     return citizen;
 }
 
+const CITIZEN_SUMMARY_COLUMNS = `
+    id, serial_no, voter_area_code, voter_area_name, voter_no, nid, smart_nid,
+    name_bn, name_en, father_name, mother_name, dob, gender, blood_group,
+    occupation, mobile, post_office, ward, village, address, approved
+`;
+
+function rowToCitizenSummary(row) {
+    const out = { id: row.id, approved: Boolean(row.approved) };
+    if (row.serial_no) out.serialNo = row.serial_no;
+    if (row.voter_area_code) out.voterAreaCode = row.voter_area_code;
+    if (row.voter_area_name) out.voterAreaName = row.voter_area_name;
+    if (row.voter_no) out.voterNo = row.voter_no;
+    if (row.nid) out.nid = row.nid;
+    if (row.smart_nid) out.smartNid = row.smart_nid;
+    if (row.name_bn) out.nameBn = row.name_bn;
+    if (row.name_en) out.nameEn = row.name_en;
+    if (row.father_name) out.fatherName = row.father_name;
+    if (row.mother_name) out.motherName = row.mother_name;
+    const dob = formatDateOutput(row.dob);
+    if (dob) out.dob = dob;
+    if (row.gender) out.gender = row.gender;
+    if (row.blood_group) out.bloodGroup = row.blood_group;
+    if (row.occupation) out.occupation = row.occupation;
+    if (row.mobile) out.mobile = row.mobile;
+    if (row.post_office) out.postOffice = row.post_office;
+    if (row.ward) out.ward = row.ward;
+    if (row.village) out.village = row.village;
+    if (row.address) out.address = row.address;
+    return out;
+}
+
 const CITIZEN_UPSERT_SQL = `
     INSERT INTO citizens (
         id, area_id, import_batch_id,
@@ -1115,13 +1146,148 @@ export default {
             }
         }
 
-        // All Citizens GET (Panel only)
+        // All Citizens GET (Panel only; compact summary columns + optional limit/offset pagination for 24k+ scale)
         if (normalizedPath === '/api/citizens' && method === 'GET') {
             if (!isPanelUser) return jsonResponse(request, { error: 'অনাধিকার প্রবেশ নিষিদ্ধ (Access Denied)' }, 403);
             try {
                 const sql = getSql(env);
-                const rows = await sql`SELECT * FROM citizens WHERE is_active = TRUE ORDER BY created_at DESC, id ASC`;
-                return jsonResponse(request, rows.map((r) => rowToCitizen(r, false)));
+                const wantFull = url.searchParams.get('full') === '1';
+                const wantEnvelope = url.searchParams.get('envelope') === '1';
+                const limitParam = url.searchParams.get('limit');
+                const offsetParam = url.searchParams.get('offset');
+                const hasLimit = limitParam !== null && String(limitParam).trim() !== '';
+                const safeLimit = hasLimit ? Math.max(1, Math.min(10000, parseInt(limitParam, 10) || 5000)) : null;
+                const safeOffset = Math.max(0, parseInt(offsetParam || '0', 10) || 0);
+
+                const selectCols = wantFull ? '*' : CITIZEN_SUMMARY_COLUMNS;
+                const mapper = wantFull ? ((r) => rowToCitizen(r, false)) : rowToCitizenSummary;
+
+                if (safeLimit === null) {
+                    const rows = await sql.query(
+                        `SELECT ${selectCols} FROM citizens WHERE is_active = TRUE ORDER BY created_at DESC, id ASC`,
+                        []
+                    );
+                    const items = rows.map(mapper);
+                    return jsonResponse(
+                        request,
+                        wantEnvelope ? { items, total: items.length, offset: 0, limit: items.length, hasMore: false } : items,
+                        200,
+                        { 'Cache-Control': 'no-store' }
+                    );
+                }
+
+                const [countRows, rows] = await Promise.all([
+                    sql`SELECT COUNT(*)::int AS count FROM citizens WHERE is_active = TRUE`,
+                    sql.query(
+                        `SELECT ${selectCols} FROM citizens WHERE is_active = TRUE ORDER BY created_at DESC, id ASC LIMIT $1 OFFSET $2`,
+                        [safeLimit, safeOffset]
+                    )
+                ]);
+                const total = (countRows[0] && countRows[0].count) || 0;
+                const items = rows.map(mapper);
+                return jsonResponse(
+                    request,
+                    wantEnvelope
+                        ? { items, total, offset: safeOffset, limit: safeLimit, hasMore: safeOffset + items.length < total }
+                        : items,
+                    200,
+                    { 'Cache-Control': 'no-store' }
+                );
+            } catch (err) {
+                return errorResponse(request, err);
+            }
+        }
+
+        // Upsert single citizen POST (Panel only; avoids re-uploading 24k+ rows)
+        if (normalizedPath === '/api/citizens/upsert' && method === 'POST') {
+            if (!isPanelUser) return jsonResponse(request, { error: 'অনাধিকার প্রবেশ নিষিদ্ধ (Access Denied)' }, 403);
+            if (!isSameOriginRequest(request)) return jsonResponse(request, { error: 'অবৈধ রিকোয়েস্ট উৎস (Invalid Origin)' }, 403);
+            try {
+                const payload = await request.json();
+                const incoming = (payload && typeof payload === 'object' && payload.citizen && typeof payload.citizen === 'object')
+                    ? payload.citizen
+                    : payload;
+                if (!incoming || typeof incoming !== 'object' || Array.isArray(incoming)) {
+                    return jsonResponse(request, { error: 'Invalid citizen data' }, 400);
+                }
+                const nameBn = String(incoming.nameBn || incoming.nameEn || '').trim();
+                if (!nameBn) {
+                    return jsonResponse(request, { error: 'অনুগ্রহ করে অন্তত ভোটারের নাম (বাংলা) লিখুন।' }, 400);
+                }
+                const sql = getSql(env);
+                const incomingId = nullIfEmpty(incoming.id);
+                let existingRow = null;
+                if (incomingId) {
+                    const foundRows = await sql`SELECT * FROM citizens WHERE id = ${incomingId} LIMIT 1`;
+                    existingRow = foundRows[0] || null;
+                }
+                const existing = existingRow ? rowToCitizen(existingRow, true) : null;
+                const merged = existing ? { ...existing, ...incoming, id: existing.id } : {
+                    ...incoming,
+                    id: incomingId || `citizen-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
+                };
+                if (isCoAdmin) {
+                    if (existing && existing.role) merged.role = existing.role;
+                    else delete merged.role;
+                    merged.approved = false;
+                } else if (isAdmin) {
+                    if (merged.approved === undefined) merged.approved = existing ? Boolean(existing.approved) : true;
+                }
+                const params = buildCitizenParams(merged, existingRow ? (existingRow.extra_data || {}) : {});
+                await sql.query(CITIZEN_UPSERT_SQL, params);
+                const savedRows = await sql`SELECT * FROM citizens WHERE id = ${params[0]} LIMIT 1`;
+                ctx.waitUntil(purgePublicCaches(url.origin));
+                return jsonResponse(request, {
+                    success: true,
+                    citizen: savedRows[0] ? rowToCitizen(savedRows[0], false) : null
+                });
+            } catch (err) {
+                return errorResponse(request, err);
+            }
+        }
+
+        // Delete single citizen POST (Admin only)
+        if (normalizedPath === '/api/citizens/delete' && method === 'POST') {
+            if (!isAdmin) return jsonResponse(request, { error: 'শুধুমাত্র অ্যাডমিন তথ্য মুছে ফেলতে পারবেন।' }, 403);
+            if (!isSameOriginRequest(request)) return jsonResponse(request, { error: 'অবৈধ রিকোয়েস্ট উৎস (Invalid Origin)' }, 403);
+            try {
+                const payload = await request.json();
+                const id = nullIfEmpty(payload && payload.id);
+                if (!id) return jsonResponse(request, { error: 'নাগরিকের আইডি পাওয়া যায়নি।' }, 400);
+                const sql = getSql(env);
+                const rows = await sql`DELETE FROM citizens WHERE id = ${id} RETURNING id`;
+                if (rows.length === 0) return jsonResponse(request, { error: 'নাগরিক পাওয়া যায়নি।' }, 404);
+                ctx.waitUntil(purgePublicCaches(url.origin));
+                return jsonResponse(request, { success: true, id });
+            } catch (err) {
+                return errorResponse(request, err);
+            }
+        }
+
+        // Approve single citizen POST (Admin only)
+        if (normalizedPath === '/api/citizens/approve' && method === 'POST') {
+            if (!isAdmin) return jsonResponse(request, { error: 'শুধুমাত্র অ্যাডমিন অনুমোদন করতে পারবেন।' }, 403);
+            if (!isSameOriginRequest(request)) return jsonResponse(request, { error: 'অবৈধ রিকোয়েস্ট উৎস (Invalid Origin)' }, 403);
+            try {
+                const payload = await request.json();
+                const id = nullIfEmpty(payload && payload.id);
+                if (!id) return jsonResponse(request, { error: 'নাগরিকের আইডি পাওয়া যায়নি।' }, 400);
+                const sql = getSql(env);
+                const inviterRows = sessionUsername
+                    ? await sql`SELECT id FROM users WHERE LOWER(username) = LOWER(${sessionUsername}) OR LOWER(COALESCE(email, '')) = LOWER(${sessionUsername}) LIMIT 1`
+                    : [];
+                const approvedById = inviterRows[0] ? inviterRows[0].id : null;
+                const rows = await sql`
+                    UPDATE citizens
+                    SET approved = TRUE,
+                        approved_at = NOW(),
+                        approved_by = COALESCE(${approvedById}, approved_by)
+                    WHERE id = ${id} AND is_active = TRUE
+                    RETURNING id
+                `;
+                if (rows.length === 0) return jsonResponse(request, { error: 'নাগরিক পাওয়া যায়নি।' }, 404);
+                ctx.waitUntil(purgePublicCaches(url.origin));
+                return jsonResponse(request, { success: true, id });
             } catch (err) {
                 return errorResponse(request, err);
             }

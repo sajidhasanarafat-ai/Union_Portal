@@ -1776,10 +1776,33 @@
 
         async function refreshCitizensCache(showToastMsg = false) {
             try {
-                const res = await fetch('/api/citizens', { credentials: 'same-origin', cache: 'no-store' });
-                if (!res.ok) throw new Error('FETCH_FAILED');
-                const list = await res.json();
-                citizensCache = Array.isArray(list) ? list : [];
+                const chunkSize = 5000;
+                const firstRes = await fetch(`/api/citizens?limit=${chunkSize}&offset=0&envelope=1`, { credentials: 'same-origin', cache: 'no-store' });
+                if (!firstRes.ok) throw new Error('FETCH_FAILED');
+                const firstJson = await firstRes.json();
+                let list = [];
+                if (Array.isArray(firstJson)) {
+                    list = firstJson;
+                } else {
+                    list = Array.isArray(firstJson && firstJson.items) ? [...firstJson.items] : [];
+                    const total = Number((firstJson && firstJson.total) || list.length);
+                    const offsets = [];
+                    for (let off = chunkSize; off < total; off += chunkSize) offsets.push(off);
+                    for (let i = 0; i < offsets.length; i += 3) {
+                        const batch = await Promise.all(
+                            offsets.slice(i, i + 3).map(async (off) => {
+                                const res = await fetch(`/api/citizens?limit=${chunkSize}&offset=${off}&envelope=1`, { credentials: 'same-origin', cache: 'no-store' });
+                                if (!res.ok) throw new Error('FETCH_FAILED');
+                                const json = await res.json();
+                                return Array.isArray(json && json.items) ? json.items : (Array.isArray(json) ? json : []);
+                            })
+                        );
+                        for (const items of batch) {
+                            for (const item of items) list.push(item);
+                        }
+                    }
+                }
+                citizensCache = list;
                 if (showToastMsg && window.UnionUI && window.UnionUI.showToast) {
                     window.UnionUI.showToast(`তালিকা আপডেট হয়েছে (মোট ${toBnDigits(citizensCache.length)} জন)।`);
                 } else if (showToastMsg) {

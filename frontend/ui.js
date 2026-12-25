@@ -919,12 +919,6 @@
             const submitBtns = modal.querySelectorAll("button[type='submit']");
             submitBtns.forEach((b) => (b.disabled = true));
             try {
-                const listRes = await fetch("/api/citizens", { credentials: "same-origin" });
-                if (!listRes.ok) {
-                    throw new Error("তথ্য সংরক্ষণের অনুমতি নেই। অনুগ্রহ করে অ্যাডমিন হিসেবে লগইন করুন।");
-                }
-                const existing = await listRes.json();
-                const list = Array.isArray(existing) ? existing : [];
                 const areaName = val("qa-voterAreaName");
                 const newCitizen = {
                     id: `citizen-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
@@ -957,15 +951,14 @@
                     sourceType: "manual",
                     approved: getAuth("admin_role") === "admin"
                 };
-                list.unshift(newCitizen);
-                const saveRes = await fetch("/api/citizens", {
+                const saveRes = await fetch("/api/citizens/upsert", {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
                     credentials: "same-origin",
-                    body: JSON.stringify(list)
+                    body: JSON.stringify(newCitizen)
                 });
                 const saveData = await saveRes.json().catch(() => ({}));
-                if (!saveRes.ok) {
+                if (!saveRes.ok || !saveData.success) {
                     throw new Error(saveData.error || "নাগরিক সংরক্ষণ করা যায়নি।");
                 }
                 showGlobalToast("নতুন নাগরিক সফলভাবে সংরক্ষিত হয়েছে!", "success");
