@@ -440,44 +440,249 @@ function renderAgeChart(youthCount, total) {
     }
 }
 
+const OCCUPATION_DONUT_COLORS = [
+    "#0f766e", // Deep Teal
+    "#10b981", // Emerald
+    "#0284c7", // Sky Blue
+    "#4f46e5", // Indigo
+    "#d97706", // Amber
+    "#e11d48"  // Rose
+];
+const OCCUPATION_OTHER_COLOR = "#94a3b8";
+
+let cachedOccupationStats = [];
+let cachedOccupationTotal = 0;
+
+function normalizeOccupationLabel(raw) {
+    const cleaned = String(raw || "")
+        .replace(/[\u200B-\u200D\uFEFF]/g, "")
+        .replace(/\s+/g, " ")
+        .trim();
+    if (!cleaned) return "অন্যান্য";
+
+    const compact = cleaned.replace(/[.\-।,:;'"`]/g, "").toLowerCase();
+    const aliases = [
+        { rx: /^(গৃহিণী|গৃহিনি|গৃহীনি|গৃহিনী|গৃহিণি|গৃহকাজ|house\s*wife|housewife)$/i, label: "গৃহিণী" },
+        { rx: /^(ছাত্র\/?ছাত্রী|ছাত্রছাত্রী|ছাত্র|ছাত্রী|শিক্ষার্থী|student)$/i, label: "ছাত্র/ছাত্রী" },
+        { rx: /^(প্রবাসী|প্রবাসি|বিদেশ|বিদেশী|বিদেশি|expat|expatriate|remittance)$/i, label: "প্রবাসী" },
+        { rx: /^(বেসরকারি\s*চাকু?রী?(?:জীবী|জীবি)?|বেসরকারী\s*চাকু?রী?(?:জীবী|জীবি)?|বেসরকারি)$/i, label: "বেসরকারি চাকরি" },
+        { rx: /^(সরকারি\s*চাকু?রী?(?:জীবী|জীবি)?|সরকারী\s*চাকু?রী?(?:জীবী|জীবি)?|সরকারি)$/i, label: "সরকারি চাকরি" },
+        { rx: /^(চাকু?রী?(?:জীবী|জীবি)?|চাকরি|চাকুরী|চাকুরি|service|job)$/i, label: "চাকুরিজীবী" },
+        { rx: /^(ব্যবসায়ী|ব্যবসায়ি|ব্যবসা|ব্যাবসায়ী|ব্যাবসায়ি|ব্যাবসা|business)$/i, label: "ব্যবসায়ী" },
+        { rx: /^(কৃষিজীবী|কৃষিজীবি|কৃষক|কৃষি|কৃষিকাজ|farmer|agriculture)$/i, label: "কৃষক" },
+        { rx: /^(শ্রমিক|শ্রমজীবি|শ্রমজীবী|দিনমজুর|দিন\s*মজুর|worker|labour|labor)$/i, label: "শ্রমিক" },
+        { rx: /^(অন্যান্য|অন্যান্ন|অন্য|other|others)$/i, label: "অন্যান্য" }
+    ];
+    for (const rule of aliases) {
+        if (rule.rx.test(cleaned) || rule.rx.test(compact)) return rule.label;
+    }
+    return cleaned;
+}
+
+function formatBnPercent(count, total) {
+    if (!total) return "০%";
+    const pct = (count / total) * 100;
+    const formatted = pct >= 10 || pct === 0 || Number.isInteger(pct)
+        ? pct.toFixed(pct === 0 ? 0 : 1)
+        : pct.toFixed(1);
+    return `${toBanglaNums(formatted)}%`;
+}
+
 function renderProfessionChart() {
     const container = document.getElementById("profession-chart");
     if (!container) return;
 
-    const counts = {};
+    const groups = new Map();
     state.citizens.forEach(c => {
-        const occ = c.occupation || "অন্যান্য";
-        counts[occ] = (counts[occ] || 0) + 1;
+        const rawOcc = String(c.occupation || "").trim();
+        const label = normalizeOccupationLabel(rawOcc);
+        if (!groups.has(label)) {
+            groups.set(label, { label, count: 0, rawValues: new Set() });
+        }
+        const entry = groups.get(label);
+        entry.count++;
+        if (rawOcc) entry.rawValues.add(rawOcc);
     });
 
+    const sorted = Array.from(groups.values()).sort((a, b) => {
+        if (b.count !== a.count) return b.count - a.count;
+        return a.label.localeCompare(b.label, "bn");
+    });
+
+    const total = state.citizens.length;
+    cachedOccupationStats = sorted;
+    cachedOccupationTotal = total;
+
     container.innerHTML = "";
-    const occupations = Object.keys(counts);
-    if (occupations.length === 0) {
+    if (sorted.length === 0 || total === 0) {
         container.innerHTML = `<div class="no-data-state" style="padding: 1.5rem; width: 100%;"><p>কোনো তথ্য পাওয়া যায়নি</p></div>`;
         return;
     }
 
-    const maxCount = Math.max(...Object.values(counts));
-    occupations.forEach(occ => {
-        const count = counts[occ];
-        const heightPercent = maxCount > 0 ? (count / maxCount) * 85 : 0;
+    const TOP_LIMIT = 6;
+    const topItems = sorted.slice(0, TOP_LIMIT);
+    const otherItems = sorted.slice(TOP_LIMIT);
+    const segments = topItems.map((item, idx) => ({
+        key: `seg-${idx}`,
+        label: item.label,
+        count: item.count,
+        color: OCCUPATION_DONUT_COLORS[idx % OCCUPATION_DONUT_COLORS.length],
+        isOther: false
+    }));
 
-        const bar = document.createElement("div");
-        bar.className = "bar-chart-bar";
-        bar.style.height = `${Math.max(heightPercent, 10)}%`;
+    if (otherItems.length > 0) {
+        const otherCount = otherItems.reduce((sum, item) => sum + item.count, 0);
+        segments.push({
+            key: "seg-other",
+            label: `অন্যান্য (${toBanglaNums(otherItems.length)})`,
+            count: otherCount,
+            color: OCCUPATION_OTHER_COLOR,
+            isOther: true
+        });
+    }
 
-        const valEl = document.createElement("span");
-        valEl.className = "bar-value";
-        valEl.textContent = toBanglaNums(count);
+    const radius = 82;
+    const circumference = 2 * Math.PI * radius;
+    let offset = 0;
 
-        const lblEl = document.createElement("span");
-        lblEl.className = "bar-label";
-        lblEl.textContent = occ;
+    const slicesSvg = segments.map(seg => {
+        const frac = seg.count / total;
+        const segLen = Math.max(frac * circumference, 1.5);
+        const dashArray = `${segLen.toFixed(2)} ${(circumference - segLen).toFixed(2)}`;
+        const dashOffset = (-offset).toFixed(2);
+        offset += frac * circumference;
+        return `<circle class="occ-donut-slice" data-seg-key="${seg.key}" cx="110" cy="110" r="${radius}" stroke="${seg.color}" stroke-dasharray="${dashArray}" stroke-dashoffset="${dashOffset}"></circle>`;
+    }).join("");
 
-        bar.appendChild(valEl);
-        bar.appendChild(lblEl);
-        container.appendChild(bar);
+    const legendHtml = segments.map(seg => `
+        <button type="button" class="occ-legend-row" data-seg-key="${seg.key}" data-occ-label="${escapeHtml(seg.label)}" data-is-other="${seg.isOther ? "1" : "0"}">
+            <span class="occ-legend-dot" style="background-color: ${seg.color};"></span>
+            <span class="occ-legend-name">${escapeHtml(seg.label)}</span>
+            <span class="occ-legend-count">${toBanglaNums(seg.count.toLocaleString("en-US"))}</span>
+            <span class="occ-legend-pct">${formatBnPercent(seg.count, total)}</span>
+        </button>
+    `).join("");
+
+    container.innerHTML = `
+        <div class="occ-donut-layout">
+            <div class="occ-donut-svg-wrap">
+                <svg class="occ-donut-svg" viewBox="0 0 220 220" role="img" aria-label="পেশা ভিত্তিক জনশক্তি ডোনাট চার্ট">
+                    ${slicesSvg}
+                </svg>
+                <div class="occ-donut-center">
+                    <div class="occ-donut-center-value" id="occ-center-value">${toBanglaNums(total.toLocaleString("en-US"))}</div>
+                    <div class="occ-donut-center-label" id="occ-center-label">মোট ভোটার</div>
+                </div>
+            </div>
+            <div class="occ-legend-list">${legendHtml}</div>
+        </div>
+    `;
+
+    const centerVal = container.querySelector("#occ-center-value");
+    const centerLbl = container.querySelector("#occ-center-label");
+    const allSlices = container.querySelectorAll(".occ-donut-slice");
+    const allRows = container.querySelectorAll(".occ-legend-row");
+
+    const highlightSeg = (key) => {
+        if (!key) {
+            allSlices.forEach(s => s.classList.remove("is-active", "is-dimmed"));
+            allRows.forEach(r => r.classList.remove("is-active", "is-dimmed"));
+            if (centerVal) centerVal.textContent = toBanglaNums(total.toLocaleString("en-US"));
+            if (centerLbl) centerLbl.textContent = "মোট ভোটার";
+            return;
+        }
+        const seg = segments.find(s => s.key === key);
+        if (!seg) return;
+        allSlices.forEach(s => {
+            const match = s.dataset.segKey === key;
+            s.classList.toggle("is-active", match);
+            s.classList.toggle("is-dimmed", !match);
+        });
+        allRows.forEach(r => {
+            const match = r.dataset.segKey === key;
+            r.classList.toggle("is-active", match);
+            r.classList.toggle("is-dimmed", !match);
+        });
+        if (centerVal) centerVal.textContent = toBanglaNums(seg.count.toLocaleString("en-US"));
+        if (centerLbl) centerLbl.textContent = seg.label;
+    };
+
+    const handleSegClick = (seg) => {
+        if (seg.isOther) {
+            openAllOccupationsModal();
+            return;
+        }
+        openAllOccupationsModal(seg.label);
+    };
+
+    allSlices.forEach(slice => {
+        const key = slice.dataset.segKey;
+        const seg = segments.find(s => s.key === key);
+        slice.addEventListener("mouseenter", () => highlightSeg(key));
+        slice.addEventListener("mouseleave", () => highlightSeg(null));
+        slice.addEventListener("click", () => seg && handleSegClick(seg));
     });
+
+    allRows.forEach(row => {
+        const key = row.dataset.segKey;
+        const seg = segments.find(s => s.key === key);
+        row.addEventListener("mouseenter", () => highlightSeg(key));
+        row.addEventListener("mouseleave", () => highlightSeg(null));
+        row.addEventListener("focus", () => highlightSeg(key));
+        row.addEventListener("blur", () => highlightSeg(null));
+        row.addEventListener("click", () => seg && handleSegClick(seg));
+    });
+}
+
+function openAllOccupationsModal(initialQuery = "") {
+    const modal = document.getElementById("all-occupations-modal");
+    if (!modal) return;
+    if (!modal.dataset.boundClose) {
+        modal.addEventListener("click", (e) => {
+            if (e.target === modal) closeAllOccupationsModal();
+        });
+        modal.dataset.boundClose = "1";
+    }
+    const summary = document.getElementById("all-occupations-summary");
+    const searchInput = document.getElementById("occ-modal-search");
+    if (summary) {
+        summary.textContent = `মোট ${toBanglaNums(cachedOccupationStats.length)}টি পেশা • ${toBanglaNums(cachedOccupationTotal.toLocaleString("en-US"))} জন ভোটার`;
+    }
+    if (searchInput) searchInput.value = initialQuery;
+    renderAllOccupationsList(initialQuery);
+    modal.classList.add("show");
+}
+
+function closeAllOccupationsModal() {
+    const modal = document.getElementById("all-occupations-modal");
+    if (modal) modal.classList.remove("show");
+}
+
+function renderAllOccupationsList(query = "") {
+    const listEl = document.getElementById("all-occupations-list");
+    if (!listEl) return;
+    const q = String(query || "").trim().toLowerCase();
+    const filtered = cachedOccupationStats.filter(item => !q || item.label.toLowerCase().includes(q));
+
+    if (filtered.length === 0) {
+        listEl.innerHTML = `<div class="no-data-state" style="padding: 1.5rem;"><p>কোনো পেশা খুঁজে পাওয়া যায়নি</p></div>`;
+        return;
+    }
+
+    const maxCount = cachedOccupationStats[0] ? cachedOccupationStats[0].count : 1;
+    listEl.innerHTML = filtered.map(item => {
+        const widthPct = maxCount > 0 ? Math.max(2, (item.count / maxCount) * 100) : 0;
+        const pctLabel = formatBnPercent(item.count, cachedOccupationTotal);
+        return `
+            <div class="occ-modal-row" role="listitem">
+                <span class="occ-modal-name" title="${escapeHtml(item.label)}">${escapeHtml(item.label)}</span>
+                <div class="occ-modal-bar-track">
+                    <div class="occ-modal-bar-fill" style="width: ${widthPct.toFixed(1)}%;"></div>
+                </div>
+                <span class="occ-modal-meta">${toBanglaNums(item.count.toLocaleString("en-US"))} <span>(${pctLabel})</span></span>
+            </div>
+        `;
+    }).join("");
 }
 
 function renderBloodGroupDistribution() {

@@ -41,9 +41,9 @@
                         <svg viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
                         ভোটার এলাকা ও তালিকা
                     </a>
-                    <a href="/sms" class="nav-item">
-                        <svg viewBox="0 0 24 24"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path><polyline points="22,6 12,13 2,6"></polyline></svg>
-                        শুভেচ্ছা বার্তা (SMS)
+                    <a href="/scan" class="nav-item">
+                        <svg viewBox="0 0 24 24"><path d="M3 7V5a2 2 0 0 1 2-2h2"></path><path d="M17 3h2a2 2 0 0 1 2 2v2"></path><path d="M21 17v2a2 2 0 0 1-2 2h-2"></path><path d="M7 21H5a2 2 0 0 1-2-2v-2"></path><line x1="7" y1="12" x2="17" y2="12"></line></svg>
+                        স্ক্যান করুন
                     </a>
                     <a href="/profile" class="nav-item">
                         <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"></circle><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"></path></svg>
@@ -201,10 +201,11 @@
             <!-- Charts / Demographics Analysis -->
             <section class="charts-grid">
                 <div class="chart-card">
-                    <div class="card-header">
+                    <div class="card-header occ-card-header">
                         <h3 class="card-title">পেশা ভিত্তিক জনশক্তি বিশ্লেষণ</h3>
+                        <button type="button" class="btn-secondary btn-small btn-occ-view-all" id="btn-open-all-occupations" onclick="openAllOccupationsModal()">সব পেশা দেখুন</button>
                     </div>
-                    <div class="chart-container" id="profession-chart"></div>
+                    <div class="occ-donut-wrapper" id="profession-chart"></div>
                 </div>
 
                 <div class="chart-card" style="display: flex; flex-direction: column; gap: 1.35rem;">
@@ -701,6 +702,28 @@
                     <a id="profile-full-link" href="/profile" class="btn-primary">পূর্ণ প্রোফাইল দেখুন</a>
                     <button type="button" class="btn-secondary btn-modal-close">বন্ধ করুন</button>
                 </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 3. All Occupations Searchable Modal -->
+    <div class="modal" id="all-occupations-modal">
+        <div class="modal-content occ-modal-content">
+            <div class="modal-header">
+                <div>
+                    <h3 class="modal-title">সকল পেশার তালিকা</h3>
+                    <p class="occ-modal-subtitle" id="all-occupations-summary">মোট ০টি পেশা</p>
+                </div>
+                <button type="button" class="modal-close" aria-label="বন্ধ করুন" onclick="closeAllOccupationsModal()">&times;</button>
+            </div>
+            <div class="modal-body occ-modal-body">
+                <div class="occ-modal-search-wrap">
+                    <input type="search" id="occ-modal-search" class="form-control" placeholder="পেশার নাম দিয়ে খুঁজুন..." oninput="renderAllOccupationsList(this.value)" aria-label="পেশার নাম দিয়ে খুঁজুন">
+                </div>
+                <div class="occ-modal-list" id="all-occupations-list"></div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn-secondary" onclick="closeAllOccupationsModal()">বন্ধ করুন</button>
             </div>
         </div>
     </div>

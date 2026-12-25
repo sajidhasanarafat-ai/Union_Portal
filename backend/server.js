@@ -1917,8 +1917,8 @@ const server = http.createServer((req, res) => {
         return;
     }
 
-    // 8. API: Send Bulk SMS to Citizens
-    if (pathname === '/api/send-sms' && req.method === 'POST') {
+    // 10. API: AI Vision OCR for Bangladesh NID cards (Admin & Co-Admin only; images never persisted)
+    if (pathname === '/api/scan-nid' && req.method === 'POST') {
         if (!isPanelUser) {
             sendJson(res, 403, { error: "অনাধিকার প্রবেশ নিষিদ্ধ (Access Denied)" });
             return;
@@ -1930,85 +1930,147 @@ const server = http.createServer((req, res) => {
 
         (async () => {
             try {
-                const { messageTemplate } = await readJsonBody(req, 256 * 1024);
-                if (!messageTemplate) {
-                    sendJson(res, 400, { error: "Message template is required" });
+                const body = await readJsonBody(req, 6 * 1024 * 1024);
+                const allowedMimes = ['image/jpeg', 'image/png', 'image/webp'];
+                let mimeType = String((body && body.mimeType) || '').trim().toLowerCase();
+                let rawBase64 = String((body && body.imageBase64) || '').trim();
+
+                const dataUrlMatch = rawBase64.match(/^data:(image\/(?:jpeg|png|webp));base64,(.+)$/i);
+                if (dataUrlMatch) {
+                    mimeType = dataUrlMatch[1].toLowerCase();
+                    rawBase64 = dataUrlMatch[2];
+                }
+                const cleanBase64 = rawBase64.replace(/\s+/g, '');
+
+                if (!allowedMimes.includes(mimeType)) {
+                    sendJson(res, 400, { error: "শুধুমাত্র JPG, PNG অথবা WebP ছবি আপলোড করুন।" });
+                    return;
+                }
+                if (!cleanBase64 || !/^[A-Za-z0-9+/]+={0,2}$/.test(cleanBase64)) {
+                    sendJson(res, 400, { error: "সঠিক ছবির ডাটা পাওয়া যায়নি।" });
+                    return;
+                }
+                if (Math.floor(cleanBase64.length * 0.75) > 5.5 * 1024 * 1024) {
+                    sendJson(res, 413, { error: "ছবির আকার অনেক বড়। সর্বোচ্চ ৫ MB ছবি দিন।" });
                     return;
                 }
 
-                const buildSmsLogs = (citizens) => {
-                    const activeCitizens = citizens.filter(c => c.mobile && c.approved !== false);
-                    const timestamp = new Date().toISOString();
-                    return activeCitizens.map(citizen => ({
-                        id: `sms-${Date.now()}-${Math.random().toString(36).slice(2, 11)}`,
-                        citizenId: citizen.id,
-                        ward: citizen.ward || '',
-                        recipientName: citizen.nameBn || citizen.nameEn || 'নাগরিক',
-                        mobile: citizen.mobile,
-                        message: String(messageTemplate).replace(/{name}/g, citizen.nameBn || citizen.nameEn || ''),
-                        status: "Sent",
-                        timestamp
-                    }));
+                const apiKey = String(process.env.GEMINI_API_KEY || '').trim();
+                if (!apiKey) {
+                    sendJson(res, 503, {
+                        error: "এআই স্ক্যানের জন্য GEMINI_API_KEY সেট করা নেই। অনুগ্রহ করে Settings > Secrets-এ GEMINI_API_KEY যোগ করুন।",
+                        missingKey: true
+                    });
+                    return;
+                }
+
+                const { GoogleGenAI } = await import('@google/genai');
+                const ai = new GoogleGenAI({
+                    apiKey,
+                    httpOptions: { headers: { 'User-Agent': 'aistudio-build' } }
+                });
+
+                const nidPrompt = [
+                    "You are an expert OCR reader for Bangladesh National ID (NID) cards and Smart NID cards (front or back side).",
+                    "Read every visible text carefully in both Bengali and English and return ONLY a valid JSON object matching the schema.",
+                    "Rules:",
+                    "- nameBn: Full name in Bengali exactly as printed (empty string if not visible).",
+                    "- nameEn: Full name in English uppercase exactly as printed (empty string if not visible).",
+                    "- dob: Date of birth normalized to YYYY-MM-DD using ASCII digits (e.g. '12 Jan 1990' -> '1990-01-12', empty string if not visible).",
+                    "- nid: NID / Smart NID / ID NO using ASCII digits only, removing spaces (10, 13, or 17 digits, empty string if not visible).",
+                    "- fatherName: Father's or husband's name as printed on the card (empty string if not visible).",
+                    "- motherName: Mother's name as printed on the card (empty string if not visible).",
+                    "- address: Full address text if visible (usually on back side, empty string if not visible).",
+                    "- cardSide: 'front', 'back', or 'unknown'.",
+                    "- notes: Short Bengali note only if the image is blurry, cropped, or not an NID card (otherwise empty string).",
+                    "Never guess or invent missing values. Use empty strings for unreadable fields."
+                ].join('\n');
+
+                const interaction = await ai.interactions.create({
+                    model: 'gemini-helium',
+                    store: false,
+                    input: [
+                        { type: 'image', mime_type: mimeType, data: cleanBase64 },
+                        { type: 'text', text: nidPrompt }
+                    ],
+                    response_format: {
+                        type: 'text',
+                        mime_type: 'application/json',
+                        schema: {
+                            type: 'object',
+                            properties: {
+                                nameBn: { type: 'string' },
+                                nameEn: { type: 'string' },
+                                dob: { type: 'string' },
+                                nid: { type: 'string' },
+                                fatherName: { type: 'string' },
+                                motherName: { type: 'string' },
+                                address: { type: 'string' },
+                                cardSide: { type: 'string' },
+                                notes: { type: 'string' }
+                            },
+                            required: ['nameBn', 'nameEn', 'dob', 'nid', 'fatherName', 'motherName', 'address', 'cardSide', 'notes']
+                        }
+                    }
+                });
+
+                const rawText = typeof interaction.output_text === 'string'
+                    ? interaction.output_text
+                    : (Array.isArray(interaction.outputs)
+                        ? interaction.outputs.map((o) => (o && typeof o.text === 'string' ? o.text : '')).join('')
+                        : '');
+
+                let parsed;
+                try {
+                    const cleaned = String(rawText || '').trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '');
+                    parsed = JSON.parse(cleaned);
+                } catch (parseErr) {
+                    sendJson(res, 502, { error: "এআই থেকে পড়া তথ্য প্রক্রিয়াকরণে সমস্যা হয়েছে। অনুগ্রহ করে আরও স্পষ্ট ছবি দিয়ে চেষ্টা করুন।" });
+                    return;
+                }
+
+                const cleanStr = (v, max = 300) => String(v || '').trim().slice(0, max);
+                const cleanNid = (v) => cleanStr(v, 40)
+                    .replace(/[০-৯]/g, (d) => String('০১২৩৪৫৬৭৮৯'.indexOf(d)))
+                    .replace(/\D/g, '');
+                const extracted = {
+                    nameBn: cleanStr(parsed.nameBn, 150),
+                    nameEn: cleanStr(parsed.nameEn, 150),
+                    dob: cleanStr(parsed.dob, 32).replace(/[০-৯]/g, (d) => String('০১২৩৪৫৬৭৮৯'.indexOf(d))),
+                    nid: cleanNid(parsed.nid),
+                    fatherName: cleanStr(parsed.fatherName, 150),
+                    motherName: cleanStr(parsed.motherName, 150),
+                    address: cleanStr(parsed.address, 400),
+                    cardSide: ['front', 'back', 'unknown'].includes(parsed.cardSide) ? parsed.cardSide : 'unknown',
+                    notes: cleanStr(parsed.notes, 250)
                 };
 
-                if (db.isDatabaseEnabled()) {
-                    const citizens = await db.getCitizens();
-                    const newLogs = buildSmsLogs(citizens);
-                    await db.insertSmsLogs(newLogs);
-                    sendJson(res, 200, { success: true, count: newLogs.length, logs: newLogs });
+                sendJson(res, 200, { success: true, mode: 'ai', extracted });
+            } catch (err) {
+                if (err && (err.message === 'INVALID_JSON' || err.message === 'PAYLOAD_TOO_LARGE')) {
+                    sendJson(res, err.message === 'PAYLOAD_TOO_LARGE' ? 413 : 400, {
+                        error: err.message === 'PAYLOAD_TOO_LARGE' ? "ছবির আকার অনেক বড়। সর্বোচ্চ ৫ MB ছবি দিন।" : "অবৈধ JSON রিকোয়েস্ট।"
+                    });
                     return;
                 }
-
-                readDataFile((err, citizens) => {
-                    if (err) {
-                        sendJson(res, 500, { error: "Database error reading citizens" });
-                        return;
-                    }
-                    const newLogs = buildSmsLogs(citizens);
-                    readSMSLogsFile((lErr, existingLogs) => {
-                        const prevLogs = lErr ? [] : existingLogs;
-                        const updatedLogs = [...newLogs, ...prevLogs];
-                        writeSMSLogsFile(updatedLogs, (wErr) => {
-                            if (wErr) {
-                                sendJson(res, 500, { error: "Database save error for SMS logs" });
-                            } else {
-                                sendJson(res, 200, { success: true, count: newLogs.length, logs: newLogs });
-                            }
-                        });
-                    });
-                });
-            } catch (e) {
-                if (e && (e.message === 'INVALID_JSON' || e.message === 'PAYLOAD_TOO_LARGE')) {
-                    sendJson(res, 400, { error: "Invalid JSON" });
-                } else {
-                    sendDbError(res, e);
+                const status = Number((err && (err.status || err.statusCode)) || 0);
+                const msg = String((err && err.message) || '');
+                console.error('NID scan AI error:', status || 'ERR', msg.slice(0, 180));
+                if (status === 429 || /quota|rate|429/i.test(msg)) {
+                    sendJson(res, 429, { error: "এআই স্ক্যানের সীমা (Quota/Rate limit) সাময়িকভাবে পূর্ণ হয়েছে। কিছুক্ষণ পর আবার চেষ্টা করুন অথবা ফ্রি স্ক্যান মোড ব্যবহার করুন।" });
+                    return;
                 }
+                if (status === 401 || status === 403 || /API_KEY_INVALID|invalid api key|permission/i.test(msg)) {
+                    sendJson(res, 502, { error: "এআই সার্ভিস কী বা অনুমতিতে সমস্যা হয়েছে। অনুগ্রহ করে Settings > Secrets-এ GEMINI_API_KEY যাচাই করুন।" });
+                    return;
+                }
+                if (status === 400) {
+                    sendJson(res, 400, { error: "ছবিটি স্পষ্ট নয় বা এআই পড়তে পারেনি। অনুগ্রহ করে সঠিক JPG/PNG/WebP ছবি দিয়ে আবার চেষ্টা করুন।" });
+                    return;
+                }
+                sendJson(res, 502, { error: "এআই ভিশন OCR এই মুহূর্তে কাজ করছে না। অনুগ্রহ করে আবার চেষ্টা করুন অথবা ফ্রি স্ক্যান মোড ব্যবহার করুন।" });
             }
         })();
-        return;
-    }
-
-    // 9. API: Get SMS Logs
-    if (pathname === '/api/sms-logs' && req.method === 'GET') {
-        if (!isPanelUser) {
-            sendJson(res, 403, { error: "অনাধিকার প্রবেশ নিষিদ্ধ (Access Denied)" });
-            return;
-        }
-
-        if (db.isDatabaseEnabled()) {
-            db.getSmsLogs()
-                .then((logs) => sendJson(res, 200, logs))
-                .catch((err) => sendDbError(res, err));
-            return;
-        }
-
-        readSMSLogsFile((err, logs) => {
-            if (err) {
-                sendJson(res, 500, { error: "Database error reading logs" });
-            } else {
-                sendJson(res, 200, logs);
-            }
-        });
         return;
     }
 
@@ -2028,8 +2090,8 @@ const server = http.createServer((req, res) => {
         '/frontend/dashboard.html': '/dashboard',
         '/citizen_list.html': '/citizens',
         '/frontend/citizen_list.html': '/citizens',
-        '/send_sms.html': '/sms',
-        '/frontend/send_sms.html': '/sms',
+        '/scan.html': '/scan',
+        '/backend/scan.html': '/scan',
         '/admin_profile.html': '/admin',
         '/frontend/admin_profile.html': '/admin',
         '/settings.html': '/settings',
@@ -2053,7 +2115,7 @@ const server = http.createServer((req, res) => {
     const PANEL_ROUTES = {
         '/dashboard': 'dashboard.html',
         '/citizens': 'citizen_list.html',
-        '/sms': 'send_sms.html',
+        '/scan': 'scan.html',
         '/admin': 'admin_profile.html',
         '/settings': 'settings.html'
     };

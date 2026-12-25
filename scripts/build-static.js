@@ -71,7 +71,7 @@ if (fs.existsSync(fbConfigPath)) {
 const protectedPages = {
     '/dashboard': fs.readFileSync(path.join(backendDir, 'dashboard.html'), 'utf8'),
     '/citizens': fs.readFileSync(path.join(backendDir, 'citizen_list.html'), 'utf8'),
-    '/sms': fs.readFileSync(path.join(backendDir, 'send_sms.html'), 'utf8'),
+    '/scan': fs.readFileSync(path.join(backendDir, 'scan.html'), 'utf8'),
     '/admin': fs.readFileSync(path.join(backendDir, 'admin_profile.html'), 'utf8'),
     '/settings': fs.readFileSync(path.join(backendDir, 'settings.html'), 'utf8'),
     '/profile': fs.readFileSync(path.join(frontendDir, 'profile.html'), 'utf8')

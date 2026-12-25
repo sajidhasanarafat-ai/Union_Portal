@@ -1,0 +1,1931 @@
+<!DOCTYPE html>
+<html lang="bn" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>আইডি কার্ড স্ক্যান করুন | ইউনিয়ন পোর্টাল</title>
+    <link rel="icon" type="image/png" href="/logo.png">
+    <link rel="stylesheet" href="/tailwind.css">
+    <link rel="stylesheet" href="/style.css">
+    <script src="/ui.js" defer></script>
+    <style>
+        .scan-mode-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 0.9rem;
+            margin-bottom: 1.25rem;
+        }
+        @media (max-width: 720px) {
+            .scan-mode-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+        .scan-mode-card {
+            display: flex;
+            align-items: flex-start;
+            gap: 0.85rem;
+            text-align: left;
+            background: var(--card-bg);
+            border: 1.5px solid var(--card-border);
+            border-radius: 14px;
+            padding: 1rem 1.15rem;
+            cursor: pointer;
+            transition: border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
+            font-family: var(--font-bangla);
+            color: var(--text-primary);
+            width: 100%;
+        }
+        .scan-mode-card:hover {
+            border-color: var(--primary);
+        }
+        .scan-mode-card.active {
+            border-color: var(--primary);
+            background: var(--primary-glow);
+            box-shadow: 0 0 0 1px var(--primary);
+        }
+        .scan-mode-icon {
+            width: 42px;
+            height: 42px;
+            border-radius: 11px;
+            background: var(--bg-subtle);
+            border: 1px solid var(--card-border);
+            color: var(--primary);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+        .scan-mode-card.active .scan-mode-icon {
+            background: var(--primary);
+            border-color: var(--primary);
+            color: #ffffff;
+        }
+        .scan-mode-icon svg {
+            width: 21px;
+            height: 21px;
+            stroke: currentColor;
+            fill: none;
+            stroke-width: 2;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+        }
+        .scan-mode-body {
+            flex: 1;
+            min-width: 0;
+        }
+        .scan-mode-title {
+            font-size: 0.98rem;
+            font-weight: 700;
+            color: var(--text-primary);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.5rem;
+            flex-wrap: wrap;
+        }
+        .scan-mode-tag {
+            font-size: 0.72rem;
+            font-weight: 700;
+            padding: 0.14rem 0.5rem;
+            border-radius: 6px;
+            background: var(--bg-subtle);
+            border: 1px solid var(--card-border);
+            color: var(--text-secondary);
+        }
+        .scan-mode-card.active .scan-mode-tag {
+            background: var(--card-bg);
+            color: var(--primary);
+            border-color: var(--primary);
+        }
+        .scan-mode-desc {
+            font-size: 0.84rem;
+            color: var(--text-secondary);
+            margin-top: 0.25rem;
+            line-height: 1.5;
+        }
+
+        .scan-layout {
+            display: grid;
+            grid-template-columns: minmax(320px, 1.05fr) minmax(320px, 1.15fr);
+            gap: 1.25rem;
+            align-items: start;
+        }
+        @media (max-width: 1024px) {
+            .scan-layout {
+                grid-template-columns: 1fr;
+            }
+        }
+        .scan-card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 0.75rem;
+            border-bottom: 1px solid var(--divider-color);
+            padding-bottom: 0.8rem;
+            margin-bottom: 1rem;
+            flex-wrap: wrap;
+        }
+        .scan-card-header h3 {
+            margin: 0;
+            font-size: 1.03rem;
+            font-weight: 700;
+            color: var(--text-primary);
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        .scan-card-header h3 svg {
+            width: 19px;
+            height: 19px;
+            stroke: var(--primary);
+            fill: none;
+            stroke-width: 2;
+        }
+
+        .scan-stage {
+            position: relative;
+            width: 100%;
+            min-height: 250px;
+            aspect-ratio: 16 / 10;
+            background: var(--bg-subtle);
+            border: 1.5px dashed var(--card-border);
+            border-radius: 14px;
+            overflow: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: border-color 0.2s ease, background-color 0.2s ease;
+        }
+        .scan-stage.dragover {
+            border-color: var(--primary);
+            background: var(--primary-glow);
+        }
+        .scan-stage video,
+        .scan-stage img {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            background: #0b1220;
+            display: block;
+        }
+        .scan-guide-overlay {
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 1.25rem;
+        }
+        .scan-guide-frame {
+            width: min(86%, 410px);
+            aspect-ratio: 1.586 / 1;
+            border: 2px solid rgba(255, 255, 255, 0.85);
+            border-radius: 12px;
+            box-shadow: 0 0 0 9999px rgba(15, 23, 42, 0.34);
+            position: relative;
+        }
+        .scan-guide-label {
+            position: absolute;
+            bottom: 12px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(15, 23, 42, 0.78);
+            color: #ffffff;
+            font-size: 0.78rem;
+            font-weight: 600;
+            padding: 0.3rem 0.75rem;
+            border-radius: 8px;
+            white-space: nowrap;
+        }
+        .scan-placeholder {
+            text-align: center;
+            padding: 1.5rem 1.25rem;
+            color: var(--text-secondary);
+        }
+        .scan-placeholder svg {
+            width: 44px;
+            height: 44px;
+            stroke: var(--primary);
+            fill: none;
+            stroke-width: 1.6;
+            margin: 0 auto 0.65rem;
+            display: block;
+            opacity: 0.85;
+        }
+        .scan-placeholder strong {
+            display: block;
+            font-size: 0.96rem;
+            color: var(--text-primary);
+            margin-bottom: 0.25rem;
+        }
+        .scan-placeholder span {
+            font-size: 0.82rem;
+            color: var(--text-muted);
+        }
+
+        .scan-actions-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.55rem;
+            margin-top: 0.9rem;
+        }
+        .scan-actions-row .btn-primary,
+        .scan-actions-row .btn-secondary {
+            flex: 1 1 140px;
+            justify-content: center;
+            padding: 0.62rem 0.9rem;
+            font-size: 0.88rem;
+        }
+        .scan-sub-actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+            margin-top: 0.6rem;
+        }
+        .scan-sub-actions .btn-secondary {
+            font-size: 0.8rem;
+            padding: 0.45rem 0.75rem;
+        }
+        .scan-free-toggle {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            font-size: 0.83rem;
+            color: var(--text-secondary);
+            margin-top: 0.75rem;
+            padding: 0.55rem 0.75rem;
+            background: var(--bg-subtle);
+            border: 1px solid var(--card-border);
+            border-radius: 10px;
+        }
+        .scan-free-toggle input[type="checkbox"] {
+            accent-color: var(--primary);
+            width: 16px;
+            height: 16px;
+            cursor: pointer;
+        }
+
+        .scan-status-box {
+            margin-top: 0.85rem;
+            padding: 0.75rem 0.9rem;
+            border-radius: 10px;
+            border: 1px solid var(--card-border);
+            background: var(--bg-subtle);
+            font-size: 0.86rem;
+            color: var(--text-secondary);
+            display: none;
+        }
+        .scan-status-box.show {
+            display: block;
+        }
+        .scan-status-box.is-error {
+            border-color: rgba(220, 38, 38, 0.35);
+            background: rgba(220, 38, 38, 0.08);
+            color: #dc2626;
+        }
+        [data-theme="dark"] .scan-status-box.is-error {
+            color: #fca5a5;
+        }
+        .scan-status-box.is-success {
+            border-color: rgba(16, 185, 129, 0.38);
+            background: rgba(16, 185, 129, 0.09);
+            color: #047857;
+        }
+        [data-theme="dark"] .scan-status-box.is-success {
+            color: #6ee7b7;
+        }
+        .scan-status-box.is-warn {
+            border-color: rgba(217, 119, 6, 0.38);
+            background: rgba(217, 119, 6, 0.09);
+            color: #b45309;
+        }
+        [data-theme="dark"] .scan-status-box.is-warn {
+            color: #fcd34d;
+        }
+        .scan-progress-track {
+            width: 100%;
+            height: 7px;
+            border-radius: 999px;
+            background: var(--divider-color);
+            overflow: hidden;
+            margin-top: 0.5rem;
+            display: none;
+        }
+        .scan-progress-track.show {
+            display: block;
+        }
+        .scan-progress-fill {
+            height: 100%;
+            width: 0%;
+            background: var(--primary);
+            transition: width 0.2s ease;
+        }
+
+        .privacy-note {
+            display: flex;
+            align-items: center;
+            gap: 0.45rem;
+            margin-top: 0.85rem;
+            font-size: 0.8rem;
+            color: var(--text-muted);
+        }
+        .privacy-note svg {
+            width: 15px;
+            height: 15px;
+            stroke: currentColor;
+            fill: none;
+            stroke-width: 2;
+            flex-shrink: 0;
+        }
+
+        .extracted-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 0.75rem;
+        }
+        @media (max-width: 600px) {
+            .extracted-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+        .extracted-grid .form-group {
+            margin-bottom: 0;
+        }
+        .extracted-grid .span-2 {
+            grid-column: 1 / -1;
+        }
+        .extracted-grid label {
+            font-size: 0.82rem;
+            font-weight: 700;
+            color: var(--text-secondary);
+            margin-bottom: 0.3rem;
+            display: block;
+        }
+        .raw-text-box {
+            margin-top: 0.85rem;
+            border: 1px solid var(--card-border);
+            border-radius: 10px;
+            background: var(--bg-subtle);
+            padding: 0.55rem 0.8rem;
+        }
+        .raw-text-box summary {
+            cursor: pointer;
+            font-size: 0.82rem;
+            font-weight: 700;
+            color: var(--text-secondary);
+        }
+        .raw-text-box pre {
+            margin: 0.55rem 0 0;
+            white-space: pre-wrap;
+            word-break: break-word;
+            font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+            font-size: 0.78rem;
+            color: var(--text-primary);
+            max-height: 160px;
+            overflow-y: auto;
+        }
+
+        .match-results-wrap {
+            margin-top: 1.25rem;
+        }
+        .match-list {
+            display: flex;
+            flex-direction: column;
+            gap: 0.8rem;
+        }
+        .match-card {
+            background: var(--bg-subtle);
+            border: 1px solid var(--card-border);
+            border-radius: 14px;
+            padding: 1rem 1.1rem;
+            display: flex;
+            flex-direction: column;
+            gap: 0.6rem;
+            transition: border-color 0.2s ease;
+        }
+        .match-card:hover {
+            border-color: var(--primary);
+        }
+        .match-card-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 0.75rem;
+            flex-wrap: wrap;
+        }
+        .match-name {
+            font-size: 1.02rem;
+            font-weight: 700;
+            color: var(--text-primary);
+            line-height: 1.3;
+        }
+        .match-name-en {
+            font-size: 0.82rem;
+            color: var(--text-muted);
+            font-weight: 600;
+        }
+        .match-score-badge {
+            font-size: 0.76rem;
+            font-weight: 700;
+            padding: 0.22rem 0.6rem;
+            border-radius: 8px;
+            background: rgba(16, 185, 129, 0.14);
+            color: #047857;
+            border: 1px solid rgba(16, 185, 129, 0.3);
+            white-space: nowrap;
+        }
+        [data-theme="dark"] .match-score-badge {
+            color: #6ee7b7;
+        }
+        .match-score-badge.score-mid {
+            background: rgba(217, 119, 6, 0.14);
+            color: #b45309;
+            border-color: rgba(217, 119, 6, 0.32);
+        }
+        [data-theme="dark"] .match-score-badge.score-mid {
+            color: #fcd34d;
+        }
+        .match-meta-grid {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 0.45rem 0.75rem;
+            font-size: 0.83rem;
+            color: var(--text-secondary);
+        }
+        @media (max-width: 640px) {
+            .match-meta-grid {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+        }
+        .match-meta-grid span strong {
+            color: var(--text-primary);
+            font-weight: 600;
+        }
+        .match-card-footer {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.6rem;
+            flex-wrap: wrap;
+            padding-top: 0.55rem;
+            border-top: 1px solid var(--divider-color);
+            font-size: 0.8rem;
+            color: var(--text-muted);
+        }
+        .match-empty {
+            text-align: center;
+            padding: 1.5rem 1rem;
+            background: var(--bg-subtle);
+            border: 1px dashed var(--card-border);
+            border-radius: 12px;
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+        }
+        .hidden {
+            display: none !important;
+        }
+        .source-badge {
+            font-size: 0.75rem;
+            font-weight: 700;
+            padding: 0.18rem 0.55rem;
+            border-radius: 7px;
+            background: var(--primary-glow);
+            color: var(--primary);
+            border: 1px solid var(--primary);
+        }
+        .tip-list {
+            margin: 0.65rem 0 0;
+            padding-left: 1.15rem;
+            font-size: 0.82rem;
+            color: var(--text-secondary);
+            line-height: 1.6;
+        }
+        @media (max-width: 768px) {
+            .main-content {
+                padding-bottom: 5.5rem;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="app-container">
+
+        <!-- Mobile Sidebar Backdrop -->
+        <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+
+        <!-- Sidebar Navigation -->
+        <aside class="sidebar" id="sidebar">
+            <div>
+                <div class="sidebar-logo">
+                    <a href="/dashboard" class="sidebar-brand-group" aria-label="ইউনিয়ন পোর্টাল">
+                        <img src="/logo.png" alt="ইউনিয়ন পোর্টাল" class="brand-logo-img">
+                    </a>
+                    <button type="button" class="sidebar-collapse-btn" data-sidebar-collapse aria-label="মেনু ছোট করুন" title="মেনু ছোট করুন">
+                        <svg viewBox="0 0 24 24"><polyline points="11 17 6 12 11 7"></polyline><polyline points="18 17 13 12 18 7"></polyline></svg>
+                    </button>
+                    <button type="button" class="sidebar-close-btn" id="sidebar-close-btn" aria-label="মেনু বন্ধ করুন" title="মেনু বন্ধ করুন">
+                        <svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                    </button>
+                </div>
+
+                <nav class="sidebar-nav">
+                    <a href="/dashboard" class="nav-item">
+                        <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1"></rect><rect x="14" y="3" width="7" height="5" rx="1"></rect><rect x="14" y="12" width="7" height="9" rx="1"></rect><rect x="3" y="16" width="7" height="5" rx="1"></rect></svg>
+                        ড্যাশবোর্ড
+                    </a>
+                    <a href="/citizens" class="nav-item">
+                        <svg viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
+                        ভোটার এলাকা ও তালিকা
+                    </a>
+                    <a href="/scan" class="nav-item active">
+                        <svg viewBox="0 0 24 24"><path d="M3 7V5a2 2 0 0 1 2-2h2"></path><path d="M17 3h2a2 2 0 0 1 2 2v2"></path><path d="M21 17v2a2 2 0 0 1-2 2h-2"></path><path d="M7 21H5a2 2 0 0 1-2-2v-2"></path><line x1="7" y1="12" x2="17" y2="12"></line></svg>
+                        স্ক্যান করুন
+                    </a>
+                    <a href="/profile" class="nav-item">
+                        <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"></circle><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"></path></svg>
+                        প্রোফাইল
+                    </a>
+                    <a href="/admin" class="nav-item admin-only">
+                        <svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
+                        অ্যাডমিন ও রোল ব্যবস্থাপনা
+                    </a>
+                    <a href="/settings" class="nav-item admin-only">
+                        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+                        কাস্টমাইজেশন
+                    </a>
+                    <div class="sidebar-dropdown">
+                        <button type="button" class="nav-item dropdown-toggle" onclick="this.parentElement.classList.toggle('open')">
+                            <svg viewBox="0 0 24 24"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path><polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline></svg>
+                            ডাটা ও রিপোর্ট
+                            <svg class="dropdown-arrow" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                        </button>
+                        <div class="sidebar-submenu">
+                            <a href="/citizens?action=print" class="nav-item">তালিকা প্রিন্ট করুন</a>
+                            <a href="/citizens?action=exportCSV" class="nav-item admin-only">CSV এক্সপোর্ট</a>
+                            <a href="/citizens?action=exportJSON" class="nav-item admin-only">JSON ব্যাকআপ</a>
+                            <a href="/citizens?action=import" class="nav-item admin-only">ব্যাকআপ রিস্টোর</a>
+                        </div>
+                    </div>
+                </nav>
+            </div>
+
+            <div class="sidebar-footer">
+                <div class="sidebar-site-wrap">
+                    <a href="/" class="sidebar-site-btn" title="ওয়েবসাইট / ফ্রন্টএন্ড দেখুন">
+                        <svg viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg>
+                        ওয়েবসাইট
+                    </a>
+                </div>
+                <div class="sidebar-footer-row">
+                    <div class="user-profile">
+                        <div class="user-avatar" id="current-user-avatar" data-user-avatar>ইউ</div>
+                        <div class="user-info">
+                            <h4 id="current-user-name" data-user-name>ইউনিয়ন সচিব</h4>
+                            <p data-user-role-short>ADMIN</p>
+                        </div>
+                    </div>
+                    <button type="button" class="sidebar-logout-btn" onclick="logoutAdmin()" title="লগআউট করুন" aria-label="লগআউট করুন">
+                        <svg viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>
+                    </button>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="main-content">
+
+            <header class="top-header">
+                <div class="header-left">
+                    <a href="/dashboard" class="topbar-mobile-logo" aria-label="ইউনিয়ন পোর্টাল">
+                        <img src="/logo.png" alt="ইউনিয়ন পোর্টাল" class="brand-logo-img">
+                    </a>
+                    <nav class="topbar-breadcrumb" aria-label="ব্রেডক্রাম্ব">
+                        <a href="/dashboard" class="topbar-crumb-root">ইউনিয়ন পোর্টাল</a>
+                        <span class="topbar-crumb-sep">/</span>
+                        <span class="topbar-crumb-current">স্ক্যান করুন</span>
+                    </nav>
+                </div>
+                <div class="header-actions">
+                    <form class="topbar-search" data-topbar-search role="search">
+                        <span class="topbar-search-icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                        </span>
+                        <input type="search" placeholder="যেকোনো কিছু খুঁজুন..." aria-label="যেকোনো কিছু খুঁজুন">
+                    </form>
+                    <div class="notif-menu-wrap">
+                        <button type="button" class="topbar-icon-btn" data-notif-trigger aria-haspopup="true" aria-expanded="false" aria-label="বিজ্ঞপ্তি" title="বিজ্ঞপ্তি">
+                            <svg viewBox="0 0 24 24"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>
+                        </button>
+                        <div class="notif-dropdown-menu" role="region" aria-label="বিজ্ঞপ্তি তালিকা">
+                            <div class="notif-dropdown-title">বিজ্ঞপ্তি</div>
+                            <div class="notif-empty-state">কোনো নতুন বিজ্ঞপ্তি নেই।<br>শীঘ্রই বিজ্ঞপ্তি সুবিধা চালু করা হবে।</div>
+                        </div>
+                    </div>
+                    <button type="button" class="mobile-menu-btn" id="mobile-menu-btn" aria-label="মেনু খুলুন" aria-expanded="false">
+                        <svg viewBox="0 0 24 24"><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>
+                    </button>
+                </div>
+            </header>
+
+            <div class="page-intro-bar">
+                <div>
+                    <h1>আইডি কার্ড স্ক্যান করুন</h1>
+                    <p>জাতীয় পরিচয়পত্রের ছবি বা বারকোড স্ক্যান করে দ্রুত নাগরিকের তথ্য খুঁজে বের করুন</p>
+                </div>
+                <a href="/citizens" class="btn-secondary btn-small">ভোটার তালিকা</a>
+            </div>
+
+            <!-- Dual Mode Selector -->
+            <div class="scan-mode-grid" role="tablist" aria-label="স্ক্যান পদ্ধতি নির্বাচন">
+                <button type="button" class="scan-mode-card active" id="mode-btn-free" data-mode="free" role="tab" aria-selected="true" onclick="setScanMode('free')">
+                    <span class="scan-mode-icon">
+                        <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"></rect><line x1="7" y1="8" x2="7" y2="16"></line><line x1="10" y1="8" x2="10" y2="16"></line><line x1="13" y1="8" x2="13" y2="16"></line><line x1="17" y1="8" x2="17" y2="16"></line></svg>
+                    </span>
+                    <span class="scan-mode-body">
+                        <span class="scan-mode-title">
+                            ১. ফ্রি স্ক্যান (বারকোড + OCR)
+                            <span class="scan-mode-tag">সম্পূর্ণ ফ্রি</span>
+                        </span>
+                        <span class="scan-mode-desc">স্মার্ট কার্ডের পেছনের বারকোড (PDF417) অথবা সামনের ছবির সাধারণ OCR (বাংলা ও ইংরেজি) সরাসরি ব্রাউজারে পড়বে।</span>
+                    </span>
+                </button>
+
+                <button type="button" class="scan-mode-card" id="mode-btn-ai" data-mode="ai" role="tab" aria-selected="false" onclick="setScanMode('ai')">
+                    <span class="scan-mode-icon">
+                        <svg viewBox="0 0 24 24"><path d="M12 2L14.8 8.2L21 11L14.8 13.8L12 20L9.2 13.8L3 11L9.2 8.2L12 2Z"></path></svg>
+                    </span>
+                    <span class="scan-mode-body">
+                        <span class="scan-mode-title">
+                            ২. এআই ক্লাউড ভিশন OCR
+                            <span class="scan-mode-tag">সর্বোচ্চ নির্ভুল</span>
+                        </span>
+                        <span class="scan-mode-desc">বাঁকা, কম আলো বা পুরোনো আইডি কার্ড থেকেও বাংলা ও ইংরেজি নাম, জন্ম তারিখ, এনআইডি ও পিতা-মাতার নাম নির্ভুলভাবে পড়বে।</span>
+                    </span>
+                </button>
+            </div>
+
+            <!-- Main Two-Column Scanner Workspace -->
+            <div class="scan-layout">
+
+                <!-- Left: Camera / Image Capture -->
+                <section class="card">
+                    <div class="scan-card-header">
+                        <h3>
+                            <svg viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path><circle cx="12" cy="13" r="4"></circle></svg>
+                            ক্যামেরা বা ছবি নির্বাচন
+                        </h3>
+                        <span class="source-badge" id="active-mode-badge">ফ্রি মোড চালু</span>
+                    </div>
+
+                    <div class="scan-stage" id="scan-drop-zone">
+                        <video id="camera-video" class="hidden" playsinline autoplay muted></video>
+                        <img id="preview-image" class="hidden" alt="আইডি কার্ডের প্রিভিউ">
+                        <div id="camera-overlay" class="scan-guide-overlay hidden">
+                            <div class="scan-guide-frame"></div>
+                            <span class="scan-guide-label" id="camera-guide-label">আইডি কার্ডটি ফ্রেমের ভেতরে সোজা করে ধরুন</span>
+                        </div>
+                        <div id="stage-placeholder" class="scan-placeholder">
+                            <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"></rect><circle cx="9" cy="10" r="2"></circle><path d="M15 9h3"></path><path d="M15 13h3"></path><path d="M7 16h10"></path></svg>
+                            <strong>আইডি কার্ডের ছবি তুলুন বা আপলোড করুন</strong>
+                            <span>JPG, PNG বা WebP ছবি এখানে টেনে এনেও ছাড়তে পারবেন</span>
+                        </div>
+                    </div>
+
+                    <input type="file" id="nid-file-input" accept="image/*" class="hidden">
+                    <canvas id="capture-canvas" class="hidden"></canvas>
+
+                    <div class="scan-actions-row">
+                        <button type="button" class="btn-secondary" id="btn-start-camera" onclick="startCamera()">
+                            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path><circle cx="12" cy="13" r="4"></circle></svg>
+                            ক্যামেরা চালু করুন
+                        </button>
+                        <button type="button" class="btn-primary hidden" id="btn-capture-photo" onclick="captureFromCamera()">
+                            ছবি তুলে স্ক্যান করুন
+                        </button>
+                        <button type="button" class="btn-secondary hidden" id="btn-switch-camera" onclick="switchCamera()">
+                            ক্যামেরা ঘোরান
+                        </button>
+                        <button type="button" class="btn-secondary hidden" id="btn-stop-camera" onclick="stopCamera()">
+                            বন্ধ করুন
+                        </button>
+                        <button type="button" class="btn-secondary" id="btn-upload-photo" onclick="document.getElementById('nid-file-input').click()">
+                            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
+                            ছবি আপলোড
+                        </button>
+                    </div>
+
+                    <div class="scan-actions-row">
+                        <button type="button" class="btn-primary" id="btn-run-scan" onclick="runSelectedScan()" disabled>
+                            স্ক্যান শুরু করুন
+                        </button>
+                        <button type="button" class="btn-secondary" id="btn-clear-all" onclick="clearScanWorkspace()">
+                            মুছে ফেলুন
+                        </button>
+                    </div>
+
+                    <div id="free-mode-controls">
+                        <div class="scan-sub-actions">
+                            <button type="button" class="btn-secondary" id="btn-only-barcode" onclick="runFreeBarcodeScan()" disabled>শুধু বারকোড পড়ুন</button>
+                            <button type="button" class="btn-secondary" id="btn-only-ocr" onclick="runFreeOcrScan()" disabled>শুধু সাধারণ OCR চালান</button>
+                        </div>
+                        <label class="scan-free-toggle">
+                            <input type="checkbox" id="chk-live-barcode" checked>
+                            <span>ক্যামেরা চালু থাকলে স্মার্ট কার্ডের বারকোড স্বয়ংক্রিয়ভাবে শনাক্ত করবে</span>
+                        </label>
+                    </div>
+
+                    <div id="scan-status-box" class="scan-status-box" role="status" aria-live="polite">
+                        <div id="scan-status-text"></div>
+                        <div id="scan-progress-track" class="scan-progress-track">
+                            <div id="scan-progress-fill" class="scan-progress-fill"></div>
+                        </div>
+                    </div>
+
+                    <div class="privacy-note">
+                        <svg viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+                        <span>স্ক্যান করা ছবি সার্ভারে বা ডাটাবেসে সংরক্ষণ করা হয় না।</span>
+                    </div>
+
+                    <ul class="tip-list" id="mode-tips-list">
+                        <li>ভালো ফলাফলের জন্য পর্যাপ্ত আলোয় কার্ডটি সোজা ও স্পষ্ট করে ধরুন।</li>
+                        <li>ফ্রি মোডে কার্ডের পেছনের বারকোড সবচেয়ে দ্রুত ও নির্ভুলভাবে পড়ে।</li>
+                    </ul>
+                </section>
+
+                <!-- Right: Extracted Info & Citizen Match Results -->
+                <div>
+                    <section class="card">
+                        <div class="scan-card-header">
+                            <h3>
+                                <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>
+                                প্রাপ্ত তথ্য (প্রয়োজনে সম্পাদনা করুন)
+                            </h3>
+                            <span class="source-badge hidden" id="extract-source-badge"></span>
+                        </div>
+
+                        <div class="extracted-grid">
+                            <div class="form-group">
+                                <label for="ext-name-bn">নাম (বাংলা)</label>
+                                <input type="text" id="ext-name-bn" class="form-control" placeholder="যেমন: মোঃ করিম উদ্দিন">
+                            </div>
+                            <div class="form-group">
+                                <label for="ext-name-en">নাম (ইংরেজি)</label>
+                                <input type="text" id="ext-name-en" class="form-control" placeholder="যেমন: MD KARIM UDDIN">
+                            </div>
+                            <div class="form-group">
+                                <label for="ext-dob">জন্ম তারিখ (YYYY-MM-DD)</label>
+                                <input type="text" id="ext-dob" class="form-control" placeholder="যেমন: 1990-05-14">
+                            </div>
+                            <div class="form-group">
+                                <label for="ext-nid">এনআইডি / স্মার্ট এনআইডি নম্বর</label>
+                                <input type="text" id="ext-nid" class="form-control" placeholder="১০, ১৩ বা ১৭ ডিজিট">
+                            </div>
+                            <div class="form-group">
+                                <label for="ext-father">পিতার / স্বামীর নাম</label>
+                                <input type="text" id="ext-father" class="form-control" placeholder="পিতার নাম">
+                            </div>
+                            <div class="form-group">
+                                <label for="ext-mother">মাতার নাম</label>
+                                <input type="text" id="ext-mother" class="form-control" placeholder="মাতার নাম">
+                            </div>
+                            <div class="form-group span-2">
+                                <label for="ext-address">ঠিকানা (যদি থাকে)</label>
+                                <input type="text" id="ext-address" class="form-control" placeholder="গ্রাম, ডাকঘর, উপজেলা, জেলা">
+                            </div>
+                        </div>
+
+                        <div class="scan-actions-row">
+                            <button type="button" class="btn-primary" id="btn-search-matches" onclick="searchCitizenMatches()">
+                                <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                                তথ্য দিয়ে নাগরিক খুঁজুন
+                            </button>
+                            <button type="button" class="btn-secondary" onclick="refreshCitizensCache(true)">
+                                তালিকা রিফ্রেশ করুন
+                            </button>
+                        </div>
+
+                        <details class="raw-text-box hidden" id="raw-text-details">
+                            <summary>কাঁচা (Raw) স্ক্যান টেক্সট দেখুন</summary>
+                            <pre id="raw-text-content"></pre>
+                        </details>
+                    </section>
+
+                    <section class="card match-results-wrap">
+                        <div class="scan-card-header">
+                            <h3>
+                                <svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="8.5" cy="7" r="4"></circle><polyline points="17 11 19 13 23 9"></polyline></svg>
+                                মিলে যাওয়া নাগরিকের তথ্য
+                            </h3>
+                            <span id="match-count-label" class="source-badge hidden"></span>
+                        </div>
+                        <div id="match-results-container">
+                            <div class="match-empty">
+                                আইডি কার্ড স্ক্যান করুন অথবা উপরের ঘরে নাম / জন্ম তারিখ / এনআইডি লিখে <strong>"তথ্য দিয়ে নাগরিক খুঁজুন"</strong> বাটনে ক্লিক করুন।
+                            </div>
+                        </div>
+                    </section>
+                </div>
+
+            </div>
+
+        </main>
+    </div>
+
+    <script>
+        let currentMode = 'free';
+        let currentImageDataUrl = '';
+        let currentImageMime = 'image/jpeg';
+        let cameraStream = null;
+        let currentFacingMode = 'environment';
+        let liveBarcodeTimer = null;
+        let liveBarcodeBusy = false;
+        let citizensCache = null;
+        let zxingPromise = null;
+        let tesseractPromise = null;
+        let isScanning = false;
+
+        const BN_DIGITS = '০১২৩৪৫৬৭৮৯';
+        const EN_MONTHS = {
+            jan: '01', january: '01',
+            feb: '02', february: '02',
+            mar: '03', march: '03',
+            apr: '04', april: '04',
+            may: '05',
+            jun: '06', june: '06',
+            jul: '07', july: '07',
+            aug: '08', august: '08',
+            sep: '09', sept: '09', september: '09',
+            oct: '10', october: '10',
+            nov: '11', november: '11',
+            dec: '12', december: '12'
+        };
+
+        function escHtml(value) {
+            return String(value == null ? '' : value)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function toAsciiDigits(str) {
+            return String(str || '').replace(/[০-৯]/g, (d) => String(BN_DIGITS.indexOf(d)));
+        }
+
+        function toBnDigits(str) {
+            return String(str || '').replace(/\d/g, (d) => BN_DIGITS[Number(d)]);
+        }
+
+        function normalizeDateToIso(raw) {
+            const s = toAsciiDigits(String(raw || '').trim());
+            if (!s) return '';
+            let m = s.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/);
+            if (m) {
+                return `${m[1]}-${String(m[2]).padStart(2, '0')}-${String(m[3]).padStart(2, '0')}`;
+            }
+            m = s.match(/^(\d{4})(\d{2})(\d{2})$/);
+            if (m && Number(m[2]) >= 1 && Number(m[2]) <= 12 && Number(m[3]) >= 1 && Number(m[3]) <= 31) {
+                return `${m[1]}-${m[2]}-${m[3]}`;
+            }
+            m = s.match(/(\d{1,2})[-/\s.,]+([A-Za-z]+)[-/\s.,]+(\d{4})/);
+            if (m) {
+                const mo = EN_MONTHS[m[2].toLowerCase()];
+                if (mo) return `${m[3]}-${mo}-${String(m[1]).padStart(2, '0')}`;
+            }
+            m = s.match(/(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})/);
+            if (m && Number(m[2]) >= 1 && Number(m[2]) <= 12) {
+                return `${m[3]}-${String(m[2]).padStart(2, '0')}-${String(m[1]).padStart(2, '0')}`;
+            }
+            m = s.match(/(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/);
+            if (m && Number(m[2]) >= 1 && Number(m[2]) <= 12) {
+                return `${m[1]}-${String(m[2]).padStart(2, '0')}-${String(m[3]).padStart(2, '0')}`;
+            }
+            return '';
+        }
+
+        function normalizeName(str) {
+            return String(str || '')
+                .toLowerCase()
+                .replace(/^(মোঃ|মো\.|মোহাম্মদ|মুহাম্মদ|মোছাঃ|মোছা\.|শ্রী|শ্রীমতী|md\.?|mohammad|muhammad|mst\.?|mrs\.?|mr\.?|sk\.?)\s+/i, '')
+                .replace(/[.,:;'"`~!@#$%^&*()_+=[\]{}<>?/\\|-]/g, ' ')
+                .replace(/\s+/g, ' ')
+                .trim();
+        }
+
+        function nameTokens(str) {
+            return normalizeName(str).split(' ').filter((t) => t.length >= 2);
+        }
+
+        function showStatus(text, type = 'info', progress = null) {
+            const box = document.getElementById('scan-status-box');
+            const label = document.getElementById('scan-status-text');
+            const track = document.getElementById('scan-progress-track');
+            const fill = document.getElementById('scan-progress-fill');
+            box.className = 'scan-status-box show';
+            if (type === 'error') box.classList.add('is-error');
+            else if (type === 'success') box.classList.add('is-success');
+            else if (type === 'warn') box.classList.add('is-warn');
+            label.textContent = text;
+            if (progress !== null && Number.isFinite(progress)) {
+                track.classList.add('show');
+                fill.style.width = `${Math.max(0, Math.min(100, Math.round(progress)))}%`;
+            } else {
+                track.classList.remove('show');
+                fill.style.width = '0%';
+            }
+        }
+
+        function hideStatus() {
+            const box = document.getElementById('scan-status-box');
+            box.className = 'scan-status-box';
+        }
+
+        function setScanButtonsEnabled(hasImage) {
+            document.getElementById('btn-run-scan').disabled = !hasImage || isScanning;
+            document.getElementById('btn-only-barcode').disabled = !hasImage || isScanning;
+            document.getElementById('btn-only-ocr').disabled = !hasImage || isScanning;
+        }
+
+        function setScanMode(mode) {
+            currentMode = mode === 'ai' ? 'ai' : 'free';
+            const btnFree = document.getElementById('mode-btn-free');
+            const btnAi = document.getElementById('mode-btn-ai');
+            const badge = document.getElementById('active-mode-badge');
+            const freeControls = document.getElementById('free-mode-controls');
+            const tips = document.getElementById('mode-tips-list');
+            const runBtn = document.getElementById('btn-run-scan');
+
+            btnFree.classList.toggle('active', currentMode === 'free');
+            btnFree.setAttribute('aria-selected', currentMode === 'free' ? 'true' : 'false');
+            btnAi.classList.toggle('active', currentMode === 'ai');
+            btnAi.setAttribute('aria-selected', currentMode === 'ai' ? 'true' : 'false');
+
+            if (currentMode === 'free') {
+                badge.textContent = 'ফ্রি মোড চালু';
+                freeControls.classList.remove('hidden');
+                runBtn.textContent = 'ফ্রি স্ক্যান শুরু করুন';
+                tips.innerHTML = '<li>ভালো ফলাফলের জন্য পর্যাপ্ত আলোয় কার্ডটি সোজা ও স্পষ্ট করে ধরুন।</li><li>ফ্রি মোডে কার্ডের পেছনের বারকোড সবচেয়ে দ্রুত ও নির্ভুলভাবে পড়ে; সামনের অংশের জন্য সাধারণ OCR ব্যবহার হয়।</li>';
+                if (cameraStream) startLiveBarcodeLoop();
+            } else {
+                badge.textContent = 'এআই ভিশন মোড চালু';
+                freeControls.classList.add('hidden');
+                runBtn.textContent = 'এআই দিয়ে স্ক্যান করুন';
+                tips.innerHTML = '<li>এআই মোডে কার্ডের সামনের বা পেছনের যেকোনো ছবি থেকে বাংলা ও ইংরেজি তথ্য খুব নির্ভুলভাবে পড়া হয়।</li><li>পুরোনো, হালকা ঝাপসা বা বাঁকা ছবিতেও এআই ভালো কাজ করে।</li>';
+                stopLiveBarcodeLoop();
+            }
+        }
+
+        function setPreviewImage(dataUrl, mime = 'image/jpeg') {
+            currentImageDataUrl = dataUrl;
+            currentImageMime = mime;
+            const img = document.getElementById('preview-image');
+            const video = document.getElementById('camera-video');
+            const placeholder = document.getElementById('stage-placeholder');
+            const overlay = document.getElementById('camera-overlay');
+            video.classList.add('hidden');
+            overlay.classList.add('hidden');
+            placeholder.classList.add('hidden');
+            img.src = dataUrl;
+            img.classList.remove('hidden');
+            setScanButtonsEnabled(true);
+        }
+
+        function compressImageElementToDataUrl(source, maxDim = 1400, quality = 0.86) {
+            const w = source.videoWidth || source.naturalWidth || source.width;
+            const h = source.videoHeight || source.naturalHeight || source.height;
+            if (!w || !h) return '';
+            const scale = Math.min(1, maxDim / Math.max(w, h));
+            const tw = Math.max(1, Math.round(w * scale));
+            const th = Math.max(1, Math.round(h * scale));
+            const canvas = document.getElementById('capture-canvas');
+            canvas.width = tw;
+            canvas.height = th;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, tw, th);
+            ctx.drawImage(source, 0, 0, tw, th);
+            return canvas.toDataURL('image/jpeg', quality);
+        }
+
+        function handleFileObject(file) {
+            if (!file || !file.type.startsWith('image/')) {
+                showStatus('অনুগ্রহ করে একটি সঠিক ছবি (JPG, PNG বা WebP) নির্বাচন করুন।', 'error');
+                return;
+            }
+            stopCamera();
+            const reader = new FileReader();
+            reader.onload = () => {
+                const img = new Image();
+                img.onload = () => {
+                    const dataUrl = compressImageElementToDataUrl(img, 1400, 0.86);
+                    if (!dataUrl) {
+                        showStatus('ছবিটি পড়া যায়নি। অন্য একটি ছবি চেষ্টা করুন।', 'error');
+                        return;
+                    }
+                    setPreviewImage(dataUrl, 'image/jpeg');
+                    showStatus('ছবি প্রস্তুত হয়েছে। স্ক্যান শুরু করতে নিচের বাটনে ক্লিক করুন।', 'info');
+                };
+                img.onerror = () => showStatus('ছবিটি লোড করা যায়নি।', 'error');
+                img.src = String(reader.result || '');
+            };
+            reader.readAsDataURL(file);
+        }
+
+        async function startCamera() {
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                showStatus('আপনার ব্রাউজার সরাসরি ক্যামেরা সমর্থন করে না। অনুগ্রহ করে "ছবি আপলোড" বাটন ব্যবহার করুন।', 'warn');
+                return;
+            }
+            stopCamera();
+            try {
+                cameraStream = await navigator.mediaDevices.getUserMedia({
+                    video: {
+                        facingMode: { ideal: currentFacingMode },
+                        width: { ideal: 1280 },
+                        height: { ideal: 720 }
+                    },
+                    audio: false
+                });
+                const video = document.getElementById('camera-video');
+                const img = document.getElementById('preview-image');
+                const placeholder = document.getElementById('stage-placeholder');
+                const overlay = document.getElementById('camera-overlay');
+                video.srcObject = cameraStream;
+                await video.play();
+                img.classList.add('hidden');
+                placeholder.classList.add('hidden');
+                video.classList.remove('hidden');
+                overlay.classList.remove('hidden');
+                document.getElementById('btn-start-camera').classList.add('hidden');
+                document.getElementById('btn-capture-photo').classList.remove('hidden');
+                document.getElementById('btn-switch-camera').classList.remove('hidden');
+                document.getElementById('btn-stop-camera').classList.remove('hidden');
+                showStatus(
+                    currentMode === 'free'
+                        ? 'ক্যামেরা চালু হয়েছে। স্মার্ট কার্ডের বারকোড ধরলে অটো-স্ক্যান হবে, অথবা "ছবি তুলে স্ক্যান করুন" চাপুন।'
+                        : 'ক্যামেরা চালু হয়েছে। কার্ডটি ফ্রেমে সোজা করে ধরে "ছবি তুলে স্ক্যান করুন" চাপুন।',
+                    'info'
+                );
+                if (currentMode === 'free') startLiveBarcodeLoop();
+            } catch (err) {
+                showStatus('ক্যামেরার অনুমতি পাওয়া যায়নি বা ক্যামেরা ব্যস্ত আছে। আপনি চাইলে "ছবি আপলোড" করেও স্ক্যান করতে পারবেন।', 'warn');
+            }
+        }
+
+        function stopCamera() {
+            stopLiveBarcodeLoop();
+            if (cameraStream) {
+                cameraStream.getTracks().forEach((t) => t.stop());
+                cameraStream = null;
+            }
+            const video = document.getElementById('camera-video');
+            if (video) {
+                video.srcObject = null;
+                video.classList.add('hidden');
+            }
+            document.getElementById('camera-overlay').classList.add('hidden');
+            document.getElementById('btn-start-camera').classList.remove('hidden');
+            document.getElementById('btn-capture-photo').classList.add('hidden');
+            document.getElementById('btn-switch-camera').classList.add('hidden');
+            document.getElementById('btn-stop-camera').classList.add('hidden');
+            if (!currentImageDataUrl) {
+                document.getElementById('stage-placeholder').classList.remove('hidden');
+            }
+        }
+
+        async function switchCamera() {
+            currentFacingMode = currentFacingMode === 'environment' ? 'user' : 'environment';
+            await startCamera();
+        }
+
+        async function captureFromCamera() {
+            const video = document.getElementById('camera-video');
+            if (!cameraStream || !video.videoWidth) {
+                showStatus('ক্যামেরা এখনো প্রস্তুত হয়নি। একটু অপেক্ষা করুন।', 'warn');
+                return;
+            }
+            const dataUrl = compressImageElementToDataUrl(video, 1400, 0.88);
+            stopCamera();
+            setPreviewImage(dataUrl, 'image/jpeg');
+            await runSelectedScan();
+        }
+
+        function stopLiveBarcodeLoop() {
+            if (liveBarcodeTimer) {
+                clearInterval(liveBarcodeTimer);
+                liveBarcodeTimer = null;
+            }
+            liveBarcodeBusy = false;
+        }
+
+        function startLiveBarcodeLoop() {
+            stopLiveBarcodeLoop();
+            const chk = document.getElementById('chk-live-barcode');
+            if (!chk || !chk.checked || currentMode !== 'free' || !cameraStream) return;
+            if (!('BarcodeDetector' in window)) return;
+            let detector;
+            try {
+                detector = new BarcodeDetector({ formats: ['pdf417', 'qr_code', 'code_128', 'code_39'] });
+            } catch (e) {
+                return;
+            }
+            liveBarcodeTimer = setInterval(async () => {
+                if (liveBarcodeBusy || !cameraStream || isScanning) return;
+                if (!document.getElementById('chk-live-barcode').checked) return;
+                const video = document.getElementById('camera-video');
+                if (!video || video.readyState < 2) return;
+                liveBarcodeBusy = true;
+                try {
+                    const codes = await detector.detect(video);
+                    if (codes && codes.length > 0 && codes[0].rawValue) {
+                        const raw = String(codes[0].rawValue).trim();
+                        if (raw.length >= 10) {
+                            const dataUrl = compressImageElementToDataUrl(video, 1400, 0.86);
+                            stopCamera();
+                            setPreviewImage(dataUrl, 'image/jpeg');
+                            const parsed = parseBangladeshBarcode(raw);
+                            applyExtractedFields(parsed, 'ফ্রি বারকোড (লাইভ)', raw);
+                            showStatus('স্মার্ট কার্ডের বারকোড সফলভাবে পড়া হয়েছে!', 'success');
+                            await searchCitizenMatches();
+                        }
+                    }
+                } catch (e) {
+                    // ignore transient frame read errors
+                } finally {
+                    liveBarcodeBusy = false;
+                }
+            }, 650);
+        }
+
+        function loadScriptOnce(src) {
+            return new Promise((resolve, reject) => {
+                const existing = document.querySelector(`script[src="${src}"]`);
+                if (existing && existing.dataset.loaded === 'true') {
+                    resolve();
+                    return;
+                }
+                const s = document.createElement('script');
+                s.src = src;
+                s.async = true;
+                s.crossOrigin = 'anonymous';
+                s.onload = () => {
+                    s.dataset.loaded = 'true';
+                    resolve();
+                };
+                s.onerror = () => reject(new Error('SCRIPT_LOAD_FAILED'));
+                document.head.appendChild(s);
+            });
+        }
+
+        async function ensureZXing() {
+            if (window.ZXing) return window.ZXing;
+            if (!zxingPromise) {
+                zxingPromise = loadScriptOnce('https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js')
+                    .then(() => window.ZXing);
+            }
+            return zxingPromise;
+        }
+
+        async function ensureTesseract() {
+            if (window.Tesseract) return window.Tesseract;
+            if (!tesseractPromise) {
+                tesseractPromise = loadScriptOnce('https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js')
+                    .then(() => window.Tesseract);
+            }
+            return tesseractPromise;
+        }
+
+        function parseBangladeshBarcode(raw) {
+            const text = String(raw || '').trim();
+            const out = { nameBn: '', nameEn: '', dob: '', nid: '', fatherName: '', motherName: '', address: '' };
+            if (!text) return out;
+
+            // Format 1: Old Bangladesh NID XML-like PDF417: <pin>...</pin><name>...</name><DOB>...</DOB><FP>
+            const pinM = text.match(/<pin>([^<]+)<\/pin>/i);
+            const nameM = text.match(/<name>([^<]+)<\/name>/i);
+            const dobM = text.match(/<DOB>([^<]+)<\/DOB>/i);
+            if (pinM || nameM || dobM) {
+                if (pinM) out.nid = toAsciiDigits(pinM[1]).replace(/\D/g, '');
+                if (nameM) {
+                    const val = nameM[1].trim();
+                    if (/[\u0980-\u09FF]/.test(val)) out.nameBn = val;
+                    else out.nameEn = val;
+                }
+                if (dobM) out.dob = normalizeDateToIso(dobM[1]) || dobM[1].trim();
+                return out;
+            }
+
+            // Format 2: Smart NID PDF417 tagged fields: NM / NW / OL / BR / AD
+            const lines = text.split(/\r?\n|\s{2,}/).map((l) => l.trim()).filter(Boolean);
+            for (const line of lines) {
+                const nm = line.match(/^NM\s*[:=-]?\s*(.+)$/i);
+                const nw = line.match(/^NW\s*[:=-]?\s*([0-9০-৯]+)/i);
+                const ol = line.match(/^OL\s*[:=-]?\s*([0-9০-৯]+)/i);
+                const br = line.match(/^BR\s*[:=-]?\s*(.+)$/i);
+                const fn = line.match(/^FN\s*[:=-]?\s*(.+)$/i);
+                const mn = line.match(/^MN\s*[:=-]?\s*(.+)$/i);
+                if (nm) {
+                    const v = nm[1].trim();
+                    if (/[\u0980-\u09FF]/.test(v)) out.nameBn = v;
+                    else out.nameEn = v;
+                } else if (nw && !out.nid) {
+                    out.nid = toAsciiDigits(nw[1]).replace(/\D/g, '');
+                } else if (ol && !out.nid) {
+                    out.nid = toAsciiDigits(ol[1]).replace(/\D/g, '');
+                } else if (br && !out.dob) {
+                    out.dob = normalizeDateToIso(br[1]) || br[1].trim();
+                } else if (fn && !out.fatherName) {
+                    out.fatherName = fn[1].trim();
+                } else if (mn && !out.motherName) {
+                    out.motherName = mn[1].trim();
+                }
+            }
+
+            // Format 2 inline compact Smart NID string (e.g. NM...NW...OL...BR...)
+            if (!out.nameEn && !out.nid) {
+                const nmInline = text.match(/NM([A-Za-z .'\-]+?)(?=NW|OL|BR|FN|MN|$)/);
+                const nwInline = text.match(/NW(\d{10,17})/);
+                const olInline = text.match(/OL(\d{10,17})/);
+                const brInline = text.match(/BR(\d{8})/);
+                if (nmInline) out.nameEn = nmInline[1].trim();
+                if (nwInline) out.nid = nwInline[1];
+                else if (olInline) out.nid = olInline[1];
+                if (brInline) out.dob = normalizeDateToIso(brInline[1]);
+            }
+
+            // Generic fallback if barcode just holds an NID number
+            if (!out.nid) {
+                const numM = toAsciiDigits(text).match(/\b(\d{17}|\d{13}|\d{10})\b/);
+                if (numM) out.nid = numM[1];
+            }
+            if (!out.dob) {
+                const dM = toAsciiDigits(text).match(/\b(\d{4}[-/.]\d{2}[-/.]\d{2}|\d{2}[-/.]\d{2}[-/.]\d{4}|\d{1,2}\s+[A-Za-z]{3,9}\s+\d{4})\b/);
+                if (dM) out.dob = normalizeDateToIso(dM[1]);
+            }
+            return out;
+        }
+
+        function cleanOcrValue(val, script = 'any') {
+            let s = String(val || '')
+                .replace(/^[|:ঃ;=\-.,'"`~•·*+\\/\s]+/, '')
+                .replace(/[|:;=\-'"`~•·*+\\/\s]+$/, '')
+                .replace(/\s+/g, ' ')
+                .trim();
+            if (script === 'bn') {
+                // Keep Bengali characters, spaces, dots, hyphens
+                const stripped = s.replace(/[^\u0980-\u09FF\s.\-]/g, ' ').replace(/\s+/g, ' ').trim();
+                if (stripped.length >= 2) s = stripped;
+            } else if (script === 'en') {
+                // Keep English letters, spaces, dots, hyphens, apostrophes
+                const stripped = s.replace(/[^A-Za-z\s.'\-]/g, ' ').replace(/\s+/g, ' ').trim();
+                if (stripped.length >= 2) s = stripped;
+            }
+            return s;
+        }
+
+        function isHeaderNoiseLine(line) {
+            return /(গণপ্রজাতন্ত্রী|বাংলাদেশ\s*সরকার|জাত[ীি]য়\s*পরিচয়|পরিচয়\s*পত্র|Government|People'?s\s*Republic|Bangladesh|National\s*ID|Smart\s*Card|Date\s*of\s*Birth|জন্ম\s*তারিখ|NID\s*No|ID\s*NO|Signature|স্বাক্ষর|Blood|রক্ত)/i.test(line);
+        }
+
+        function parseFreeOcrText(raw) {
+            const text = String(raw || '');
+            const lines = text.split(/\r?\n/).map((l) => l.replace(/\s+/g, ' ').trim()).filter(Boolean);
+            const out = { nameBn: '', nameEn: '', dob: '', nid: '', fatherName: '', motherName: '', address: '' };
+
+            const nextUsefulLine = (idx, validator) => {
+                for (let j = idx + 1; j < Math.min(lines.length, idx + 4); j++) {
+                    const cand = lines[j];
+                    if (isHeaderNoiseLine(cand)) continue;
+                    if (!validator || validator(cand)) return cand;
+                }
+                return '';
+            };
+
+            const isBnLine = (s) => /[\u0980-\u09FF]{2,}/.test(s) && !/(পিতা|মাতা|স্বামী|জন্ম|ঠিকানা|তারিখ|পরিচয়|নাম\s*[:ঃ])/.test(s);
+            const isEnNameLine = (s) => {
+                const cleaned = cleanOcrValue(s, 'en');
+                return /^[A-Za-z][A-Za-z .'\-]{2,}$/.test(cleaned) && !isHeaderNoiseLine(cleaned);
+            };
+
+            for (let i = 0; i < lines.length; i++) {
+                const line = lines[i];
+
+                // Father / Husband (must be checked BEFORE generic "নাম" so "পিতার নাম" isn't caught as Name)
+                if (!out.fatherName) {
+                    const fMatch = line.match(/(?:^|[\s|।,:;~"'`\-])(?:পিতার\s*নাম|স্বামীর\s*নাম|পিতা|স্বামী|Father(?:'s\s*Name)?|Husband(?:'s\s*Name)?)\s*[:ঃ;=\-|.]*\s*(.*)$/i);
+                    if (fMatch) {
+                        let val = cleanOcrValue(fMatch[1], /[\u0980-\u09FF]/.test(fMatch[1]) ? 'bn' : 'any');
+                        if (!val || val.length < 2) val = cleanOcrValue(nextUsefulLine(i, isBnLine), 'bn');
+                        if (val && val.length >= 2) out.fatherName = val;
+                    }
+                }
+
+                // Mother (must be checked BEFORE generic "নাম" so "মাতার নাম" isn't caught as Name)
+                if (!out.motherName) {
+                    const mMatch = line.match(/(?:^|[\s|।,:;~"'`\-])(?:মাতার\s*নাম|মাতা|Mother(?:'s\s*Name)?)\s*[:ঃ;=\-|.]*\s*(.*)$/i);
+                    if (mMatch) {
+                        let val = cleanOcrValue(mMatch[1], /[\u0980-\u09FF]/.test(mMatch[1]) ? 'bn' : 'any');
+                        if (!val || val.length < 2) val = cleanOcrValue(nextUsefulLine(i, isBnLine), 'bn');
+                        if (val && val.length >= 2) out.motherName = val;
+                    }
+                }
+
+                // Bengali Name (Unicode-safe, NO \b; skips পিতার নাম / মাতার নাম / স্বামীর নাম)
+                if (!out.nameBn && !/(পিতার|মাতার|স্বামীর)\s*নাম/.test(line)) {
+                    const bnMatch = line.match(/(?:^|[\s|।,:;~"'`\-])নাম\s*[:ঃ;=\-|.]*\s*(.*)$/);
+                    if (bnMatch) {
+                        let val = cleanOcrValue(bnMatch[1], 'bn');
+                        if (!val || val.length < 2) val = cleanOcrValue(nextUsefulLine(i, isBnLine), 'bn');
+                        if (val && val.length >= 2 && !isHeaderNoiseLine(val)) out.nameBn = val;
+                    }
+                }
+
+                // English Name (handles common OCR typos like Narne/Mame)
+                if (!out.nameEn && !/(father|mother|husband)/i.test(line)) {
+                    const enMatch = line.match(/(?:^|[\s|,:;~"'`\-])(?:Name|Narne|Mame|Nmae)\s*[:;=\-|.]*\s*(.*)$/i);
+                    if (enMatch) {
+                        let val = cleanOcrValue(enMatch[1], 'en');
+                        if (!val || val.length < 3 || !/[A-Za-z]{2,}/.test(val)) {
+                            val = cleanOcrValue(nextUsefulLine(i, isEnNameLine), 'en');
+                        }
+                        if (val && val.length >= 3 && !isHeaderNoiseLine(val)) out.nameEn = val.toUpperCase();
+                    }
+                }
+
+                // Date of Birth
+                if (!out.dob && /(Date\s*of\s*Birth|DOB|Birth|জন্ম\s*তারিখ|জন্ম)/i.test(line)) {
+                    const d = normalizeDateToIso(line) || normalizeDateToIso(lines[i + 1] || '');
+                    if (d) out.dob = d;
+                }
+
+                // NID / Smart NID Number
+                if (!out.nid && /(NID\s*No|NID|ID\s*NO|জাত[ীি]য়\s*পরিচয়|আইডি)/i.test(line)) {
+                    const compact = toAsciiDigits(line + ' ' + (lines[i + 1] || '')).replace(/[^\d\s]/g, ' ').replace(/\s+/g, ' ');
+                    const digits = compact.match(/(?:\d\s*){10,17}/);
+                    if (digits) {
+                        const clean = digits[0].replace(/\D/g, '');
+                        if (clean.length === 10 || clean.length === 13 || clean.length === 17) out.nid = clean;
+                    }
+                }
+
+                // Address (back side)
+                if (!out.address && /(ঠিকানা|বাসা\/হোল্ডিং|Address)/i.test(line)) {
+                    const addrRest = line.replace(/^.*?(?:ঠিকানা|Address)\s*[:ঃ;=\-|.]*\s*/i, '');
+                    const extra = (lines[i + 1] && !/(Blood|রক্ত|Issue|প্রদান|Date)/i.test(lines[i + 1])) ? lines[i + 1] : '';
+                    const combined = `${addrRest} ${extra}`.replace(/\s+/g, ' ').trim();
+                    if (combined.length >= 6) out.address = combined;
+                }
+            }
+
+            // Fallback: find English ALL-CAPS name line right above DOB if Name label was unreadable
+            if (!out.nameEn && out.dob) {
+                const dobIdx = lines.findIndex((l) => Boolean(normalizeDateToIso(l)));
+                if (dobIdx > 0) {
+                    for (let j = dobIdx - 1; j >= Math.max(0, dobIdx - 4); j--) {
+                        const cand = cleanOcrValue(lines[j], 'en');
+                        if (/^[A-Z][A-Z .'\-]{4,}$/.test(cand) && !isHeaderNoiseLine(cand) && cand.split(/\s+/).length >= 2) {
+                            out.nameEn = cand;
+                            break;
+                        }
+                    }
+                }
+            }
+
+            // Fallback DOB anywhere in text
+            if (!out.dob) {
+                const ascii = toAsciiDigits(text);
+                const m = ascii.match(/(\d{1,2}\s+(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*\s+\d{4}|\d{4}[-/.]\d{1,2}[-/.]\d{1,2}|\d{1,2}[-/.]\d{1,2}[-/.]\d{4})/i);
+                if (m) out.dob = normalizeDateToIso(m[1]);
+            }
+
+            // Fallback NID anywhere in text (10, 13, or 17 digits) — only merge spaces on the same line
+            if (!out.nid) {
+                const ascii = toAsciiDigits(text).replace(/(\d)[ \t]+(?=\d)/g, '$1');
+                const m = ascii.match(/\b(\d{17}|\d{13}|\d{10})\b/);
+                if (m) out.nid = m[1];
+            }
+
+            return out;
+        }
+
+        async function preprocessImageForOcr(dataUrl) {
+            try {
+                const img = new Image();
+                await new Promise((resolve, reject) => {
+                    img.onload = resolve;
+                    img.onerror = reject;
+                    img.src = dataUrl;
+                });
+                const maxSide = 1800;
+                const scale = Math.min(2, Math.max(1, maxSide / Math.max(img.naturalWidth || 1, img.naturalHeight || 1)));
+                const w = Math.max(1, Math.round((img.naturalWidth || img.width) * scale));
+                const h = Math.max(1, Math.round((img.naturalHeight || img.height) * scale));
+                const canvas = document.createElement('canvas');
+                canvas.width = w;
+                canvas.height = h;
+                const ctx = canvas.getContext('2d');
+                ctx.drawImage(img, 0, 0, w, h);
+                const imgData = ctx.getImageData(0, 0, w, h);
+                const d = imgData.data;
+
+                // Grayscale + percentile-style contrast stretch to suppress NID guilloche watermarks
+                let minL = 255, maxL = 0;
+                for (let i = 0; i < d.length; i += 16) {
+                    const lum = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+                    if (lum < minL) minL = lum;
+                    if (lum > maxL) maxL = lum;
+                }
+                const span = Math.max(40, maxL - minL);
+                for (let i = 0; i < d.length; i += 4) {
+                    const lum = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+                    let norm = ((lum - minL) / span) * 255;
+                    // Push light watermark backgrounds toward white and dark printed text toward black
+                    norm = (norm - 135) * 1.65 + 145;
+                    const v = norm < 0 ? 0 : (norm > 255 ? 255 : Math.round(norm));
+                    d[i] = v;
+                    d[i + 1] = v;
+                    d[i + 2] = v;
+                }
+                ctx.putImageData(imgData, 0, 0);
+                return canvas.toDataURL('image/png');
+            } catch (e) {
+                return dataUrl;
+            }
+        }
+
+        function applyExtractedFields(data, sourceLabel, rawText = '') {
+            const setIf = (id, val) => {
+                const el = document.getElementById(id);
+                if (el && val !== undefined) el.value = String(val || '').trim();
+            };
+            setIf('ext-name-bn', data.nameBn || '');
+            setIf('ext-name-en', data.nameEn || '');
+            setIf('ext-dob', data.dob ? (normalizeDateToIso(data.dob) || data.dob) : '');
+            setIf('ext-nid', data.nid ? toAsciiDigits(data.nid).replace(/\D/g, '') : '');
+            setIf('ext-father', data.fatherName || '');
+            setIf('ext-mother', data.motherName || '');
+            setIf('ext-address', data.address || '');
+
+            const badge = document.getElementById('extract-source-badge');
+            badge.textContent = sourceLabel;
+            badge.classList.remove('hidden');
+
+            const rawDetails = document.getElementById('raw-text-details');
+            const rawPre = document.getElementById('raw-text-content');
+            if (rawText && String(rawText).trim()) {
+                rawPre.textContent = String(rawText).trim();
+                rawDetails.classList.remove('hidden');
+            } else {
+                rawPre.textContent = '';
+                rawDetails.classList.add('hidden');
+            }
+        }
+
+        async function detectBarcodeFromImage(dataUrl) {
+            const img = new Image();
+            await new Promise((resolve, reject) => {
+                img.onload = resolve;
+                img.onerror = reject;
+                img.src = dataUrl;
+            });
+
+            // Try native BarcodeDetector first (fastest on Chrome / Android)
+            if ('BarcodeDetector' in window) {
+                try {
+                    const detector = new BarcodeDetector({ formats: ['pdf417', 'qr_code', 'code_128', 'code_39', 'data_matrix'] });
+                    const codes = await detector.detect(img);
+                    if (codes && codes.length > 0 && codes[0].rawValue) {
+                        return String(codes[0].rawValue).trim();
+                    }
+                } catch (e) {
+                    // Fallback to ZXing
+                }
+            }
+
+            // Fallback: ZXing PDF417 / MultiFormat reader
+            try {
+                const ZXing = await ensureZXing();
+                if (ZXing && ZXing.BrowserMultiFormatReader) {
+                    const reader = new ZXing.BrowserMultiFormatReader();
+                    const result = await reader.decodeFromImageElement(img);
+                    if (result && result.getText) return String(result.getText()).trim();
+                }
+            } catch (e) {
+                // Not found
+            }
+            return '';
+        }
+
+        async function runFreeBarcodeScan(silentIfMissing = false) {
+            if (!currentImageDataUrl) {
+                showStatus('প্রথমে একটি আইডি কার্ডের ছবি তুলুন বা আপলোড করুন।', 'warn');
+                return false;
+            }
+            isScanning = true;
+            setScanButtonsEnabled(true);
+            showStatus('বারকোড (PDF417 / QR) খোঁজা হচ্ছে...', 'info', 25);
+            try {
+                const raw = await detectBarcodeFromImage(currentImageDataUrl);
+                if (!raw) {
+                    if (!silentIfMissing) {
+                        showStatus('ছবিতে কোনো বারকোড পাওয়া যায়নি। কার্ডের পেছনের অংশ স্পষ্টভাবে দিন অথবা "শুধু সাধারণ OCR চালান" চাপুন।', 'warn');
+                    }
+                    return false;
+                }
+                const parsed = parseBangladeshBarcode(raw);
+                applyExtractedFields(parsed, 'ফ্রি বারকোড', raw);
+                showStatus('বারকোড সফলভাবে পড়া হয়েছে এবং নাগরিকের তালিকা যাচাই করা হচ্ছে।', 'success');
+                await searchCitizenMatches();
+                return true;
+            } catch (err) {
+                if (!silentIfMissing) {
+                    showStatus('বারকোড রিডার চালু করতে সমস্যা হয়েছে। ইন্টারনেট সংযোগ পরীক্ষা করুন।', 'error');
+                }
+                return false;
+            } finally {
+                isScanning = false;
+                setScanButtonsEnabled(Boolean(currentImageDataUrl));
+            }
+        }
+
+        async function runFreeOcrScan() {
+            if (!currentImageDataUrl) {
+                showStatus('প্রথমে একটি আইডি কার্ডের ছবি তুলুন বা আপলোড করুন।', 'warn');
+                return false;
+            }
+            isScanning = true;
+            setScanButtonsEnabled(true);
+            showStatus('সাধারণ OCR ইঞ্জিন প্রস্তুত হচ্ছে (প্রথমবার বাংলা ডাটা লোড হতে কিছু সময় লাগতে পারে)...', 'info', 10);
+            try {
+                const Tesseract = await ensureTesseract();
+                showStatus('ছবিটি OCR-এর জন্য পরিষ্কার ও কনট্রাস্ট বাড়ানো হচ্ছে...', 'info', 14);
+                const ocrReadyUrl = await preprocessImageForOcr(currentImageDataUrl);
+                const res = await Tesseract.recognize(ocrReadyUrl, 'ben+eng', {
+                    logger: (m) => {
+                        if (m && typeof m.progress === 'number') {
+                            const pct = 15 + Math.round(m.progress * 80);
+                            const label = m.status === 'recognizing text'
+                                ? `বাংলা ও ইংরেজি লেখা পড়া হচ্ছে... (${toBnDigits(Math.round(m.progress * 100))}%)`
+                                : 'OCR ভাষা ডাটা লোড হচ্ছে...';
+                            showStatus(label, 'info', pct);
+                        }
+                    }
+                });
+                const rawText = (res && res.data && res.data.text) ? res.data.text : '';
+                if (!rawText.trim()) {
+                    showStatus('ছবি থেকে কোনো স্পষ্ট লেখা পাওয়া যায়নি। ভালো আলোতে সোজা ছবি তুলে আবার চেষ্টা করুন।', 'warn');
+                    return false;
+                }
+                const parsed = parseFreeOcrText(rawText);
+                applyExtractedFields(parsed, 'ফ্রি সাধারণ OCR', rawText);
+                const foundAny = parsed.nameBn || parsed.nameEn || parsed.dob || parsed.nid;
+                showStatus(
+                    foundAny
+                        ? 'সাধারণ OCR সম্পন্ন হয়েছে। প্রয়োজনে তথ্য মিলিয়ে সংশোধন করে নিন।'
+                        : 'লেখা পড়া হয়েছে, তবে নাম বা জন্ম তারিখ স্বয়ংক্রিয়ভাবে আলাদা করা যায়নি। নিচের কাঁচা টেক্সট দেখে তথ্য বসিয়ে খুঁজুন।',
+                    foundAny ? 'success' : 'warn'
+                );
+                await searchCitizenMatches();
+                return true;
+            } catch (err) {
+                showStatus('সাধারণ OCR চালাতে সমস্যা হয়েছে। ইন্টারনেট সংযোগ পরীক্ষা করুন অথবা এআই ভিশন মোড ব্যবহার করুন।', 'error');
+                return false;
+            } finally {
+                isScanning = false;
+                setScanButtonsEnabled(Boolean(currentImageDataUrl));
+            }
+        }
+
+        async function runAiScan() {
+            if (!currentImageDataUrl) {
+                showStatus('প্রথমে একটি আইডি কার্ডের ছবি তুলুন বা আপলোড করুন।', 'warn');
+                return;
+            }
+            isScanning = true;
+            setScanButtonsEnabled(true);
+            showStatus('এআই ভিশন দিয়ে আইডি কার্ডের বাংলা ও ইংরেজি তথ্য পড়া হচ্ছে...', 'info', 45);
+            try {
+                const res = await fetch('/api/scan-nid', {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        imageBase64: currentImageDataUrl,
+                        mimeType: currentImageMime || 'image/jpeg'
+                    })
+                });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok) {
+                    const errMsg = data.error || 'এআই স্ক্যান ব্যর্থ হয়েছে।';
+                    showStatus(errMsg, 'error');
+                    if (data.missingKey) {
+                        const box = document.getElementById('scan-status-text');
+                        const switchBtn = document.createElement('button');
+                        switchBtn.type = 'button';
+                        switchBtn.className = 'btn-secondary';
+                        switchBtn.style.marginTop = '0.6rem';
+                        switchBtn.style.fontSize = '0.82rem';
+                        switchBtn.style.padding = '0.4rem 0.75rem';
+                        switchBtn.textContent = 'ফ্রি স্ক্যান মোডে ফিরে যান';
+                        switchBtn.onclick = () => setScanMode('free');
+                        box.appendChild(document.createElement('br'));
+                        box.appendChild(switchBtn);
+                    }
+                    return;
+                }
+                const ext = data.extracted || {};
+                const sideLabel = ext.cardSide === 'front' ? 'সামনের অংশ' : (ext.cardSide === 'back' ? 'পেছনের অংশ' : '');
+                const label = sideLabel ? `এআই ভিশন OCR (${sideLabel})` : 'এআই ভিশন OCR';
+                applyExtractedFields(ext, label, '');
+                if (ext.notes) {
+                    showStatus(`এআই স্ক্যান সম্পন্ন হয়েছে। নোট: ${ext.notes}`, 'warn');
+                } else {
+                    showStatus('এআই ভিশন স্ক্যান সফলভাবে সম্পন্ন হয়েছে!', 'success');
+                }
+                await searchCitizenMatches();
+            } catch (err) {
+                showStatus('সার্ভারের সাথে সংযোগ ব্যর্থ হয়েছে। অনুগ্রহ করে আবার চেষ্টা করুন।', 'error');
+            } finally {
+                isScanning = false;
+                setScanButtonsEnabled(Boolean(currentImageDataUrl));
+            }
+        }
+
+        async function runSelectedScan() {
+            if (!currentImageDataUrl) {
+                showStatus('প্রথমে একটি আইডি কার্ডের ছবি তুলুন বা আপলোড করুন।', 'warn');
+                return;
+            }
+            if (currentMode === 'ai') {
+                await runAiScan();
+            } else {
+                const ok = await runFreeBarcodeScan(true);
+                if (!ok) {
+                    await runFreeOcrScan();
+                }
+            }
+        }
+
+        function clearScanWorkspace() {
+            stopCamera();
+            currentImageDataUrl = '';
+            const img = document.getElementById('preview-image');
+            img.src = '';
+            img.classList.add('hidden');
+            document.getElementById('stage-placeholder').classList.remove('hidden');
+            document.getElementById('nid-file-input').value = '';
+            ['ext-name-bn', 'ext-name-en', 'ext-dob', 'ext-nid', 'ext-father', 'ext-mother', 'ext-address'].forEach((id) => {
+                document.getElementById(id).value = '';
+            });
+            document.getElementById('extract-source-badge').classList.add('hidden');
+            document.getElementById('raw-text-details').classList.add('hidden');
+            document.getElementById('raw-text-content').textContent = '';
+            document.getElementById('match-count-label').classList.add('hidden');
+            document.getElementById('match-results-container').innerHTML =
+                '<div class="match-empty">আইডি কার্ড স্ক্যান করুন অথবা উপরের ঘরে নাম / জন্ম তারিখ / এনআইডি লিখে <strong>"তথ্য দিয়ে নাগরিক খুঁজুন"</strong> বাটনে ক্লিক করুন।</div>';
+            hideStatus();
+            setScanButtonsEnabled(false);
+        }
+
+        async function refreshCitizensCache(showToastMsg = false) {
+            try {
+                const res = await fetch('/api/citizens', { credentials: 'same-origin', cache: 'no-store' });
+                if (!res.ok) throw new Error('FETCH_FAILED');
+                const list = await res.json();
+                citizensCache = Array.isArray(list) ? list : [];
+                if (showToastMsg && window.UnionUI && window.UnionUI.showToast) {
+                    window.UnionUI.showToast(`তালিকা আপডেট হয়েছে (মোট ${toBnDigits(citizensCache.length)} জন)।`);
+                } else if (showToastMsg) {
+                    showStatus(`নাগরিক তালিকা রিফ্রেশ হয়েছে (মোট ${toBnDigits(citizensCache.length)} জন)।`, 'success');
+                }
+                return citizensCache;
+            } catch (err) {
+                showStatus('নাগরিকের তালিকা লোড করা যায়নি। অনুগ্রহ করে আবার চেষ্টা করুন।', 'error');
+                return [];
+            }
+        }
+
+        function computeTokenOverlapScore(qTokens, targetStr) {
+            if (!qTokens.length || !targetStr) return 0;
+            const tNorm = normalizeName(targetStr);
+            if (!tNorm) return 0;
+            const tTokens = tNorm.split(' ').filter((t) => t.length >= 2);
+            let hits = 0;
+            for (const qt of qTokens) {
+                if (tNorm.includes(qt) || tTokens.some((tt) => tt.includes(qt) || (qt.length >= 4 && tt.length >= 4 && qt.slice(0, 4) === tt.slice(0, 4)))) {
+                    hits++;
+                }
+            }
+            return hits / qTokens.length;
+        }
+
+        async function searchCitizenMatches() {
+            const nameBn = document.getElementById('ext-name-bn').value.trim();
+            const nameEn = document.getElementById('ext-name-en').value.trim();
+            const rawDob = document.getElementById('ext-dob').value.trim();
+            const nid = toAsciiDigits(document.getElementById('ext-nid').value).replace(/\D/g, '');
+            const father = document.getElementById('ext-father').value.trim();
+            const mother = document.getElementById('ext-mother').value.trim();
+            const dobIso = normalizeDateToIso(rawDob);
+
+            const container = document.getElementById('match-results-container');
+            const countBadge = document.getElementById('match-count-label');
+
+            if (!nameBn && !nameEn && !dobIso && !nid && !father && !mother) {
+                countBadge.classList.add('hidden');
+                container.innerHTML = '<div class="match-empty">খোঁজার জন্য অন্তত নাম, জন্ম তারিখ অথবা এনআইডি নম্বর প্রদান করুন।</div>';
+                return;
+            }
+
+            if (!Array.isArray(citizensCache)) {
+                container.innerHTML = '<div class="match-empty">ডাটাবেস থেকে নাগরিকের তালিকা লোড হচ্ছে...</div>';
+                await refreshCitizensCache(false);
+            }
+            if (!Array.isArray(citizensCache) || citizensCache.length === 0) {
+                countBadge.classList.add('hidden');
+                container.innerHTML = '<div class="match-empty">ডাটাবেসে এখনো কোনো নাগরিকের তথ্য পাওয়া যায়নি।</div>';
+                return;
+            }
+
+            const qBnNorm = normalizeName(nameBn);
+            const qEnNorm = normalizeName(nameEn);
+            const qBnTokens = nameTokens(nameBn);
+            const qEnTokens = nameTokens(nameEn);
+            const qFatherTokens = nameTokens(father);
+            const qMotherTokens = nameTokens(mother);
+
+            const scored = [];
+            for (const c of citizensCache) {
+                let score = 0;
+                const reasons = [];
+
+                const cNid = toAsciiDigits(c.nid).replace(/\D/g, '');
+                const cSmartNid = toAsciiDigits(c.smartNid).replace(/\D/g, '');
+                const cVoter = toAsciiDigits(c.voterNo).replace(/\D/g, '');
+                const cDob = normalizeDateToIso(c.dob);
+
+                // Exact ID match (10/13/17 digits or last 10 digits for smart/old match)
+                if (nid && nid.length >= 8) {
+                    const idExact = (cNid && cNid === nid) || (cSmartNid && cSmartNid === nid) || (cVoter && cVoter === nid);
+                    const idSuffix = (nid.length >= 10 && (
+                        (cNid && cNid.endsWith(nid)) || (cSmartNid && cSmartNid.endsWith(nid))
+                    ));
+                    if (idExact) {
+                        score = Math.max(score, 100);
+                        reasons.push('এনআইডি/ভোটার নম্বর মিলেছে');
+                    } else if (idSuffix) {
+                        score = Math.max(score, 96);
+                        reasons.push('এনআইডি আংশিক-সম্পূর্ণ মিলেছে');
+                    }
+                }
+
+                // Exact DOB match
+                const dobExact = Boolean(dobIso && cDob && dobIso === cDob);
+                if (dobExact) {
+                    score += 40;
+                    reasons.push('জন্ম তারিখ মিলেছে');
+                }
+
+                // Name match (Bangla or English)
+                const cBnNorm = normalizeName(c.nameBn);
+                const cEnNorm = normalizeName(c.nameEn);
+                const exactBn = Boolean(qBnNorm && cBnNorm && qBnNorm === cBnNorm);
+                const exactEn = Boolean(qEnNorm && cEnNorm && qEnNorm === cEnNorm);
+                const bnOverlap = Math.max(
+                    computeTokenOverlapScore(qBnTokens, c.nameBn),
+                    computeTokenOverlapScore(qBnTokens, c.fatherName) * 0.25
+                );
+                const enOverlap = computeTokenOverlapScore(qEnTokens, c.nameEn);
+                const bestOverlap = Math.max(bnOverlap, enOverlap);
+
+                if (exactBn || exactEn) {
+                    score += 55;
+                    reasons.push('নাম সম্পূর্ণ মিলেছে');
+                } else if (bestOverlap >= 0.75) {
+                    score += 42;
+                    reasons.push('নাম প্রায় মিলেছে');
+                } else if (bestOverlap >= 0.45) {
+                    score += 26;
+                    reasons.push('নামের অংশ মিলেছে');
+                }
+
+                // Father & Mother bonus
+                const fOverlap = computeTokenOverlapScore(qFatherTokens, c.fatherName);
+                const mOverlap = computeTokenOverlapScore(qMotherTokens, c.motherName);
+                if (fOverlap >= 0.6) {
+                    score += 14;
+                    reasons.push('পিতার নাম মিলেছে');
+                }
+                if (mOverlap >= 0.6) {
+                    score += 12;
+                    reasons.push('মাতার নাম মিলেছে');
+                }
+
+                const finalScore = Math.min(100, Math.round(score));
+                if (finalScore >= 40) {
+                    scored.push({ citizen: c, score: finalScore, reasons });
+                }
+            }
+
+            scored.sort((a, b) => b.score - a.score);
+            const top = scored.slice(0, 10);
+
+            if (top.length === 0) {
+                countBadge.textContent = '০ জন পাওয়া গেছে';
+                countBadge.classList.remove('hidden');
+                container.innerHTML = `
+                    <div class="match-empty">
+                        <p style="margin:0 0 0.75rem;">এই তথ্যের সাথে মিলে যায় এমন কোনো নাগরিক তালিকায় পাওয়া যায়নি।</p>
+                        <a href="/citizens" class="btn-secondary btn-small">ভোটার তালিকায় গিয়ে দেখুন</a>
+                    </div>
+                `;
+                return;
+            }
+
+            countBadge.textContent = `${toBnDigits(top.length)} জন মিলেছে`;
+            countBadge.classList.remove('hidden');
+
+            container.innerHTML = `<div class="match-list">${top.map(({ citizen: c, score, reasons }) => {
+                const isHigh = score >= 80;
+                const displayName = c.nameBn || c.nameEn || 'নাম উল্লেখ নেই';
+                const profileHref = `/profile?id=${encodeURIComponent(c.id || '')}`;
+                return `
+                    <article class="match-card">
+                        <div class="match-card-top">
+                            <div>
+                                <div class="match-name">${escHtml(displayName)}</div>
+                                ${c.nameEn && c.nameBn ? `<div class="match-name-en">${escHtml(c.nameEn)}</div>` : ''}
+                            </div>
+                            <span class="match-score-badge ${isHigh ? '' : 'score-mid'}">${toBnDigits(score)}% মিল</span>
+                        </div>
+                        <div class="match-meta-grid">
+                            <span>পিতা: <strong>${escHtml(c.fatherName || '—')}</strong></span>
+                            <span>মাতা: <strong>${escHtml(c.motherName || '—')}</strong></span>
+                            <span>জন্ম তারিখ: <strong>${escHtml(c.dob || '—')}</strong></span>
+                            <span>ভোটার নং: <strong>${escHtml(c.voterNo || '—')}</strong></span>
+                            <span>সিরিয়াল: <strong>${escHtml(c.serialNo || '—')}</strong></span>
+                            <span>ওয়ার্ড: <strong>${escHtml(c.ward || '—')}</strong></span>
+                        </div>
+                        <div class="match-card-footer">
+                            <span>${escHtml(reasons.join(' • ') || 'আংশিক মিল')}${c.voterAreaName ? ` | ${escHtml(c.voterAreaName)}` : ''}</span>
+                            <a href="${escHtml(profileHref)}" class="btn-primary btn-small">প্রোফাইল দেখুন</a>
+                        </div>
+                    </article>
+                `;
+            }).join('')}</div>`;
+        }
+
+        async function logoutAdmin() {
+            stopCamera();
+            if (window.UnionUI) window.UnionUI.clearAuth();
+            try {
+                await fetch('/api/logout', { method: 'POST', credentials: 'same-origin' });
+            } catch (e) {}
+            window.location.href = '/login';
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            const theme = localStorage.getItem('theme') || 'light';
+            document.documentElement.setAttribute('data-theme', theme);
+            if (window.UnionUI) {
+                window.UnionUI.updateThemeControls(theme);
+                window.UnionUI.syncUserBadges();
+            }
+
+            const fileInput = document.getElementById('nid-file-input');
+            fileInput.addEventListener('change', (e) => {
+                const file = e.target.files && e.target.files[0];
+                if (file) handleFileObject(file);
+            });
+
+            const dropZone = document.getElementById('scan-drop-zone');
+            dropZone.addEventListener('dragover', (e) => {
+                e.preventDefault();
+                dropZone.classList.add('dragover');
+            });
+            dropZone.addEventListener('dragleave', () => {
+                dropZone.classList.remove('dragover');
+            });
+            dropZone.addEventListener('drop', (e) => {
+                e.preventDefault();
+                dropZone.classList.remove('dragover');
+                const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+                if (file) handleFileObject(file);
+            });
+
+            const liveChk = document.getElementById('chk-live-barcode');
+            liveChk.addEventListener('change', () => {
+                if (liveChk.checked && cameraStream && currentMode === 'free') startLiveBarcodeLoop();
+                else stopLiveBarcodeLoop();
+            });
+
+            setScanMode('free');
+            window.addEventListener('pagehide', stopCamera);
+            window.addEventListener('beforeunload', stopCamera);
+        });
+    </script>
+</body>
+</html>
