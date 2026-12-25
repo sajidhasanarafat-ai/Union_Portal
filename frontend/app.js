@@ -1375,7 +1375,6 @@ function handleVoterSearch(e) {
     const wardEl = document.getElementById("voter-search-ward");
     const genderEl = document.getElementById("voter-search-gender");
     const nameInput = document.getElementById("voter-search-name");
-    const dobInput = document.getElementById("voter-search-dob");
     const wrap = document.getElementById("voter-search-results-wrap");
     const countEl = document.getElementById("voter-search-count");
     const grid = document.getElementById("voter-search-results");
@@ -1389,7 +1388,6 @@ function handleVoterSearch(e) {
     const normQ = normalizeSearchName(rawNameVal);
     const coreQ = stripHonorifics(rawNameVal);
     const qTokens = (coreQ || normQ).split(/\s+/).filter(Boolean);
-    const queryDob = dobInput ? dobInput.value.trim() : "";
 
     // Keep ward & gender synced & persisted on every change/search
     state.searchPrefs.ward = queryWard;
@@ -1397,7 +1395,7 @@ function handleVoterSearch(e) {
     savePersistentSearchPrefs();
     renderVoterAreaCards();
 
-    if (!rawQ && !queryDob && !queryWard && !queryGender) {
+    if (!rawQ && !queryWard && !queryGender) {
         wrap.style.display = "none";
         return;
     }
@@ -1406,7 +1404,6 @@ function handleVoterSearch(e) {
     for (const c of state.citizens) {
         if (queryWard && normDigits(c.ward) !== normDigits(queryWard)) continue;
         if (queryGender && (c.gender || "").trim() !== queryGender) continue;
-        if (queryDob && (c.dob || "").trim() !== queryDob) continue;
 
         const score = rawQ ? scoreNameMatch(c, rawQ, normQ, coreQ, qTokens) : 0;
         if (score < 0) continue;
@@ -1443,7 +1440,7 @@ function handleVoterSearch(e) {
         grid.innerHTML = `
             <div class="no-data-state" style="grid-column: 1 / -1; padding: 1.75rem;">
                 <h3>কোনো মিল পাওয়া যায়নি</h3>
-                <p>সঠিক নাম অথবা জন্ম তারিখ দিয়ে আবার চেষ্টা করুন।</p>
+                <p>সঠিক নাম অথবা ওয়ার্ড/লিঙ্গ নির্বাচন করে আবার চেষ্টা করুন।</p>
             </div>
         `;
         return;
@@ -1507,12 +1504,10 @@ function handleVoterSearch(e) {
 }
 
 function resetVoterSearch() {
-    // Only reset Name & DOB — keep selected Ward and Gender persisted!
+    // Only reset Name — keep selected Ward and Gender persisted!
     const nameInput = document.getElementById("voter-search-name");
-    const dobInput = document.getElementById("voter-search-dob");
     const wrap = document.getElementById("voter-search-results-wrap");
     if (nameInput) nameInput.value = "";
-    if (dobInput) dobInput.value = "";
     if (wrap) wrap.style.display = "none";
     if (nameInput) nameInput.focus();
 }
@@ -1538,16 +1533,6 @@ function setupEventListeners() {
     const nameSearchEl = document.getElementById("voter-search-name");
     if (nameSearchEl) {
         nameSearchEl.addEventListener("input", () => {
-            handleVoterSearch();
-        });
-    }
-
-    const dobSearchEl = document.getElementById("voter-search-dob");
-    if (dobSearchEl) {
-        dobSearchEl.addEventListener("input", () => {
-            handleVoterSearch();
-        });
-        dobSearchEl.addEventListener("change", () => {
             handleVoterSearch();
         });
     }

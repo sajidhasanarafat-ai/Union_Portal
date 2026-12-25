@@ -6,7 +6,7 @@
     <title>ভোটার এলাকা ও নাগরিক তালিকা | ইউনিয়ন পোর্টাল</title>
     <link rel="icon" type="image/png" href="/logo.png">
     <link rel="stylesheet" href="/tailwind.css">
-    <link rel="stylesheet" href="/style.css">
+    <link rel="stylesheet" href="/style.css?v=20261225c">
     <script src="/ui.js" defer></script>
     <script src="/app.js" defer></script>
 </head>
@@ -147,7 +147,7 @@
             <div class="page-intro-bar">
                 <div>
                     <h1>ভোটার এলাকা ও নাগরিক তালিকা</h1>
-                    <p>নাম ও জন্ম তারিখ দিয়ে ভোটার খুঁজুন অথবা এলাকা কার্ডে ক্লিক করে টেবিল ও গ্রিড ভিউ দেখুন।</p>
+                    <p>ওয়ার্ড, লিঙ্গ ও নাম দিয়ে ভোটার খুঁজুন অথবা এলাকা কার্ডে ক্লিক করে টেবিল ও গ্রিড ভিউ দেখুন।</p>
                 </div>
                 <button type="button" class="btn-primary" onclick="openAddModal()">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:17px;height:17px;"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
@@ -167,7 +167,7 @@
                 </div>
             </div>
 
-            <!-- Dedicated Live Voter Search (Persisted Ward & Gender + Name + DOB) -->
+            <!-- Dedicated Live Voter Search (100% width standalone card: Ward, Gender, Name) -->
             <section class="voter-search-panel voter-search-panel-compact">
                 <div class="voter-search-header voter-search-header-centered">
                     <h3>ভোটার অনুসন্ধান</h3>
@@ -203,10 +203,6 @@
                     <div class="form-group">
                         <label class="form-label" for="voter-search-name">ভোটারের নাম</label>
                         <input type="text" id="voter-search-name" class="form-control" autocomplete="off" placeholder="নাম লিখুন (যেমন: মোঃ আব্দুর রহমান)">
-                    </div>
-                    <div class="form-group">
-                        <label class="form-label" for="voter-search-dob">জন্ম তারিখ</label>
-                        <input type="date" id="voter-search-dob" class="form-control">
                     </div>
                 </form>
                 <div class="voter-search-results-wrap" id="voter-search-results-wrap" style="display: none;">

@@ -3710,11 +3710,13 @@ body.modal-open {
     display: flex;
     flex-direction: column;
     gap: 0.45rem;
+    width: 100%;
 }
 
 .voter-search-compact .form-group {
     gap: 0.16rem;
     margin: 0;
+    width: 100%;
 }
 
 .voter-search-compact .form-label {
@@ -3730,20 +3732,23 @@ body.modal-open {
     font-size: 0.88rem;
     line-height: 1.25;
     border-radius: var(--radius-sm);
+    width: 100%;
 }
 
 .voter-search-row-half {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 0.55rem;
+    width: 100%;
 }
 
 @media (min-width: 768px) {
     .voter-search-compact {
         display: grid;
-        grid-template-columns: minmax(0, 0.85fr) minmax(0, 0.8fr) minmax(0, 1.45fr) minmax(0, 1.05fr);
+        grid-template-columns: minmax(0, 0.9fr) minmax(0, 0.85fr) minmax(0, 1.8fr);
         gap: 0.65rem;
         align-items: end;
+        width: 100%;
     }
     .voter-search-compact .form-group {
         min-width: 0;
@@ -3776,6 +3781,56 @@ body.modal-open {
     padding-top: 0.7rem;
     border-top: 1px solid var(--divider-color);
     margin-top: auto;
+}
+
+/* Shared standalone search results wrapper across /voters, /citizens, /dashboard */
+.voter-results-standalone {
+    margin-top: 0;
+    padding-top: 0;
+    border-top: none;
+}
+
+.voter-results-standalone .search-results-meta {
+    margin-bottom: 0.4rem;
+    font-size: 0.82rem;
+    padding: 0 0.1rem;
+}
+
+.voter-results-standalone .search-results-grid {
+    gap: 0.65rem;
+}
+
+.voter-results-standalone .search-result-area-card {
+    background-color: var(--card-bg);
+    padding: 0.85rem 0.95rem;
+    gap: 0.55rem;
+}
+
+.voter-results-standalone .result-area-top {
+    padding-bottom: 0.45rem;
+    gap: 0.5rem;
+}
+
+.voter-results-standalone .result-highlight-nums {
+    grid-template-columns: 0.9fr 1.5fr;
+    gap: 0.45rem;
+}
+
+.voter-results-standalone .highlight-num-box {
+    padding: 0.38rem 0.55rem;
+}
+
+.voter-results-standalone .highlight-num-label {
+    font-size: 0.7rem;
+}
+
+.voter-results-standalone .highlight-num-value {
+    font-size: 0.92rem;
+}
+
+.voter-results-standalone .voter-card-fields {
+    gap: 0.2rem;
+    font-size: 0.8rem;
 }
 
 @media (max-width: 1200px) {
