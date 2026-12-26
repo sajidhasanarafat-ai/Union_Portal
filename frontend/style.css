@@ -3869,8 +3869,10 @@ body.modal-open {
 }
 
 /* Desktop/Mobile Topbar Logo visibility */
-.topbar-mobile-logo {
-    display: none;
+@media (min-width: 901px) {
+    .topbar-mobile-logo {
+        display: none;
+    }
 }
 
 /* Sidebar Theme Segmented Toggle (লাইট / ডার্ক) */

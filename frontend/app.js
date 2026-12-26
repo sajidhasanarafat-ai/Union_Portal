@@ -1454,32 +1454,33 @@ function handleVoterSearch(e) {
         const gClass = formatGenderBadgeClass(gender);
         const areaKey = getCitizenAreaKey(c);
 
+        const areaLabel = areaCode && areaCode !== "—"
+            ? `এলাকা: ${escapeHtml(areaName)} (${escapeHtml(toBanglaNums(areaCode))})`
+            : `এলাকা: ${escapeHtml(areaName)}`;
+
         const card = document.createElement("div");
         card.className = "search-result-area-card";
         card.innerHTML = `
             <div class="result-area-top">
                 <div>
-                    <div class="result-area-title">${escapeHtml(areaName)}</div>
-                    <div class="result-area-sub">ভোটার এলাকা কোড: <strong class="tabular-nums">${escapeHtml(areaCode)}</strong> • ওয়ার্ড নং: <strong>${escapeHtml(ward)}</strong></div>
+                    <div class="result-area-title">${escapeHtml(c.nameBn || "—")}</div>
+                    <div class="result-area-sub">${areaLabel}</div>
                 </div>
                 <span class="area-card-gender ${gClass}">${escapeHtml(gender)}</span>
             </div>
             <div class="result-highlight-nums">
                 <div class="highlight-num-box">
-                    <span class="highlight-num-label">ক্রমিক নং (Serial)</span>
-                    <span class="highlight-num-value">${escapeHtml(c.serialNo || "—")}</span>
+                    <span class="highlight-num-label">ক্রমিক নং</span>
+                    <span class="highlight-num-value tabular-nums">${escapeHtml(c.serialNo || "—")}</span>
                 </div>
                 <div class="highlight-num-box">
-                    <span class="highlight-num-label">ভোটার নম্বর (Voter No)</span>
-                    <span class="highlight-num-value">${escapeHtml(c.voterNo || "—")}</span>
+                    <span class="highlight-num-label">ভোটার নম্বর</span>
+                    <span class="highlight-num-value tabular-nums">${escapeHtml(c.voterNo || "—")}</span>
                 </div>
             </div>
             <div class="voter-card-fields">
-                <div>নাম: <strong>${escapeHtml(c.nameBn || "—")}</strong></div>
-                <div>পিতার নাম: <strong>${escapeHtml(c.fatherName || "—")}</strong></div>
-                <div>মাতার নাম: <strong>${escapeHtml(c.motherName || "—")}</strong></div>
-                <div>জন্ম তারিখ: <strong class="tabular-nums">${escapeHtml(c.dob || "—")}</strong> • পেশা: <strong>${escapeHtml(c.occupation || "—")}</strong></div>
-                <div>ঠিকানা: <strong>${escapeHtml(formatDisplayAddress(c))}</strong></div>
+                <div><strong>পিতা:</strong> ${escapeHtml(c.fatherName || "—")} • <strong>মাতা:</strong> ${escapeHtml(c.motherName || "—")}</div>
+                <div><strong>জন্ম তারিখ:</strong> <span class="tabular-nums">${escapeHtml(c.dob || "—")}</span> • <strong>ওয়ার্ড:</strong> ${escapeHtml(ward)}</div>
             </div>
         `;
 
