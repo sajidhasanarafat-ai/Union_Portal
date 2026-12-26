@@ -543,6 +543,7 @@ async function purgePublicCaches(origin) {
         const cache = caches.default;
         await Promise.all([
             cache.delete(new Request(`${origin}/api/stats`)),
+            cache.delete(new Request(`${origin}/api/public/voter-areas`)),
             cache.delete(new Request(`${origin}/api/public/voters`))
         ]);
     } catch {
@@ -707,40 +708,34 @@ export default {
             }
         }
 
-        if (normalizedPath === '/api/public/voters' && method === 'GET') {
-            const cacheKey = new Request(`${url.origin}/api/public/voters`);
+        if (normalizedPath === '/api/public/voter-areas' && method === 'GET') {
+            const cacheKey = new Request(`${url.origin}/api/public/voter-areas`);
             const cache = caches.default;
             const cached = await cache.match(cacheKey);
             if (cached) return cached;
             try {
                 const sql = getSql(env);
                 const rows = await sql`
-                    SELECT id, serial_no, voter_no, voter_area_code, voter_area_name,
-                           ward, gender, name_bn, name_en, father_name, mother_name,
-                           occupation, dob, address, village
+                    SELECT
+                        COALESCE(NULLIF(TRIM(voter_area_code), ''), '—') AS code,
+                        COALESCE(NULLIF(TRIM(voter_area_name), ''), NULLIF(TRIM(village), ''), 'অনির্ধারিত এলাকা') AS name,
+                        COALESCE(NULLIF(TRIM(gender), ''), 'সাধারণ') AS gender,
+                        COALESCE(TRIM(ward), '') AS ward,
+                        COUNT(*)::int AS count
                     FROM citizens
                     WHERE is_active = TRUE AND approved = TRUE
-                    ORDER BY created_at DESC, id ASC
+                    GROUP BY 1, 2, 3, 4
+                    ORDER BY 2 ASC, 4 ASC, 3 ASC
                 `;
-                const publicList = rows.map((r) => ({
-                    id: r.id || '',
-                    serialNo: r.serial_no || '',
-                    voterNo: r.voter_no || '',
-                    voterAreaCode: r.voter_area_code || '',
-                    voterAreaName: r.voter_area_name || '',
+                const areas = rows.map((r) => ({
+                    code: r.code || '—',
+                    name: r.name || 'অনির্ধারিত এলাকা',
+                    gender: r.gender || 'সাধারণ',
                     ward: r.ward || '',
-                    gender: r.gender || '',
-                    nameBn: r.name_bn || '',
-                    nameEn: r.name_en || '',
-                    fatherName: r.father_name || '',
-                    motherName: r.mother_name || '',
-                    occupation: r.occupation || '',
-                    dob: formatDateOutput(r.dob),
-                    address: r.address || '',
-                    village: r.village || '',
-                    approved: true
+                    count: Number(r.count) || 0
                 }));
-                const resp = jsonResponse(request, publicList, 200, {
+                const totalVoters = areas.reduce((sum, a) => sum + a.count, 0);
+                const resp = jsonResponse(request, { totalVoters, areas }, 200, {
                     'Cache-Control': 'public, max-age=60, s-maxage=300'
                 });
                 ctx.waitUntil(cache.put(cacheKey, resp.clone()));
@@ -748,6 +743,157 @@ export default {
             } catch (err) {
                 return errorResponse(request, err);
             }
+        }
+
+        if (normalizedPath === '/api/public/voters/search' && method === 'GET') {
+            try {
+                const PUBLIC_SEARCH_MAX_RESULTS = 20;
+                const PUBLIC_SEARCH_CANDIDATE_CAP = 120;
+                const bnToEn = (s) => String(s || '').replace(/[০-৯]/g, (c) => ({ '০': '0', '১': '1', '২': '2', '৩': '3', '৪': '4', '৫': '5', '৬': '6', '৭': '7', '৮': '8', '৯': '9' }[c] || c));
+                const enToBn = (s) => String(s || '').replace(/\d/g, (ch) => ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'][ch]);
+                const normalizeName = (s) => String(s || '').toLowerCase().replace(/[\u200B-\u200D\uFEFF]/g, '').replace(/[.:ঃ,।'"`\-]/g, ' ').replace(/\s+/g, ' ').trim();
+                const stripHon = (s) => normalizeName(s).replace(/^(মোছা|মো|মুহাম্মদ|মুহাম্মাদ|মোহাম্মদ|মোহাম্মাদ|md|mst|mohammad|muhammad)\s+/g, '').trim();
+                const escLike = (s) => String(s || '').replace(/[\\%_]/g, '\\$&');
+
+                const name = String(url.searchParams.get('name') || '').trim();
+                const rawQ = name.toLowerCase();
+                const normQ = normalizeName(name);
+                const coreQ = stripHon(name);
+                if (normQ.replace(/\s+/g, '').length < 2) {
+                    return jsonResponse(request, { items: [], limited: false, minLength: 2 }, 200, { 'Cache-Control': 'no-store' });
+                }
+
+                const wardRaw = String(url.searchParams.get('ward') || '').trim();
+                const wardEn = wardRaw ? bnToEn(wardRaw) : '';
+                const wardBn = wardEn ? enToBn(wardEn) : '';
+                const genderClean = String(url.searchParams.get('gender') || '').trim();
+                const qTokens = (coreQ || normQ).split(/\s+/).filter((t) => t.length >= 2).slice(0, 4);
+                const primaryTokens = qTokens.length > 0 ? qTokens : [normQ];
+                const longestToken = primaryTokens.reduce((a, b) => (b.length > a.length ? b : a), primaryTokens[0]);
+
+                const params = [];
+                const baseClauses = ['is_active = TRUE', 'approved = TRUE'];
+                if (wardEn) {
+                    params.push(wardEn, wardBn);
+                    baseClauses.push(`(TRIM(COALESCE(ward, '')) = $${params.length - 1} OR TRIM(COALESCE(ward, '')) = $${params.length})`);
+                }
+                if (genderClean) {
+                    params.push(genderClean);
+                    baseClauses.push(`TRIM(COALESCE(gender, '')) = $${params.length}`);
+                }
+
+                const sql = getSql(env);
+                const fetchCandidates = async (tokenList, useOr = false) => {
+                    const localParams = params.slice();
+                    const clauses = baseClauses.slice();
+                    const matchParts = tokenList.map((tok) => {
+                        localParams.push(`%${escLike(tok)}%`);
+                        const idx = localParams.length;
+                        return `(COALESCE(name_bn, '') ILIKE $${idx} ESCAPE '\\' OR COALESCE(name_en, '') ILIKE $${idx} ESCAPE '\\')`;
+                    });
+                    clauses.push(`(${matchParts.join(useOr ? ' OR ' : ' AND ')})`);
+                    localParams.push(PUBLIC_SEARCH_CANDIDATE_CAP);
+                    const query = `
+                        SELECT serial_no, voter_no, voter_area_code, voter_area_name,
+                               ward, gender, name_bn, name_en, father_name, mother_name,
+                               dob, village
+                        FROM citizens
+                        WHERE ${clauses.join(' AND ')}
+                        LIMIT $${localParams.length}
+                    `;
+                    return sql.query(query, localParams);
+                };
+
+                const rowMap = new Map();
+                const addRows = (rows) => {
+                    for (const r of rows || []) {
+                        const key = `${r.serial_no || ''}|${r.voter_no || ''}|${r.name_bn || ''}|${r.voter_area_code || ''}`;
+                        if (!rowMap.has(key)) {
+                            rowMap.set(key, {
+                                serialNo: r.serial_no || '',
+                                voterNo: r.voter_no || '',
+                                voterAreaCode: r.voter_area_code || '',
+                                voterAreaName: r.voter_area_name || '',
+                                ward: r.ward || '',
+                                gender: r.gender || '',
+                                nameBn: r.name_bn || '',
+                                nameEn: r.name_en || '',
+                                fatherName: r.father_name || '',
+                                motherName: r.mother_name || '',
+                                dob: formatDateOutput(r.dob),
+                                village: r.village || ''
+                            });
+                        }
+                    }
+                };
+
+                const strictRows = await fetchCandidates(primaryTokens, false);
+                addRows(strictRows);
+
+                let broadened = false;
+                if (rowMap.size < PUBLIC_SEARCH_MAX_RESULTS && primaryTokens.length > 1) {
+                    const looseRows = await fetchCandidates(primaryTokens, true);
+                    if ((looseRows || []).length > 0) broadened = true;
+                    addRows(looseRows);
+                } else if (rowMap.size < 5 && longestToken && longestToken !== primaryTokens[0]) {
+                    const fallbackRows = await fetchCandidates([longestToken], false);
+                    if ((fallbackRows || []).length > 0) broadened = true;
+                    addRows(fallbackRows);
+                }
+
+                const ranked = [];
+                for (const c of rowMap.values()) {
+                    const rawBn = String(c.nameBn || '').trim().toLowerCase();
+                    const rawEn = String(c.nameEn || '').trim().toLowerCase();
+                    const normBn = normalizeName(c.nameBn);
+                    const normEn = normalizeName(c.nameEn);
+                    const coreBn = stripHon(c.nameBn);
+                    const coreEn = stripHon(c.nameEn);
+                    const combined = `${normBn} ${normEn}`.trim();
+                    const words = combined ? combined.split(/\s+/) : [];
+                    let score = -1;
+                    if (rawBn === rawQ || rawEn === rawQ || normBn === normQ || normEn === normQ || (coreQ && (coreBn === coreQ || coreEn === coreQ))) score = 0;
+                    else if (rawBn.startsWith(rawQ) || rawEn.startsWith(rawQ) || normBn.startsWith(normQ) || normEn.startsWith(normQ) || (coreQ && (coreBn.startsWith(coreQ) || coreEn.startsWith(coreQ)))) score = 1;
+                    else if (words.some((w) => w.startsWith(normQ) || (coreQ && w.startsWith(coreQ)))) score = 2;
+                    else if (rawBn.includes(rawQ) || rawEn.includes(rawQ) || combined.includes(normQ) || (coreQ && (coreBn.includes(coreQ) || coreEn.includes(coreQ)))) score = 3;
+                    else if (qTokens.length > 0 && qTokens.every((t) => combined.includes(t))) score = 4;
+                    else if (qTokens.length > 1) {
+                        const matched = qTokens.filter((t) => combined.includes(t)).length;
+                        if (matched > 0) score = 5 + (qTokens.length - matched);
+                    }
+                    if (score >= 0) ranked.push({ c, score });
+                }
+
+                ranked.sort((a, b) => {
+                    if (a.score !== b.score) return a.score - b.score;
+                    const aLen = String(a.c.nameBn || a.c.nameEn || '').length;
+                    const bLen = String(b.c.nameBn || b.c.nameEn || '').length;
+                    if (aLen !== bLen) return aLen - bLen;
+                    const aSer = parseInt(bnToEn(a.c.serialNo), 10);
+                    const bSer = parseInt(bnToEn(b.c.serialNo), 10);
+                    if (!Number.isNaN(aSer) && !Number.isNaN(bSer) && aSer !== bSer) return aSer - bSer;
+                    return String(a.c.nameBn || '').localeCompare(String(b.c.nameBn || ''), 'bn');
+                });
+
+                const limited = ranked.length > PUBLIC_SEARCH_MAX_RESULTS || strictRows.length >= PUBLIC_SEARCH_CANDIDATE_CAP || (broadened && ranked.length >= PUBLIC_SEARCH_MAX_RESULTS);
+                return jsonResponse(
+                    request,
+                    { items: ranked.slice(0, PUBLIC_SEARCH_MAX_RESULTS).map((r) => r.c), limited, minLength: 2 },
+                    200,
+                    { 'Cache-Control': 'no-store' }
+                );
+            } catch (err) {
+                return errorResponse(request, err);
+            }
+        }
+
+        if (normalizedPath === '/api/public/voters' && method === 'GET') {
+            return jsonResponse(
+                request,
+                { error: 'পূর্ণাঙ্গ ভোটার তালিকা সর্বসাধারণের জন্য বন্ধ রয়েছে। নাম দিয়ে অনুসন্ধান করুন।' },
+                403,
+                { 'Cache-Control': 'no-store' }
+            );
         }
 
         // Session info

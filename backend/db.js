@@ -587,6 +587,211 @@ async function getPublicVoters() {
     }));
 }
 
+const PUBLIC_SEARCH_MAX_RESULTS = 20;
+const PUBLIC_SEARCH_CANDIDATE_CAP = 120;
+
+function normDigitsDb(val) {
+    if (!val) return '';
+    const map = { '০': '0', '১': '1', '২': '2', '৩': '3', '৪': '4', '৫': '5', '৬': '6', '৭': '7', '৮': '8', '৯': '9' };
+    return String(val).replace(/[০-৯]/g, (c) => map[c]);
+}
+
+function toBnDigitsDb(val) {
+    const d = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'];
+    return String(val).replace(/\d/g, (ch) => d[ch]);
+}
+
+function normalizeSearchNameDb(str) {
+    return String(str || '')
+        .toLowerCase()
+        .replace(/[\u200B-\u200D\uFEFF]/g, '')
+        .replace(/[.:ঃ,।'"`\-]/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+}
+
+function stripHonorificsDb(str) {
+    return normalizeSearchNameDb(str)
+        .replace(/^(মোছা|মো|মুহাম্মদ|মুহাম্মাদ|মোহাম্মদ|মোহাম্মাদ|md|mst|mohammad|muhammad)\s+/g, '')
+        .trim();
+}
+
+function escapeLikePattern(str) {
+    return String(str || '').replace(/[\\%_]/g, '\\$&');
+}
+
+function scorePublicNameMatch(candidate, rawQ, normQ, coreQ, qTokens) {
+    const rawBn = String(candidate.nameBn || '').trim().toLowerCase();
+    const rawEn = String(candidate.nameEn || '').trim().toLowerCase();
+    const normBn = normalizeSearchNameDb(candidate.nameBn);
+    const normEn = normalizeSearchNameDb(candidate.nameEn);
+    const coreBn = stripHonorificsDb(candidate.nameBn);
+    const coreEn = stripHonorificsDb(candidate.nameEn);
+    const combined = `${normBn} ${normEn}`.trim();
+    const words = combined ? combined.split(/\s+/) : [];
+
+    if (!rawQ) return -1;
+    if (rawBn === rawQ || rawEn === rawQ || normBn === normQ || normEn === normQ || (coreQ && (coreBn === coreQ || coreEn === coreQ))) return 0;
+    if (rawBn.startsWith(rawQ) || rawEn.startsWith(rawQ) || normBn.startsWith(normQ) || normEn.startsWith(normQ) || (coreQ && (coreBn.startsWith(coreQ) || coreEn.startsWith(coreQ)))) return 1;
+    if (words.some((w) => w.startsWith(normQ) || (coreQ && w.startsWith(coreQ)))) return 2;
+    if (rawBn.includes(rawQ) || rawEn.includes(rawQ) || combined.includes(normQ) || (coreQ && (coreBn.includes(coreQ) || coreEn.includes(coreQ)))) return 3;
+    if (qTokens.length > 0 && qTokens.every((t) => combined.includes(t))) return 4;
+    if (qTokens.length > 1) {
+        const matchedTokens = qTokens.filter((t) => combined.includes(t)).length;
+        if (matchedTokens > 0) return 5 + (qTokens.length - matchedTokens);
+    }
+    return -1;
+}
+
+async function getPublicVoterAreas() {
+    const sql = getSql();
+    const rows = await sql`
+        SELECT
+            COALESCE(NULLIF(TRIM(voter_area_code), ''), '—') AS code,
+            COALESCE(NULLIF(TRIM(voter_area_name), ''), NULLIF(TRIM(village), ''), 'অনির্ধারিত এলাকা') AS name,
+            COALESCE(NULLIF(TRIM(gender), ''), 'সাধারণ') AS gender,
+            COALESCE(TRIM(ward), '') AS ward,
+            COUNT(*)::int AS count
+        FROM citizens
+        WHERE is_active = TRUE AND approved = TRUE
+        GROUP BY 1, 2, 3, 4
+        ORDER BY 2 ASC, 4 ASC, 3 ASC
+    `;
+    const areas = rows.map((r) => ({
+        code: r.code || '—',
+        name: r.name || 'অনির্ধারিত এলাকা',
+        gender: r.gender || 'সাধারণ',
+        ward: r.ward || '',
+        count: Number(r.count) || 0
+    }));
+    const totalVoters = areas.reduce((sum, a) => sum + a.count, 0);
+    return { totalVoters, areas };
+}
+
+async function searchPublicVoters({ name = '', ward = '', gender = '' } = {}) {
+    const rawQ = String(name || '').trim().toLowerCase();
+    const normQ = normalizeSearchNameDb(name);
+    const coreQ = stripHonorificsDb(name);
+    const compactLen = normQ.replace(/\s+/g, '').length;
+    if (compactLen < 2) {
+        return { items: [], limited: false, minLength: 2 };
+    }
+
+    const wardRaw = String(ward || '').trim();
+    const wardEn = wardRaw ? normDigitsDb(wardRaw) : '';
+    const wardBn = wardEn ? toBnDigitsDb(wardEn) : '';
+    const genderClean = String(gender || '').trim();
+
+    const qTokens = (coreQ || normQ).split(/\s+/).filter((t) => t.length >= 2).slice(0, 4);
+    const primaryTokens = qTokens.length > 0 ? qTokens : [normQ];
+    const longestToken = primaryTokens.reduce((a, b) => (b.length > a.length ? b : a), primaryTokens[0]);
+
+    const params = [];
+    const baseClauses = ['is_active = TRUE', 'approved = TRUE'];
+    if (wardEn) {
+        params.push(wardEn, wardBn);
+        baseClauses.push(`(TRIM(COALESCE(ward, '')) = $${params.length - 1} OR TRIM(COALESCE(ward, '')) = $${params.length})`);
+    }
+    if (genderClean) {
+        params.push(genderClean);
+        baseClauses.push(`TRIM(COALESCE(gender, '')) = $${params.length}`);
+    }
+
+    const sql = getSql();
+    const fetchCandidates = async (tokenList, useOr = false) => {
+        const localParams = params.slice();
+        const clauses = baseClauses.slice();
+        const matchParts = tokenList.map((tok) => {
+            localParams.push(`%${escapeLikePattern(tok)}%`);
+            const idx = localParams.length;
+            return `(COALESCE(name_bn, '') ILIKE $${idx} ESCAPE '\\' OR COALESCE(name_en, '') ILIKE $${idx} ESCAPE '\\')`;
+        });
+        clauses.push(`(${matchParts.join(useOr ? ' OR ' : ' AND ')})`);
+        localParams.push(PUBLIC_SEARCH_CANDIDATE_CAP);
+        const query = `
+            SELECT
+                serial_no,
+                voter_no,
+                voter_area_code,
+                voter_area_name,
+                ward,
+                gender,
+                name_bn,
+                name_en,
+                father_name,
+                mother_name,
+                dob,
+                village
+            FROM citizens
+            WHERE ${clauses.join(' AND ')}
+            LIMIT $${localParams.length}
+        `;
+        return sql.query(query, localParams);
+    };
+
+    const rowMap = new Map();
+    const addRows = (rows) => {
+        for (const r of rows || []) {
+            const key = `${r.serial_no || ''}|${r.voter_no || ''}|${r.name_bn || ''}|${r.voter_area_code || ''}`;
+            if (!rowMap.has(key)) {
+                rowMap.set(key, {
+                    serialNo: r.serial_no || '',
+                    voterNo: r.voter_no || '',
+                    voterAreaCode: r.voter_area_code || '',
+                    voterAreaName: r.voter_area_name || '',
+                    ward: r.ward || '',
+                    gender: r.gender || '',
+                    nameBn: r.name_bn || '',
+                    nameEn: r.name_en || '',
+                    fatherName: r.father_name || '',
+                    motherName: r.mother_name || '',
+                    dob: formatDateOutput(r.dob),
+                    village: r.village || ''
+                });
+            }
+        }
+    };
+
+    const strictRows = await fetchCandidates(primaryTokens, false);
+    addRows(strictRows);
+
+    let broadened = false;
+    if (rowMap.size < PUBLIC_SEARCH_MAX_RESULTS && primaryTokens.length > 1) {
+        const looseRows = await fetchCandidates(primaryTokens, true);
+        if ((looseRows || []).length > 0) broadened = true;
+        addRows(looseRows);
+    } else if (rowMap.size < 5 && longestToken && longestToken !== primaryTokens[0]) {
+        const fallbackRows = await fetchCandidates([longestToken], false);
+        if ((fallbackRows || []).length > 0) broadened = true;
+        addRows(fallbackRows);
+    }
+
+    const ranked = [];
+    for (const c of rowMap.values()) {
+        const score = scorePublicNameMatch(c, rawQ, normQ, coreQ, qTokens);
+        if (score < 0) continue;
+        ranked.push({ c, score });
+    }
+
+    ranked.sort((a, b) => {
+        if (a.score !== b.score) return a.score - b.score;
+        const aLen = String(a.c.nameBn || a.c.nameEn || '').length;
+        const bLen = String(b.c.nameBn || b.c.nameEn || '').length;
+        if (aLen !== bLen) return aLen - bLen;
+        const aSer = parseInt(normDigitsDb(a.c.serialNo), 10);
+        const bSer = parseInt(normDigitsDb(b.c.serialNo), 10);
+        if (!Number.isNaN(aSer) && !Number.isNaN(bSer) && aSer !== bSer) return aSer - bSer;
+        return String(a.c.nameBn || '').localeCompare(String(b.c.nameBn || ''), 'bn');
+    });
+
+    const limited = ranked.length > PUBLIC_SEARCH_MAX_RESULTS || strictRows.length >= PUBLIC_SEARCH_CANDIDATE_CAP || (broadened && ranked.length >= PUBLIC_SEARCH_MAX_RESULTS);
+    return {
+        items: ranked.slice(0, PUBLIC_SEARCH_MAX_RESULTS).map((r) => r.c),
+        limited,
+        minLength: 2
+    };
+}
+
 async function findCitizenForLogin(identifier) {
     const sql = getSql();
     const idVal = String(identifier || '').trim();
@@ -1267,6 +1472,8 @@ module.exports = {
     getCitizenById,
     getCitizenCount,
     getPublicVoters,
+    getPublicVoterAreas,
+    searchPublicVoters,
     findCitizenForLogin,
     syncCitizens,
     upsertSingleCitizen,

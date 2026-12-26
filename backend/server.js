@@ -1692,11 +1692,11 @@ const server = http.createServer((req, res) => {
         return;
     }
 
-    // 4b. API: Public Read-Only Voter List (strictly PDF voter-list fields, NO private PII)
-    if (pathname === '/api/public/voters' && req.method === 'GET') {
+    // 4b. API: Public Voter Area Summary (counts only — NO personal data)
+    if (pathname === '/api/public/voter-areas' && req.method === 'GET') {
         if (db.isDatabaseEnabled()) {
-            db.getPublicVoters()
-                .then((publicList) => sendJson(res, 200, publicList, { 'Cache-Control': 'no-cache' }))
+            db.getPublicVoterAreas()
+                .then((summary) => sendJson(res, 200, summary, { 'Cache-Control': 'public, max-age=60' }))
                 .catch((err) => sendDbError(res, err));
             return;
         }
@@ -1705,28 +1705,101 @@ const server = http.createServer((req, res) => {
                 sendJson(res, 500, { error: "Database error" });
                 return;
             }
-            const publicList = (Array.isArray(citizens) ? citizens : [])
-                .filter(c => c.approved !== false)
-                .map(c => ({
-                    id: c.id || '',
-                    serialNo: c.serialNo || '',
-                    voterNo: c.voterNo || '',
-                    voterAreaCode: c.voterAreaCode || '',
-                    voterAreaName: c.voterAreaName || '',
-                    ward: c.ward || '',
-                    gender: c.gender || '',
-                    nameBn: c.nameBn || '',
-                    nameEn: c.nameEn || '',
-                    fatherName: c.fatherName || '',
-                    motherName: c.motherName || '',
-                    occupation: c.occupation || '',
-                    dob: c.dob || '',
-                    address: c.address || '',
-                    village: c.village || '',
-                    approved: true
-                }));
-            sendJson(res, 200, publicList, { 'Cache-Control': 'no-cache' });
+            const map = new Map();
+            let totalVoters = 0;
+            for (const c of (Array.isArray(citizens) ? citizens : [])) {
+                if (c.approved === false) continue;
+                totalVoters++;
+                const code = String(c.voterAreaCode || '').trim() || '—';
+                const name = String(c.voterAreaName || c.village || '').trim() || 'অনির্ধারিত এলাকা';
+                const gender = String(c.gender || '').trim() || 'সাধারণ';
+                const ward = String(c.ward || '').trim();
+                const key = `${code}||${name}||${gender}||${ward}`;
+                if (!map.has(key)) {
+                    map.set(key, { code, name, gender, ward, count: 0 });
+                }
+                map.get(key).count += 1;
+            }
+            const areas = Array.from(map.values()).sort((a, b) => a.name.localeCompare(b.name, 'bn'));
+            sendJson(res, 200, { totalVoters, areas }, { 'Cache-Control': 'no-cache' });
         });
+        return;
+    }
+
+    // 4c. API: Public Bounded Voter Search (requires >=2 char name, hard-capped at 20 closest matches)
+    if (pathname === '/api/public/voters/search' && req.method === 'GET') {
+        const name = String(parsedUrl.searchParams.get('name') || '').trim();
+        const ward = String(parsedUrl.searchParams.get('ward') || '').trim();
+        const gender = String(parsedUrl.searchParams.get('gender') || '').trim();
+        if (db.isDatabaseEnabled()) {
+            db.searchPublicVoters({ name, ward, gender })
+                .then((result) => sendJson(res, 200, result, { 'Cache-Control': 'no-store' }))
+                .catch((err) => sendDbError(res, err));
+            return;
+        }
+        readDataFile((err, citizens) => {
+            if (err) {
+                sendJson(res, 500, { error: "Database error" });
+                return;
+            }
+            const normalizeName = (s) => String(s || '').toLowerCase().replace(/[\u200B-\u200D\uFEFF]/g, '').replace(/[.:ঃ,।'"`\-]/g, ' ').replace(/\s+/g, ' ').trim();
+            const stripHon = (s) => normalizeName(s).replace(/^(মোছা|মো|মুহাম্মদ|মুহাম্মাদ|মোহাম্মদ|মোহাম্মাদ|md|mst|mohammad|muhammad)\s+/g, '').trim();
+            const toEn = (s) => String(s || '').replace(/[০-৯]/g, (c) => ({ '০': '0', '১': '1', '২': '2', '৩': '3', '৪': '4', '৫': '5', '৬': '6', '৭': '7', '৮': '8', '৯': '9' }[c] || c));
+            const rawQ = name.toLowerCase();
+            const normQ = normalizeName(name);
+            const coreQ = stripHon(name);
+            if (normQ.replace(/\s+/g, '').length < 2) {
+                sendJson(res, 200, { items: [], limited: false, minLength: 2 }, { 'Cache-Control': 'no-store' });
+                return;
+            }
+            const qTokens = (coreQ || normQ).split(/\s+/).filter(Boolean);
+            const ranked = [];
+            for (const c of (Array.isArray(citizens) ? citizens : [])) {
+                if (c.approved === false) continue;
+                if (ward && toEn(c.ward) !== toEn(ward)) continue;
+                if (gender && String(c.gender || '').trim() !== gender) continue;
+                const normBn = normalizeName(c.nameBn);
+                const normEn = normalizeName(c.nameEn);
+                const coreBn = stripHon(c.nameBn);
+                const coreEn = stripHon(c.nameEn);
+                const combined = `${normBn} ${normEn}`.trim();
+                const words = combined ? combined.split(/\s+/) : [];
+                let score = -1;
+                if (normBn === normQ || normEn === normQ || (coreQ && (coreBn === coreQ || coreEn === coreQ))) score = 0;
+                else if (normBn.startsWith(normQ) || normEn.startsWith(normQ) || (coreQ && (coreBn.startsWith(coreQ) || coreEn.startsWith(coreQ)))) score = 1;
+                else if (words.some((w) => w.startsWith(normQ) || (coreQ && w.startsWith(coreQ)))) score = 2;
+                else if (combined.includes(normQ) || String(c.nameBn || '').toLowerCase().includes(rawQ) || (coreQ && (coreBn.includes(coreQ) || coreEn.includes(coreQ)))) score = 3;
+                else if (qTokens.length > 0 && qTokens.every((t) => combined.includes(t))) score = 4;
+                else if (qTokens.length > 1) {
+                    const matched = qTokens.filter((t) => combined.includes(t)).length;
+                    if (matched > 0) score = 5 + (qTokens.length - matched);
+                }
+                if (score >= 0) ranked.push({ c, score });
+            }
+            ranked.sort((a, b) => a.score - b.score || String(a.c.nameBn || '').length - String(b.c.nameBn || '').length);
+            const limited = ranked.length > 20;
+            const items = ranked.slice(0, 20).map(({ c }) => ({
+                serialNo: c.serialNo || '',
+                voterNo: c.voterNo || '',
+                voterAreaCode: c.voterAreaCode || '',
+                voterAreaName: c.voterAreaName || '',
+                ward: c.ward || '',
+                gender: c.gender || '',
+                nameBn: c.nameBn || '',
+                nameEn: c.nameEn || '',
+                fatherName: c.fatherName || '',
+                motherName: c.motherName || '',
+                dob: c.dob || '',
+                village: c.village || ''
+            }));
+            sendJson(res, 200, { items, limited, minLength: 2 }, { 'Cache-Control': 'no-store' });
+        });
+        return;
+    }
+
+    // 4d. Block full public voter list dump (privacy protection)
+    if (pathname === '/api/public/voters' && req.method === 'GET') {
+        sendJson(res, 403, { error: "পূর্ণাঙ্গ ভোটার তালিকা সর্বসাধারণের জন্য বন্ধ রয়েছে। নাম দিয়ে অনুসন্ধান করুন।" }, { 'Cache-Control': 'no-store' });
         return;
     }
 

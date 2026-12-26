@@ -6,7 +6,7 @@
     <title>ভোটার তালিকা ও সিরিয়াল নং | ইউনিয়ন পোর্টাল</title>
     <link rel="icon" type="image/png" href="/logo.png">
     <link rel="stylesheet" href="/tailwind.css">
-    <link rel="stylesheet" href="/style.css?v=20261225c">
+    <link rel="stylesheet" href="/style.css?v=20261225d">
     <script src="/ui.js" defer></script>
     <style>
         .public-nav-wrap {
@@ -85,6 +85,19 @@
         }
         .voter-search-panel-compact {
             margin-bottom: 0;
+        }
+        .area-card.area-card-readonly {
+            cursor: default;
+        }
+        .area-card.area-card-readonly:hover {
+            transform: none;
+            border-color: var(--card-border);
+            box-shadow: none;
+        }
+        .area-card-readonly-note {
+            font-size: 0.78rem;
+            color: var(--text-muted);
+            font-weight: 500;
         }
         @media (max-width: 767px) {
             .public-header {
@@ -246,100 +259,33 @@
             <div class="search-results-grid" id="voter-search-results"></div>
         </section>
 
-        <!-- Level 1: Voter Area Cards Section -->
+        <!-- Level 1: Voter Area Summary Cards (Counts Only — Full List Disabled for Public Privacy) -->
         <section id="voter-areas-section">
             <div class="area-section-header">
                 <div>
-                    <h3>ভোটার এলাকা কার্ডসমূহ</h3>
-                    <p class="form-hint">যেকোনো এলাকার কার্ডে ক্লিক করলে সেই এলাকার ভোটার তালিকা টেবিল অথবা গ্রিড ফরম্যাটে খুলবে।</p>
+                    <h3>ভোটার এলাকা ও সংখ্যা</h3>
+                    <p class="form-hint">নিরাপত্তার জন্য এখানে শুধু প্রতিটি এলাকার মোট ভোটার সংখ্যা দেখানো হয়েছে। নির্দিষ্ট ভোটার খুঁজে পেতে উপরে কমপক্ষে ২ অক্ষর নাম লিখে অনুসন্ধান করুন।</p>
                 </div>
                 <span class="table-meta-text" id="area-cards-count">০ টি এলাকা</span>
             </div>
             <div class="area-cards-grid" id="voter-area-cards-grid"></div>
-        </section>
-
-        <!-- Level 2: Selected Area Voter List (Table & Grid Dual View) -->
-        <section id="area-detail-section" style="display: none;">
-            <div class="area-detail-header">
-                <button type="button" class="btn-back-icon btn-back-areas" onclick="closeAreaDetail()" aria-label="সব এলাকা" title="সব এলাকা">
-                    <svg viewBox="0 0 24 24"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
-                </button>
-                <div class="area-detail-center">
-                    <h3 id="selected-area-title">ভোটার এলাকা</h3>
-                    <p id="selected-area-meta">—</p>
-                </div>
-                <div class="area-detail-controls">
-                    <select id="filter-occupation" class="filter-select area-occ-select" aria-label="পেশা নির্বাচন করুন">
-                        <option value="">সকল পেশা</option>
-                        <option value="কৃষিজীবী">কৃষিজীবী</option>
-                        <option value="কৃষক">কৃষক</option>
-                        <option value="ব্যবসায়ী">ব্যবসায়ী</option>
-                        <option value="চাকুরীজীবী">চাকুরীজীবী</option>
-                        <option value="ছাত্র/ছাত্রী">ছাত্র/ছাত্রী</option>
-                        <option value="গৃহিণী">গৃহিণী</option>
-                        <option value="দিনমজুর">দিনমজুর</option>
-                        <option value="প্রবাসী">প্রবাসী</option>
-                        <option value="শ্রমিক">শ্রমিক</option>
-                        <option value="অন্যান্য">অন্যান্য</option>
-                    </select>
-                    <div class="view-toggle" role="group" aria-label="ভিউ পরিবর্তন">
-                        <button type="button" class="view-btn active" id="btn-view-table" onclick="setAreaViewMode('table')" aria-label="টেবিল ভিউ" title="টেবিল ভিউ">
-                            <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"></rect><line x1="3" y1="9" x2="21" y2="9"></line><line x1="3" y1="15" x2="21" y2="15"></line><line x1="9" y1="3" x2="9" y2="21"></line></svg>
-                        </button>
-                        <button type="button" class="view-btn" id="btn-view-grid" onclick="setAreaViewMode('grid')" aria-label="গ্রিড ভিউ" title="গ্রিড ভিউ">
-                            <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>
-                        </button>
-                    </div>
-                </div>
-            </div>
-
-            <div class="data-table-container">
-                <div class="table-responsive" id="area-table-wrap">
-                    <table>
-                        <thead>
-                            <tr>
-                                <th style="width: 78px;">ক্রমিক নং</th>
-                                <th>ভোটার নম্বর</th>
-                                <th>নাম</th>
-                                <th>পিতার নাম</th>
-                                <th>মাতার নাম</th>
-                                <th>পেশা</th>
-                                <th>জন্ম তারিখ</th>
-                                <th>ঠিকানা</th>
-                            </tr>
-                        </thead>
-                        <tbody id="citizen-table-body"></tbody>
-                    </table>
-                </div>
-
-                <div class="voter-grid" id="voter-grid-container" style="display: none;"></div>
-
-                <div class="table-footer">
-                    <div class="table-footer-meta">
-                        <span id="table-count-info">০ জন ভোটার</span>
-                        <span class="table-footer-sep">•</span>
-                        <span id="table-page-summary">পৃষ্ঠা ১ / ১</span>
-                    </div>
-                    <div class="pagination" id="table-pagination"></div>
-                </div>
-            </div>
         </section>
     </main>
 
     <script>
         const PREF_WARD_KEY = "union_voter_search_ward";
         const PREF_GENDER_KEY = "union_voter_search_gender";
+        const AREAS_CACHE_KEY = "union_public_voter_areas_v1";
+        const AREAS_CACHE_TTL_MS = 60 * 1000;
 
         const state = {
-            voters: [],
-            selectedAreaKey: null,
-            viewMode: "table",
-            currentPage: 1,
-            pageSize: 100,
-            searchQuery: "",
-            occupationFilter: "",
+            areas: [],
+            totalVoters: 0,
             wardFilter: "",
-            genderFilter: ""
+            genderFilter: "",
+            searchSeq: 0,
+            searchTimer: null,
+            searchController: null
         };
 
         const toBn = (val) => {
@@ -360,32 +306,6 @@
             .replace(/>/g, "&gt;")
             .replace(/"/g, "&quot;")
             .replace(/'/g, "&#39;");
-
-        function getAreaKey(c) {
-            const code = (c.voterAreaCode || "").trim() || "—";
-            const name = (c.voterAreaName || c.village || "").trim() || "অনির্ধারিত এলাকা";
-            const gender = (c.gender || "").trim() || "সাধারণ";
-            const ward = (c.ward || "").trim() || "";
-            return `${code}||${name}||${gender}||${ward}`;
-        }
-
-        function parseAreaKey(key) {
-            const [code, name, gender, ward] = key.split("||");
-            return { code, name, gender, ward };
-        }
-
-        function groupVotersByArea(list) {
-            const map = new Map();
-            list.forEach((c) => {
-                const key = getAreaKey(c);
-                if (!map.has(key)) {
-                    const meta = parseAreaKey(key);
-                    map.set(key, { key, ...meta, items: [] });
-                }
-                map.get(key).items.push(c);
-            });
-            return Array.from(map.values()).sort((a, b) => a.name.localeCompare(b.name, "bn"));
-        }
 
         function updateActiveFilterIndicator() {
             const el = document.getElementById("active-filter-indicator");
@@ -418,13 +338,12 @@
             const countEl = document.getElementById("area-cards-count");
             if (!grid) return;
 
-            const filtered = state.voters.filter((c) => {
-                if (state.wardFilter && normDigits(c.ward) !== normDigits(state.wardFilter)) return false;
-                if (state.genderFilter && (c.gender || "").trim() !== state.genderFilter) return false;
+            const groups = state.areas.filter((g) => {
+                if (state.wardFilter && normDigits(g.ward) !== normDigits(state.wardFilter)) return false;
+                if (state.genderFilter && String(g.gender || "").trim() !== state.genderFilter) return false;
                 return true;
             });
 
-            const groups = groupVotersByArea(filtered);
             if (countEl) countEl.textContent = `${toBn(groups.length)} টি এলাকা`;
 
             if (groups.length === 0) {
@@ -437,7 +356,7 @@
                 const genderBadge = g.gender === "মহিলা" ? "মহিলা" : (g.gender === "পুরুষ" ? "পুরুষ" : g.gender);
                 const wardText = g.ward ? `ওয়ার্ড নং ${toBn(g.ward)}` : "ওয়ার্ড উল্লেখ নেই";
                 return `
-                    <article class="area-card" role="button" tabindex="0" data-area-key="${esc(g.key)}">
+                    <article class="area-card area-card-readonly">
                         <div class="area-card-top">
                             <span class="area-card-code">এলাকা নং ${esc(toBn(g.code))}</span>
                             <span class="area-card-gender ${genderClass}">${esc(genderBadge)}</span>
@@ -447,289 +366,31 @@
                             <span class="area-card-ward">${esc(wardText)}</span>
                         </div>
                         <div class="area-card-footer">
-                            <span class="area-card-count tabular-nums">${toBn(g.items.length)} জন ভোটার</span>
-                            <span class="area-card-cta">তালিকা দেখুন →</span>
+                            <span class="area-card-count tabular-nums">${toBn(g.count)} জন ভোটার</span>
+                            <span class="area-card-readonly-note">শুধু সংখ্যা</span>
                         </div>
                     </article>
                 `;
             }).join("");
-
-            grid.querySelectorAll(".area-card").forEach((card) => {
-                const open = () => openAreaDetail(card.getAttribute("data-area-key"));
-                card.addEventListener("click", open);
-                card.addEventListener("keydown", (e) => {
-                    if (e.key === "Enter" || e.key === " ") {
-                        e.preventDefault();
-                        open();
-                    }
-                });
-            });
         }
 
-        function syncVoterUrlState() {
-            const url = new URL(window.location.href);
-            if (state.selectedAreaKey) {
-                url.searchParams.set("area", state.selectedAreaKey);
-                if (state.currentPage > 1) {
-                    url.searchParams.set("page", String(state.currentPage));
-                } else {
-                    url.searchParams.delete("page");
-                }
-            } else {
-                url.searchParams.delete("area");
-                url.searchParams.delete("page");
-            }
-            history.replaceState(null, "", url.pathname + url.search + url.hash);
-        }
-
-        function openAreaDetail(key, initialPage = 1) {
-            state.selectedAreaKey = key;
-            state.currentPage = Math.max(1, parseInt(initialPage, 10) || 1);
-            const meta = parseAreaKey(key);
-            document.getElementById("voter-areas-section").style.display = "none";
-            document.getElementById("area-detail-section").style.display = "block";
-            document.getElementById("selected-area-title").textContent = `${meta.name} (${meta.gender})`;
-            document.getElementById("selected-area-meta").textContent = `এলাকা নং: ${toBn(meta.code)}${meta.ward ? " • ওয়ার্ড নং " + toBn(meta.ward) : ""}`;
-            syncVoterUrlState();
-            renderAreaDetail();
-        }
-
-        function closeAreaDetail() {
-            state.selectedAreaKey = null;
-            state.currentPage = 1;
-            syncVoterUrlState();
-            document.getElementById("area-detail-section").style.display = "none";
-            document.getElementById("voter-areas-section").style.display = "block";
-        }
-
-        function setAreaViewMode(mode) {
-            state.viewMode = mode === "grid" ? "grid" : "table";
-            document.getElementById("btn-view-table").classList.toggle("active", state.viewMode === "table");
-            document.getElementById("btn-view-grid").classList.toggle("active", state.viewMode === "grid");
-            document.getElementById("area-table-wrap").style.display = state.viewMode === "table" ? "block" : "none";
-            document.getElementById("voter-grid-container").style.display = state.viewMode === "grid" ? "grid" : "none";
-            renderAreaDetail();
-        }
-
-        function renderAreaDetail() {
-            if (!state.selectedAreaKey) return;
-            const q = state.searchQuery.trim().toLowerCase();
-            const occ = state.occupationFilter;
-
-            const items = state.voters.filter((c) => {
-                if (getAreaKey(c) !== state.selectedAreaKey) return false;
-                if (occ && c.occupation !== occ) return false;
-                if (q) {
-                    const hay = `${c.serialNo} ${c.voterNo} ${c.nameBn} ${c.nameEn} ${c.fatherName} ${c.motherName} ${c.address} ${c.village}`.toLowerCase();
-                    if (!hay.includes(q)) return false;
-                }
-                return true;
-            });
-
-            items.sort((a, b) => {
-                const toNum = (v) => {
-                    const n = parseInt(normDigits(v).replace(/\D/g, ""), 10);
-                    return Number.isNaN(n) ? Number.MAX_SAFE_INTEGER : n;
-                };
-                return toNum(a.serialNo) - toNum(b.serialNo);
-            });
-
-            const totalPages = Math.max(1, Math.ceil(items.length / state.pageSize));
-            if (state.currentPage > totalPages) state.currentPage = totalPages;
-            const start = (state.currentPage - 1) * state.pageSize;
-            const end = Math.min(start + state.pageSize, items.length);
-            const pageItems = items.slice(start, end);
-
-            document.getElementById("table-count-info").textContent = items.length === 0
-                ? "০ জন ভোটার"
-                : `মোট ${toBn(items.length)} জনের মধ্যে ${toBn(start + 1)}–${toBn(end)}`;
-
-            const tbody = document.getElementById("citizen-table-body");
-            const grid = document.getElementById("voter-grid-container");
-
-            if (pageItems.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="8" style="text-align:center; padding:2rem; color:var(--text-muted);">কোনো ভোটার পাওয়া যায়নি</td></tr>`;
-                grid.innerHTML = `<div class="no-data-state" style="grid-column: 1 / -1;"><p>কোনো ভোটার পাওয়া যায়নি</p></div>`;
-            } else {
-                tbody.innerHTML = pageItems.map((c) => `
-                    <tr>
-                        <td class="tabular-nums" style="font-weight:700; color:var(--primary);">${esc(c.serialNo || "—")}</td>
-                        <td class="tabular-nums" style="font-weight:600;">${esc(c.voterNo || "—")}</td>
-                        <td style="font-weight:600;">${esc(c.nameBn || "—")}</td>
-                        <td>${esc(c.fatherName || "—")}</td>
-                        <td>${esc(c.motherName || "—")}</td>
-                        <td>${esc(c.occupation || "—")}</td>
-                        <td class="tabular-nums">${esc(c.dob || "—")}</td>
-                        <td>${esc(c.address || c.village || "—")}</td>
-                    </tr>
-                `).join("");
-
-                grid.innerHTML = pageItems.map((c) => `
-                    <article class="voter-card">
-                        <div class="voter-card-top">
-                            <span class="voter-serial tabular-nums">ক্রমিক: ${esc(c.serialNo || "—")}</span>
-                            <span class="voter-no-value tabular-nums">${esc(c.voterNo || "—")}</span>
-                        </div>
-                        <h4 class="voter-card-name">${esc(c.nameBn || "—")}</h4>
-                        <div class="voter-card-fields">
-                            <div class="voter-card-split">
-                                <div class="voter-card-parents">
-                                    <div><strong>পিতা:</strong> ${esc(c.fatherName || "—")}</div>
-                                    <div><strong>মাতা:</strong> ${esc(c.motherName || "—")}</div>
-                                </div>
-                                <div class="voter-card-area-right">
-                                    <div class="voter-card-area">${esc(c.voterAreaName || c.village || "—")}</div>
-                                    <div class="voter-card-area-code">এলাকা নং: ${esc(toBn(c.voterAreaCode || "—"))}</div>
-                                </div>
-                            </div>
-                            <div><strong>পেশা:</strong> ${esc(c.occupation || "—")}</div>
-                            <div><strong>জন্ম তারিখ:</strong> ${esc(c.dob || "—")}</div>
-                            <div><strong>ঠিকানা:</strong> ${esc(c.address || c.village || "—")}</div>
-                        </div>
-                    </article>
-                `).join("");
-            }
-
-            document.getElementById("table-page-summary").textContent = `পৃষ্ঠা ${toBn(state.currentPage)} / ${toBn(totalPages)}`;
-            const pag = document.getElementById("table-pagination");
-            pag.innerHTML = "";
-            if (totalPages > 1) {
-                const mkBtn = (label, page, disabled, active) => {
-                    const b = document.createElement("button");
-                    b.type = "button";
-                    b.className = `btn-page${active ? " active" : ""}`;
-                    b.textContent = label;
-                    b.disabled = disabled;
-                    b.addEventListener("click", () => {
-                        state.currentPage = page;
-                        syncVoterUrlState();
-                        renderAreaDetail();
-                        const sec = document.getElementById("area-detail-section");
-                        if (sec) sec.scrollIntoView({ behavior: "smooth", block: "start" });
-                    });
-                    return b;
-                };
-                pag.appendChild(mkBtn("←", state.currentPage - 1, state.currentPage === 1, false));
-                const maxStart = Math.max(1, Math.min(state.currentPage - 2, totalPages - 4));
-                const maxEnd = Math.min(totalPages, maxStart + 4);
-                for (let p = maxStart; p <= maxEnd; p++) {
-                    pag.appendChild(mkBtn(toBn(p), p, false, p === state.currentPage));
-                }
-                pag.appendChild(mkBtn("→", state.currentPage + 1, state.currentPage === totalPages, false));
-            }
-        }
-
-        function normalizeSearchName(str) {
-            return String(str || "")
-                .toLowerCase()
-                .replace(/[\u200B-\u200D\uFEFF]/g, "")
-                .replace(/[.:ঃ,।'"`\-]/g, " ")
-                .replace(/\s+/g, " ")
-                .trim();
-        }
-
-        function stripHonorifics(str) {
-            return normalizeSearchName(str)
-                .replace(/^(মোছা|মো|মুহাম্মদ|মুহাম্মাদ|মোহাম্মদ|মোহাম্মাদ|md|mst|mohammad|muhammad)\s+/g, "")
-                .trim();
-        }
-
-        function scoreNameMatch(candidate, rawQ, normQ, coreQ, qTokens) {
-            const rawBn = String(candidate.nameBn || "").trim().toLowerCase();
-            const rawEn = String(candidate.nameEn || "").trim().toLowerCase();
-            const normBn = normalizeSearchName(candidate.nameBn);
-            const normEn = normalizeSearchName(candidate.nameEn);
-            const coreBn = stripHonorifics(candidate.nameBn);
-            const coreEn = stripHonorifics(candidate.nameEn);
-            const combined = `${normBn} ${normEn}`.trim();
-            const words = combined ? combined.split(/\s+/) : [];
-
-            if (!rawQ) return 0;
-            if (rawBn === rawQ || rawEn === rawQ || normBn === normQ || normEn === normQ || (coreQ && (coreBn === coreQ || coreEn === coreQ))) {
-                return 0;
-            }
-            if (rawBn.startsWith(rawQ) || rawEn.startsWith(rawQ) || normBn.startsWith(normQ) || normEn.startsWith(normQ) || (coreQ && (coreBn.startsWith(coreQ) || coreEn.startsWith(coreQ)))) {
-                return 1;
-            }
-            if (words.some((w) => w.startsWith(normQ) || (coreQ && w.startsWith(coreQ)))) {
-                return 2;
-            }
-            if (rawBn.includes(rawQ) || rawEn.includes(rawQ) || combined.includes(normQ) || (coreQ && (coreBn.includes(coreQ) || coreEn.includes(coreQ)))) {
-                return 3;
-            }
-            if (qTokens.length > 0 && qTokens.every((t) => combined.includes(t))) {
-                return 4;
-            }
-            if (qTokens.length > 1) {
-                const matchedTokens = qTokens.filter((t) => combined.includes(t)).length;
-                if (matchedTokens > 0) {
-                    return 5 + (qTokens.length - matchedTokens);
-                }
-            }
-            return -1;
-        }
-
-        function handleVoterSearch(e) {
-            if (e && typeof e.preventDefault === "function") {
-                e.preventDefault();
-            }
-            const ward = document.getElementById("voter-search-ward").value;
-            const gender = document.getElementById("voter-search-gender").value;
-            const nameInput = document.getElementById("voter-search-name").value;
-            const rawQ = nameInput.trim().toLowerCase();
-            const normQ = normalizeSearchName(nameInput);
-            const coreQ = stripHonorifics(nameInput);
-            const qTokens = (coreQ || normQ).split(/\s+/).filter(Boolean);
-
-            state.wardFilter = ward;
-            state.genderFilter = gender;
-            localStorage.setItem(PREF_WARD_KEY, ward);
-            localStorage.setItem(PREF_GENDER_KEY, gender);
-            updateActiveFilterIndicator();
-            renderAreaCards();
-
+        function renderSearchResults(items, { limited = false } = {}) {
             const wrap = document.getElementById("voter-search-results-wrap");
             const listEl = document.getElementById("voter-search-results");
             const countEl = document.getElementById("voter-search-count");
 
-            if (!rawQ) {
-                wrap.style.display = "none";
-                return;
-            }
-
-            const ranked = [];
-            for (const c of state.voters) {
-                if (ward && normDigits(c.ward) !== normDigits(ward)) continue;
-                if (gender && (c.gender || "").trim() !== gender) continue;
-
-                const score = rawQ ? scoreNameMatch(c, rawQ, normQ, coreQ, qTokens) : 0;
-                if (score < 0) continue;
-
-                ranked.push({ c, score });
-            }
-
-            ranked.sort((a, b) => {
-                if (a.score !== b.score) return a.score - b.score;
-                const aLen = String(a.c.nameBn || a.c.nameEn || "").length;
-                const bLen = String(b.c.nameBn || b.c.nameEn || "").length;
-                if (rawQ && aLen !== bLen) return aLen - bLen;
-                const aSer = parseInt(normDigits(a.c.serialNo), 10);
-                const bSer = parseInt(normDigits(b.c.serialNo), 10);
-                if (!Number.isNaN(aSer) && !Number.isNaN(bSer) && aSer !== bSer) return aSer - bSer;
-                return String(a.c.nameBn || "").localeCompare(String(b.c.nameBn || ""), "bn");
-            });
-
-            const matches = ranked.map((r) => r.c);
-
             wrap.style.display = "block";
-            countEl.textContent = `${toBn(matches.length)} টি ফলাফল পাওয়া গেছে`;
-
-            if (matches.length === 0) {
-                listEl.innerHTML = `<div style="padding:1rem; color:var(--text-muted); font-size:0.92rem;">প্রদত্ত তথ্যের সাথে কোনো ভোটার পাওয়া যায়নি।</div>`;
+            if (!items || items.length === 0) {
+                countEl.textContent = "০ টি ফলাফল পাওয়া গেছে";
+                listEl.innerHTML = `<div style="padding:1rem; color:var(--text-muted); font-size:0.92rem;">প্রদত্ত তথ্যের সাথে কোনো কাছাকাছি ভোটার পাওয়া যায়নি।</div>`;
                 return;
             }
 
-            listEl.innerHTML = matches.slice(0, 60).map((c) => {
+            countEl.textContent = limited
+                ? `সবচেয়ে কাছাকাছি ${toBn(items.length)} টি ফলাফল দেখানো হচ্ছে — আরও নির্দিষ্ট করতে পুরো নাম, ওয়ার্ড বা পুরুষ/মহিলা নির্বাচন করুন।`
+                : `কাছাকাছি ${toBn(items.length)} টি ফলাফল পাওয়া গেছে`;
+
+            listEl.innerHTML = items.map((c) => {
                 const genderClass = c.gender === "মহিলা" ? "female" : (c.gender === "পুরুষ" ? "male" : "");
                 return `
                 <article class="search-result-area-card">
@@ -759,34 +420,108 @@
             }).join("");
         }
 
-        const VOTERS_CACHE_KEY = "union_public_voters_cache_v1";
-        const VOTERS_CACHE_TTL_MS = 60 * 1000;
+        async function runVoterSearch(immediate = false) {
+            const ward = document.getElementById("voter-search-ward").value;
+            const gender = document.getElementById("voter-search-gender").value;
+            const nameInput = document.getElementById("voter-search-name").value;
+            const trimmed = nameInput.trim();
+            const compactLen = trimmed.replace(/\s+/g, "").length;
 
-        function applyLoadedVoters() {
-            document.getElementById("public-total-voters").textContent = `মোট ${toBn(state.voters.length)} জন ভোটার`;
+            state.wardFilter = ward;
+            state.genderFilter = gender;
+            localStorage.setItem(PREF_WARD_KEY, ward);
+            localStorage.setItem(PREF_GENDER_KEY, gender);
+            updateActiveFilterIndicator();
             renderAreaCards();
-            const params = new URLSearchParams(window.location.search);
-            const areaParam = params.get("area");
-            const pageParam = parseInt(params.get("page") || "1", 10) || 1;
-            if (areaParam && !state.selectedAreaKey) {
-                openAreaDetail(areaParam, pageParam);
-            } else if (state.selectedAreaKey) {
-                renderAreaDetail();
+
+            const wrap = document.getElementById("voter-search-results-wrap");
+            const listEl = document.getElementById("voter-search-results");
+            const countEl = document.getElementById("voter-search-count");
+
+            if (state.searchTimer) {
+                clearTimeout(state.searchTimer);
+                state.searchTimer = null;
             }
-            if (document.getElementById("voter-search-name").value.trim()) {
-                handleVoterSearch();
+            if (state.searchController) {
+                state.searchController.abort();
+                state.searchController = null;
+            }
+
+            if (!trimmed) {
+                wrap.style.display = "none";
+                listEl.innerHTML = "";
+                return;
+            }
+
+            if (compactLen < 2) {
+                wrap.style.display = "block";
+                countEl.textContent = "নাম দিয়ে অনুসন্ধান";
+                listEl.innerHTML = `<div style="padding:0.9rem; color:var(--text-muted); font-size:0.9rem;">কাছাকাছি ফলাফল দেখতে কমপক্ষে ২ অক্ষর নাম লিখুন।</div>`;
+                return;
+            }
+
+            const exec = async () => {
+                const seq = ++state.searchSeq;
+                const controller = new AbortController();
+                state.searchController = controller;
+
+                wrap.style.display = "block";
+                countEl.textContent = "অনুসন্ধান করা হচ্ছে...";
+                listEl.innerHTML = "";
+
+                try {
+                    const params = new URLSearchParams({ name: trimmed });
+                    if (ward) params.set("ward", ward);
+                    if (gender) params.set("gender", gender);
+                    const res = await fetch(`/api/public/voters/search?${params.toString()}`, {
+                        credentials: "same-origin",
+                        signal: controller.signal
+                    });
+                    if (seq !== state.searchSeq) return;
+                    if (!res.ok) {
+                        throw new Error("Search failed");
+                    }
+                    const data = await res.json();
+                    if (seq !== state.searchSeq) return;
+                    renderSearchResults(Array.isArray(data.items) ? data.items : [], { limited: Boolean(data.limited) });
+                } catch (err) {
+                    if (err && err.name === "AbortError") return;
+                    if (seq !== state.searchSeq) return;
+                    countEl.textContent = "অনুসন্ধানে সমস্যা হয়েছে";
+                    listEl.innerHTML = `<div style="padding:0.9rem; color:var(--text-muted); font-size:0.9rem;">এখন অনুসন্ধান করা যাচ্ছে না। একটু পর আবার চেষ্টা করুন।</div>`;
+                }
+            };
+
+            if (immediate) {
+                exec();
+            } else {
+                state.searchTimer = setTimeout(exec, 260);
             }
         }
 
-        async function loadPublicVoters() {
+        function handleVoterSearch(e) {
+            if (e && typeof e.preventDefault === "function") {
+                e.preventDefault();
+            }
+            runVoterSearch(true);
+        }
+
+        function applyLoadedAreas() {
+            const totalEl = document.getElementById("public-total-voters");
+            if (totalEl) totalEl.textContent = `মোট ${toBn(state.totalVoters)} জন ভোটার`;
+            renderAreaCards();
+        }
+
+        async function loadPublicVoterAreas() {
             let renderedFromCache = false;
             try {
-                const raw = sessionStorage.getItem(VOTERS_CACHE_KEY);
+                const raw = sessionStorage.getItem(AREAS_CACHE_KEY);
                 if (raw) {
                     const parsed = JSON.parse(raw);
-                    if (parsed && Array.isArray(parsed.data) && (Date.now() - parsed.ts < VOTERS_CACHE_TTL_MS)) {
-                        state.voters = parsed.data;
-                        applyLoadedVoters();
+                    if (parsed && Array.isArray(parsed.areas) && (Date.now() - parsed.ts < AREAS_CACHE_TTL_MS)) {
+                        state.areas = parsed.areas;
+                        state.totalVoters = Number(parsed.totalVoters) || 0;
+                        applyLoadedAreas();
                         renderedFromCache = true;
                         if (Date.now() - parsed.ts < 15000) return;
                     }
@@ -796,56 +531,40 @@
             }
 
             try {
-                const res = await fetch("/api/public/voters", { credentials: "same-origin" });
+                const res = await fetch("/api/public/voter-areas", { credentials: "same-origin" });
                 if (res.ok) {
                     const data = await res.json();
-                    state.voters = Array.isArray(data) ? data : [];
+                    state.areas = Array.isArray(data.areas) ? data.areas : [];
+                    state.totalVoters = Number(data.totalVoters) || 0;
                     try {
-                        sessionStorage.setItem(VOTERS_CACHE_KEY, JSON.stringify({ ts: Date.now(), data: state.voters }));
+                        sessionStorage.setItem(AREAS_CACHE_KEY, JSON.stringify({
+                            ts: Date.now(),
+                            areas: state.areas,
+                            totalVoters: state.totalVoters
+                        }));
                     } catch (_) {
                         // ignore storage quota errors
                     }
                 }
-            } catch (e) {
-                if (!renderedFromCache) state.voters = [];
+            } catch (_) {
+                if (!renderedFromCache) {
+                    state.areas = [];
+                    state.totalVoters = 0;
+                }
             }
-            applyLoadedVoters();
+            applyLoadedAreas();
         }
 
         document.addEventListener("DOMContentLoaded", () => {
             loadPrefs();
-            loadPublicVoters();
+            loadPublicVoterAreas();
 
-            document.getElementById("voter-search-ward").addEventListener("change", () => {
-                handleVoterSearch();
-            });
-            document.getElementById("voter-search-gender").addEventListener("change", () => {
-                handleVoterSearch();
-            });
-            document.getElementById("voter-search-name").addEventListener("input", () => {
-                handleVoterSearch();
-            });
-            const areaSearchBox = document.getElementById("search-box");
-            if (areaSearchBox) {
-                areaSearchBox.addEventListener("input", (e) => {
-                    state.searchQuery = e.target.value;
-                    state.currentPage = 1;
-                    renderAreaDetail();
-                });
-            }
-            const occFilter = document.getElementById("filter-occupation");
-            if (occFilter) {
-                occFilter.addEventListener("change", (e) => {
-                    state.occupationFilter = e.target.value;
-                    state.currentPage = 1;
-                    renderAreaDetail();
-                });
-            }
+            document.getElementById("voter-search-ward").addEventListener("change", () => runVoterSearch(true));
+            document.getElementById("voter-search-gender").addEventListener("change", () => runVoterSearch(true));
+            document.getElementById("voter-search-name").addEventListener("input", () => runVoterSearch(false));
         });
 
         window.handleVoterSearch = handleVoterSearch;
-        window.closeAreaDetail = closeAreaDetail;
-        window.setAreaViewMode = setAreaViewMode;
     </script>
 </body>
 </html>
