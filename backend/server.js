@@ -1910,6 +1910,91 @@ const server = http.createServer((req, res) => {
         return;
     }
 
+    // 6.0 API: Fast server-side citizen match for scanner (supports any of Name, Father, Mother, DOB, NID/Voter No)
+    if (pathname === '/api/citizens/match' && req.method === 'POST') {
+        if (!isPanelUser) {
+            sendJson(res, 403, { error: "অনাধিকার প্রবেশ নিষিদ্ধ (Access Denied)" });
+            return;
+        }
+        if (!isSameOriginRequest(req)) {
+            sendJson(res, 403, { error: "অবৈধ রিকোয়েস্ট উৎস (Invalid Origin)" });
+            return;
+        }
+        readJsonBody(req, 64 * 1024)
+            .then(async (body) => {
+                if (db.isDatabaseEnabled()) {
+                    const matches = await db.matchCitizensForScan(body || {});
+                    sendJson(res, 200, { matches }, { 'Cache-Control': 'no-store' });
+                    return;
+                }
+                readDataFile((err, citizens) => {
+                    if (err) {
+                        sendJson(res, 500, { error: "Database error" });
+                        return;
+                    }
+                    const bnToEn = (s) => String(s || '').replace(/[০-৯]/g, (d) => String('০১২৩৪৫৬৭৮৯'.indexOf(d)));
+                    const norm = (s) => String(s || '').toLowerCase().replace(/^(মোঃ|মো\.|মোহাম্মদ|মুহাম্মদ|মোছাঃ|মোছা\.|md\.?|mst\.?|mohammad|muhammad)\s+/i, '').replace(/[.:ঃ,।'"`\-]/g, ' ').replace(/\s+/g, ' ').trim();
+                    const toks = (s) => norm(s).split(' ').filter((t) => t.length >= 2);
+                    const overlap = (qt, target) => {
+                        if (!qt.length || !target) return 0;
+                        const tn = norm(target);
+                        if (!tn) return 0;
+                        const tt = tn.split(' ').filter((x) => x.length >= 2);
+                        return qt.filter((q) => tn.includes(q) || tt.some((t) => t.includes(q) || (q.length >= 4 && t.length >= 4 && q.slice(0, 4) === t.slice(0, 4)))).length / qt.length;
+                    };
+                    const input = body || {};
+                    const qBn = norm(input.nameBn), qEn = norm(input.nameEn), qF = norm(input.fatherName), qM = norm(input.motherName);
+                    const qBnT = toks(input.nameBn), qEnT = toks(input.nameEn), qFT = toks(input.fatherName), qMT = toks(input.motherName);
+                    const qNid = bnToEn(input.nid || '').replace(/\D/g, '');
+                    const qDob = bnToEn(input.dob || '').trim();
+                    const provided = [Boolean(qBn || qEn), Boolean(qF), Boolean(qM), Boolean(qDob), Boolean(qNid.length >= 6)].filter(Boolean).length;
+                    if (!provided) {
+                        sendJson(res, 200, { matches: [] }, { 'Cache-Control': 'no-store' });
+                        return;
+                    }
+                    const scored = [];
+                    for (const c of (Array.isArray(citizens) ? citizens : [])) {
+                        let score = 0;
+                        const reasons = [];
+                        const cNid = bnToEn(c.nid || '').replace(/\D/g, '');
+                        const cSnid = bnToEn(c.smartNid || '').replace(/\D/g, '');
+                        const cVot = bnToEn(c.voterNo || '').replace(/\D/g, '');
+                        if (qNid.length >= 6 && (cNid === qNid || cSnid === qNid || cVot === qNid)) { score = 100; reasons.push('এনআইডি/ভোটার নম্বর মিলেছে'); }
+                        if (qDob && String(c.dob || '').trim() === qDob) { score += 38; reasons.push('জন্ম তারিখ মিলেছে'); }
+                        const nb = Math.max(overlap(qBnT, c.nameBn), overlap(qEnT, c.nameEn));
+                        if ((qBn && norm(c.nameBn) === qBn) || (qEn && norm(c.nameEn) === qEn)) { score += 55; reasons.push('নাম সম্পূর্ণ মিলেছে'); }
+                        else if (nb >= 0.75) { score += 42; reasons.push('নাম প্রায় মিলেছে'); }
+                        else if (nb >= 0.45) { score += 26; reasons.push('নামের অংশ মিলেছে'); }
+                        const fo = overlap(qFT, c.fatherName);
+                        if (qF && norm(c.fatherName) === qF) { score += 38; reasons.push('পিতার নাম সম্পূর্ণ মিলেছে'); }
+                        else if (fo >= 0.75) { score += 28; reasons.push('পিতার নাম প্রায় মিলেছে'); }
+                        else if (fo >= 0.45) { score += 18; reasons.push('পিতার নামের অংশ মিলেছে'); }
+                        const mo = overlap(qMT, c.motherName);
+                        if (qM && norm(c.motherName) === qM) { score += 36; reasons.push('মাতার নাম সম্পূর্ণ মিলেছে'); }
+                        else if (mo >= 0.75) { score += 26; reasons.push('মাতার নাম প্রায় মিলেছে'); }
+                        else if (mo >= 0.45) { score += 16; reasons.push('মাতার নামের অংশ মিলেছে'); }
+                        const finalScore = Math.min(100, Math.round(score));
+                        if (finalScore >= (provided === 1 ? 16 : 28)) {
+                            scored.push({
+                                score: finalScore,
+                                reasons,
+                                citizen: {
+                                    id: c.id || '', serialNo: c.serialNo || '', voterNo: c.voterNo || '',
+                                    voterAreaCode: c.voterAreaCode || '', voterAreaName: c.voterAreaName || c.village || '',
+                                    ward: c.ward || '', gender: c.gender || '', nameBn: c.nameBn || '', nameEn: c.nameEn || '',
+                                    fatherName: c.fatherName || '', motherName: c.motherName || '', dob: c.dob || ''
+                                }
+                            });
+                        }
+                    }
+                    scored.sort((a, b) => b.score - a.score);
+                    sendJson(res, 200, { matches: scored.slice(0, 15) }, { 'Cache-Control': 'no-store' });
+                });
+            })
+            .catch((err) => sendDbError(res, err));
+        return;
+    }
+
     // 6a. API: Upsert a single citizen safely (Admin or Co-Admin/Staff; avoids re-uploading 24k+ rows)
     if (pathname === '/api/citizens/upsert' && req.method === 'POST') {
         if (!isPanelUser) {
@@ -2270,24 +2355,18 @@ const server = http.createServer((req, res) => {
                 });
 
                 const nidPrompt = [
-                    "You are an expert OCR reader for Bangladesh National ID (NID) cards and Smart NID cards (front or back side).",
-                    "Read every visible text carefully in both Bengali and English and return ONLY a valid JSON object matching the schema.",
-                    "Rules:",
-                    "- nameBn: Full name in Bengali exactly as printed (empty string if not visible).",
-                    "- nameEn: Full name in English uppercase exactly as printed (empty string if not visible).",
-                    "- dob: Date of birth normalized to YYYY-MM-DD using ASCII digits (e.g. '12 Jan 1990' -> '1990-01-12', empty string if not visible).",
-                    "- nid: NID / Smart NID / ID NO using ASCII digits only, removing spaces (10, 13, or 17 digits, empty string if not visible).",
-                    "- fatherName: Father's or husband's name as printed on the card (empty string if not visible).",
-                    "- motherName: Mother's name as printed on the card (empty string if not visible).",
-                    "- address: Full address text if visible (usually on back side, empty string if not visible).",
-                    "- cardSide: 'front', 'back', or 'unknown'.",
-                    "- notes: Short Bengali note only if the image is blurry, cropped, or not an NID card (otherwise empty string).",
-                    "Never guess or invent missing values. Use empty strings for unreadable fields."
+                    "Fast OCR for Bangladesh identity documents: NID/Smart NID cards (front/back), voter list PDF photos/screenshots, or printed slips.",
+                    "Extract whatever is visible from Name (Bengali/English), Father/Husband Name, Mother Name, Date of Birth (YYYY-MM-DD ASCII digits), NID/Voter No (ASCII digits only), and Address.",
+                    "Even if only 1-2 fields are visible (e.g. from a PDF row or partial photo), extract them accurately. Use empty strings for missing/unreadable fields.",
+                    "cardSide: 'front', 'back', 'document', or 'unknown'. notes: brief Bengali note only if blurry or unreadable."
                 ].join('\n');
 
                 const interaction = await ai.interactions.create({
                     model: 'gemini-helium',
                     store: false,
+                    generation_config: {
+                        thinking_level: 'low'
+                    },
                     input: [
                         { type: 'image', mime_type: mimeType, data: cleanBase64 },
                         { type: 'text', text: nidPrompt }
@@ -2340,11 +2419,20 @@ const server = http.createServer((req, res) => {
                     fatherName: cleanStr(parsed.fatherName, 150),
                     motherName: cleanStr(parsed.motherName, 150),
                     address: cleanStr(parsed.address, 400),
-                    cardSide: ['front', 'back', 'unknown'].includes(parsed.cardSide) ? parsed.cardSide : 'unknown',
+                    cardSide: ['front', 'back', 'document', 'unknown'].includes(parsed.cardSide) ? parsed.cardSide : 'unknown',
                     notes: cleanStr(parsed.notes, 250)
                 };
 
-                sendJson(res, 200, { success: true, mode: 'ai', extracted });
+                let matches = null;
+                if (body && body.autoMatch === true && db.isDatabaseEnabled()) {
+                    try {
+                        matches = await db.matchCitizensForScan(extracted);
+                    } catch (_) {
+                        matches = null;
+                    }
+                }
+
+                sendJson(res, 200, { success: true, mode: 'ai', extracted, matches });
             } catch (err) {
                 if (err && (err.message === 'INVALID_JSON' || err.message === 'PAYLOAD_TOO_LARGE')) {
                     sendJson(res, err.message === 'PAYLOAD_TOO_LARGE' ? 413 : 400, {

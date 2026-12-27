@@ -792,6 +792,257 @@ async function searchPublicVoters({ name = '', ward = '', gender = '' } = {}) {
     };
 }
 
+function normalizeScanDateIso(raw) {
+    const s = normDigitsDb(String(raw || '').trim());
+    if (!s) return '';
+    let m = s.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/);
+    if (m) return `${m[1]}-${String(m[2]).padStart(2, '0')}-${String(m[3]).padStart(2, '0')}`;
+    m = s.match(/^(\d{4})(\d{2})(\d{2})$/);
+    if (m && Number(m[2]) >= 1 && Number(m[2]) <= 12 && Number(m[3]) >= 1 && Number(m[3]) <= 31) {
+        return `${m[1]}-${m[2]}-${m[3]}`;
+    }
+    m = s.match(/(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})/);
+    if (m && Number(m[2]) >= 1 && Number(m[2]) <= 12) {
+        return `${m[3]}-${String(m[2]).padStart(2, '0')}-${String(m[1]).padStart(2, '0')}`;
+    }
+    return '';
+}
+
+function scanTokenOverlap(qTokens, targetStr) {
+    if (!qTokens.length || !targetStr) return 0;
+    const tNorm = stripHonorificsDb(targetStr);
+    if (!tNorm) return 0;
+    const tTokens = tNorm.split(' ').filter((t) => t.length >= 2);
+    let hits = 0;
+    for (const qt of qTokens) {
+        if (tNorm.includes(qt) || tTokens.some((tt) => tt.includes(qt) || (qt.length >= 4 && tt.length >= 4 && qt.slice(0, 4) === tt.slice(0, 4)))) {
+            hits++;
+        }
+    }
+    return hits / qTokens.length;
+}
+
+function scoreCitizenScanCandidate(c, q) {
+    let score = 0;
+    const reasons = [];
+
+    const cNid = normDigitsDb(c.nid).replace(/\D/g, '');
+    const cSmartNid = normDigitsDb(c.smartNid).replace(/\D/g, '');
+    const cVoter = normDigitsDb(c.voterNo).replace(/\D/g, '');
+    const cDob = normalizeScanDateIso(c.dob);
+
+    if (q.nid && q.nid.length >= 6) {
+        const idExact = (cNid && cNid === q.nid) || (cSmartNid && cSmartNid === q.nid) || (cVoter && cVoter === q.nid);
+        const idSuffix = q.nid.length >= 8 && (
+            (cNid && cNid.endsWith(q.nid)) || (cSmartNid && cSmartNid.endsWith(q.nid)) || (cVoter && cVoter.endsWith(q.nid))
+        );
+        if (idExact) {
+            score = Math.max(score, 100);
+            reasons.push('এনআইডি/ভোটার নম্বর মিলেছে');
+        } else if (idSuffix) {
+            score = Math.max(score, 94);
+            reasons.push('নম্বর আংশিক মিলেছে');
+        }
+    }
+
+    if (q.dobIso && cDob && q.dobIso === cDob) {
+        score += 38;
+        reasons.push('জন্ম তারিখ মিলেছে');
+    }
+
+    const cBnNorm = stripHonorificsDb(c.nameBn);
+    const cEnNorm = stripHonorificsDb(c.nameEn);
+    const exactBn = Boolean(q.nameBnNorm && cBnNorm && q.nameBnNorm === cBnNorm);
+    const exactEn = Boolean(q.nameEnNorm && cEnNorm && q.nameEnNorm === cEnNorm);
+    const bestNameOverlap = Math.max(
+        scanTokenOverlap(q.nameBnTokens, c.nameBn),
+        scanTokenOverlap(q.nameEnTokens, c.nameEn)
+    );
+    if (exactBn || exactEn) {
+        score += 55;
+        reasons.push('নাম সম্পূর্ণ মিলেছে');
+    } else if (bestNameOverlap >= 0.75) {
+        score += 42;
+        reasons.push('নাম প্রায় মিলেছে');
+    } else if (bestNameOverlap >= 0.45) {
+        score += 26;
+        reasons.push('নামের অংশ মিলেছে');
+    }
+
+    const cFatherNorm = stripHonorificsDb(c.fatherName);
+    const exactFather = Boolean(q.fatherNorm && cFatherNorm && q.fatherNorm === cFatherNorm);
+    const fOverlap = scanTokenOverlap(q.fatherTokens, c.fatherName);
+    if (exactFather) {
+        score += 38;
+        reasons.push('পিতার নাম সম্পূর্ণ মিলেছে');
+    } else if (fOverlap >= 0.75) {
+        score += 28;
+        reasons.push('পিতার নাম প্রায় মিলেছে');
+    } else if (fOverlap >= 0.45) {
+        score += 18;
+        reasons.push('পিতার নামের অংশ মিলেছে');
+    }
+
+    const cMotherNorm = stripHonorificsDb(c.motherName);
+    const exactMother = Boolean(q.motherNorm && cMotherNorm && q.motherNorm === cMotherNorm);
+    const mOverlap = scanTokenOverlap(q.motherTokens, c.motherName);
+    if (exactMother) {
+        score += 36;
+        reasons.push('মাতার নাম সম্পূর্ণ মিলেছে');
+    } else if (mOverlap >= 0.75) {
+        score += 26;
+        reasons.push('মাতার নাম প্রায় মিলেছে');
+    } else if (mOverlap >= 0.45) {
+        score += 16;
+        reasons.push('মাতার নামের অংশ মিলেছে');
+    }
+
+    const finalScore = Math.min(100, Math.round(score));
+    return { score: finalScore, reasons };
+}
+
+async function matchCitizensForScan(input = {}) {
+    const nameBn = String(input.nameBn || '').trim();
+    const nameEn = String(input.nameEn || '').trim();
+    const fatherName = String(input.fatherName || '').trim();
+    const motherName = String(input.motherName || '').trim();
+    const dobIso = normalizeScanDateIso(input.dob);
+    const nid = normDigitsDb(input.nid || '').replace(/\D/g, '');
+
+    const q = {
+        nameBnNorm: stripHonorificsDb(nameBn),
+        nameEnNorm: stripHonorificsDb(nameEn),
+        nameBnTokens: stripHonorificsDb(nameBn).split(' ').filter((t) => t.length >= 2).slice(0, 4),
+        nameEnTokens: stripHonorificsDb(nameEn).split(' ').filter((t) => t.length >= 2).slice(0, 4),
+        fatherNorm: stripHonorificsDb(fatherName),
+        fatherTokens: stripHonorificsDb(fatherName).split(' ').filter((t) => t.length >= 2).slice(0, 4),
+        motherNorm: stripHonorificsDb(motherName),
+        motherTokens: stripHonorificsDb(motherName).split(' ').filter((t) => t.length >= 2).slice(0, 4),
+        dobIso,
+        nid
+    };
+
+    const providedCount = [
+        Boolean(q.nameBnNorm || q.nameEnNorm),
+        Boolean(q.fatherNorm),
+        Boolean(q.motherNorm),
+        Boolean(q.dobIso),
+        Boolean(q.nid.length >= 6)
+    ].filter(Boolean).length;
+
+    if (providedCount === 0) return [];
+
+    const sql = getSql();
+    const params = [];
+    const orClauses = [];
+    const rankTerms = [];
+
+    if (q.nid.length >= 6) {
+        params.push(q.nid);
+        const idx = params.length;
+        orClauses.push(`nid = $${idx}`, `smart_nid = $${idx}`, `voter_no = $${idx}`);
+        rankTerms.push(`(CASE WHEN nid = $${idx} OR smart_nid = $${idx} OR voter_no = $${idx} THEN 100 ELSE 0 END)`);
+        if (q.nid.length >= 8) {
+            params.push(`%${escapeLikePattern(q.nid)}`);
+            const sIdx = params.length;
+            orClauses.push(`nid LIKE $${sIdx} ESCAPE '\\'`, `smart_nid LIKE $${sIdx} ESCAPE '\\'`);
+            rankTerms.push(`(CASE WHEN nid LIKE $${sIdx} ESCAPE '\\' OR smart_nid LIKE $${sIdx} ESCAPE '\\' THEN 80 ELSE 0 END)`);
+        }
+    }
+    if (q.dobIso) {
+        params.push(q.dobIso);
+        const dIdx = params.length;
+        orClauses.push(`dob = $${dIdx}::date`);
+        rankTerms.push(`(CASE WHEN dob = $${dIdx}::date THEN 45 ELSE 0 END)`);
+    }
+    for (const tok of q.nameBnTokens.slice(0, 2)) {
+        params.push(`%${escapeLikePattern(tok)}%`);
+        const nIdx = params.length;
+        orClauses.push(`COALESCE(name_bn, '') ILIKE $${nIdx} ESCAPE '\\'`);
+        rankTerms.push(`(CASE WHEN COALESCE(name_bn, '') ILIKE $${nIdx} ESCAPE '\\' THEN 25 ELSE 0 END)`);
+    }
+    for (const tok of q.nameEnTokens.slice(0, 2)) {
+        params.push(`%${escapeLikePattern(tok)}%`);
+        const eIdx = params.length;
+        orClauses.push(`COALESCE(name_en, '') ILIKE $${eIdx} ESCAPE '\\'`);
+        rankTerms.push(`(CASE WHEN COALESCE(name_en, '') ILIKE $${eIdx} ESCAPE '\\' THEN 25 ELSE 0 END)`);
+    }
+    if (q.fatherTokens.length > 0) {
+        params.push(`%${escapeLikePattern(q.fatherTokens.reduce((a, b) => (b.length > a.length ? b : a), q.fatherTokens[0]))}%`);
+        const fIdx = params.length;
+        orClauses.push(`COALESCE(father_name, '') ILIKE $${fIdx} ESCAPE '\\'`);
+        rankTerms.push(`(CASE WHEN COALESCE(father_name, '') ILIKE $${fIdx} ESCAPE '\\' THEN 20 ELSE 0 END)`);
+    }
+    if (q.motherTokens.length > 0) {
+        params.push(`%${escapeLikePattern(q.motherTokens.reduce((a, b) => (b.length > a.length ? b : a), q.motherTokens[0]))}%`);
+        const mIdx = params.length;
+        orClauses.push(`COALESCE(mother_name, '') ILIKE $${mIdx} ESCAPE '\\'`);
+        rankTerms.push(`(CASE WHEN COALESCE(mother_name, '') ILIKE $${mIdx} ESCAPE '\\' THEN 18 ELSE 0 END)`);
+    }
+
+    if (orClauses.length === 0) return [];
+
+    // Rank high-signal multi-field matches first so LIMIT 200 never drops exact records in 24k+ rows
+    params.push(200);
+    const orderExpr = rankTerms.length > 0 ? `(${rankTerms.join(' + ')}) DESC` : 'id DESC';
+    const rows = await sql.query(
+        `
+        SELECT id, serial_no, voter_no, voter_area_code, voter_area_name, ward, gender,
+               name_bn, name_en, father_name, mother_name, dob, nid, smart_nid, village
+        FROM citizens
+        WHERE is_active = TRUE AND (${orClauses.join(' OR ')})
+        ORDER BY ${orderExpr}
+        LIMIT $${params.length}
+        `,
+        params
+    );
+
+    const minScore = providedCount === 1 ? 16 : 28;
+    const scored = [];
+    for (const r of rows || []) {
+        const c = {
+            id: r.id || '',
+            serialNo: r.serial_no || '',
+            voterNo: r.voter_no || '',
+            voterAreaCode: r.voter_area_code || '',
+            voterAreaName: r.voter_area_name || r.village || '',
+            ward: r.ward || '',
+            gender: r.gender || '',
+            nameBn: r.name_bn || '',
+            nameEn: r.name_en || '',
+            fatherName: r.father_name || '',
+            motherName: r.mother_name || '',
+            dob: formatDateOutput(r.dob),
+            nid: r.nid || '',
+            smartNid: r.smart_nid || ''
+        };
+        const { score, reasons } = scoreCitizenScanCandidate(c, q);
+        if (score >= minScore) {
+            scored.push({
+                score,
+                reasons,
+                citizen: {
+                    id: c.id,
+                    serialNo: c.serialNo,
+                    voterNo: c.voterNo,
+                    voterAreaCode: c.voterAreaCode,
+                    voterAreaName: c.voterAreaName,
+                    ward: c.ward,
+                    gender: c.gender,
+                    nameBn: c.nameBn,
+                    nameEn: c.nameEn,
+                    fatherName: c.fatherName,
+                    motherName: c.motherName,
+                    dob: c.dob
+                }
+            });
+        }
+    }
+
+    scored.sort((a, b) => b.score - a.score);
+    return scored.slice(0, 15);
+}
+
 async function findCitizenForLogin(identifier) {
     const sql = getSql();
     const idVal = String(identifier || '').trim();
@@ -1474,6 +1725,7 @@ module.exports = {
     getPublicVoters,
     getPublicVoterAreas,
     searchPublicVoters,
+    matchCitizensForScan,
     findCitizenForLogin,
     syncCitizens,
     upsertSingleCitizen,

@@ -1344,6 +1344,177 @@ export default {
             }
         }
 
+        // Fast server-side citizen match for scanner (Panel only; avoids downloading 24k+ rows)
+        const matchCitizensWorker = async (input = {}) => {
+            const normDigitsW = (v) => String(v || '').replace(/[০-৯]/g, (d) => String('০১২৩৪৫৬৭৮৯'.indexOf(d)));
+            const stripHonW = (s) => String(s || '').toLowerCase()
+                .replace(/[\u200B-\u200D\uFEFF]/g, '')
+                .replace(/[.:ঃ,।'"`\-]/g, ' ')
+                .replace(/\s+/g, ' ')
+                .trim()
+                .replace(/^(মোছা|মো|মুহাম্মদ|মুহাম্মাদ|মোহাম্মদ|মোহাম্মাদ|md|mst|mohammad|muhammad)\s+/g, '')
+                .trim();
+            const escLikeW = (s) => String(s || '').replace(/[\\%_]/g, '\\$&');
+            const normDateW = (raw) => {
+                const s = normDigitsW(raw).trim();
+                let m = s.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/);
+                if (m) return `${m[1]}-${String(m[2]).padStart(2, '0')}-${String(m[3]).padStart(2, '0')}`;
+                m = s.match(/^(\d{4})(\d{2})(\d{2})$/);
+                if (m && Number(m[2]) >= 1 && Number(m[2]) <= 12 && Number(m[3]) >= 1 && Number(m[3]) <= 31) return `${m[1]}-${m[2]}-${m[3]}`;
+                m = s.match(/(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})/);
+                if (m && Number(m[2]) >= 1 && Number(m[2]) <= 12) return `${m[3]}-${String(m[2]).padStart(2, '0')}-${String(m[1]).padStart(2, '0')}`;
+                return '';
+            };
+            const overlapW = (qt, target) => {
+                if (!qt.length || !target) return 0;
+                const tn = stripHonW(target);
+                if (!tn) return 0;
+                const tt = tn.split(' ').filter((x) => x.length >= 2);
+                let hits = 0;
+                for (const q of qt) {
+                    if (tn.includes(q) || tt.some((t) => t.includes(q) || (q.length >= 4 && t.length >= 4 && q.slice(0, 4) === t.slice(0, 4)))) hits++;
+                }
+                return hits / qt.length;
+            };
+
+            const nameBn = String(input.nameBn || '').trim();
+            const nameEn = String(input.nameEn || '').trim();
+            const fatherName = String(input.fatherName || '').trim();
+            const motherName = String(input.motherName || '').trim();
+            const dobIso = normDateW(input.dob);
+            const nid = normDigitsW(input.nid).replace(/\D/g, '');
+            const q = {
+                nameBnNorm: stripHonW(nameBn),
+                nameEnNorm: stripHonW(nameEn),
+                nameBnTokens: stripHonW(nameBn).split(' ').filter((t) => t.length >= 2).slice(0, 4),
+                nameEnTokens: stripHonW(nameEn).split(' ').filter((t) => t.length >= 2).slice(0, 4),
+                fatherNorm: stripHonW(fatherName),
+                fatherTokens: stripHonW(fatherName).split(' ').filter((t) => t.length >= 2).slice(0, 4),
+                motherNorm: stripHonW(motherName),
+                motherTokens: stripHonW(motherName).split(' ').filter((t) => t.length >= 2).slice(0, 4),
+                dobIso,
+                nid
+            };
+            const providedCount = [Boolean(q.nameBnNorm || q.nameEnNorm), Boolean(q.fatherNorm), Boolean(q.motherNorm), Boolean(q.dobIso), Boolean(q.nid.length >= 6)].filter(Boolean).length;
+            if (providedCount === 0) return [];
+
+            const params = [];
+            const orClauses = [];
+            const rankTerms = [];
+            if (q.nid.length >= 6) {
+                params.push(q.nid);
+                const idx = params.length;
+                orClauses.push(`nid = $${idx}`, `smart_nid = $${idx}`, `voter_no = $${idx}`);
+                rankTerms.push(`(CASE WHEN nid = $${idx} OR smart_nid = $${idx} OR voter_no = $${idx} THEN 100 ELSE 0 END)`);
+                if (q.nid.length >= 8) {
+                    params.push(`%${escLikeW(q.nid)}`);
+                    const sIdx = params.length;
+                    orClauses.push(`nid LIKE $${sIdx} ESCAPE '\\'`, `smart_nid LIKE $${sIdx} ESCAPE '\\'`);
+                    rankTerms.push(`(CASE WHEN nid LIKE $${sIdx} ESCAPE '\\' OR smart_nid LIKE $${sIdx} ESCAPE '\\' THEN 80 ELSE 0 END)`);
+                }
+            }
+            if (q.dobIso) {
+                params.push(q.dobIso);
+                const dIdx = params.length;
+                orClauses.push(`dob = $${dIdx}::date`);
+                rankTerms.push(`(CASE WHEN dob = $${dIdx}::date THEN 45 ELSE 0 END)`);
+            }
+            for (const tok of q.nameBnTokens.slice(0, 2)) {
+                params.push(`%${escLikeW(tok)}%`);
+                const nIdx = params.length;
+                orClauses.push(`COALESCE(name_bn, '') ILIKE $${nIdx} ESCAPE '\\'`);
+                rankTerms.push(`(CASE WHEN COALESCE(name_bn, '') ILIKE $${nIdx} ESCAPE '\\' THEN 25 ELSE 0 END)`);
+            }
+            for (const tok of q.nameEnTokens.slice(0, 2)) {
+                params.push(`%${escLikeW(tok)}%`);
+                const eIdx = params.length;
+                orClauses.push(`COALESCE(name_en, '') ILIKE $${eIdx} ESCAPE '\\'`);
+                rankTerms.push(`(CASE WHEN COALESCE(name_en, '') ILIKE $${eIdx} ESCAPE '\\' THEN 25 ELSE 0 END)`);
+            }
+            if (q.fatherTokens.length > 0) {
+                params.push(`%${escLikeW(q.fatherTokens.reduce((a, b) => (b.length > a.length ? b : a), q.fatherTokens[0]))}%`);
+                const fIdx = params.length;
+                orClauses.push(`COALESCE(father_name, '') ILIKE $${fIdx} ESCAPE '\\'`);
+                rankTerms.push(`(CASE WHEN COALESCE(father_name, '') ILIKE $${fIdx} ESCAPE '\\' THEN 20 ELSE 0 END)`);
+            }
+            if (q.motherTokens.length > 0) {
+                params.push(`%${escLikeW(q.motherTokens.reduce((a, b) => (b.length > a.length ? b : a), q.motherTokens[0]))}%`);
+                const mIdx = params.length;
+                orClauses.push(`COALESCE(mother_name, '') ILIKE $${mIdx} ESCAPE '\\'`);
+                rankTerms.push(`(CASE WHEN COALESCE(mother_name, '') ILIKE $${mIdx} ESCAPE '\\' THEN 18 ELSE 0 END)`);
+            }
+            if (orClauses.length === 0) return [];
+
+            params.push(200);
+            const orderExpr = rankTerms.length > 0 ? `(${rankTerms.join(' + ')}) DESC` : 'id DESC';
+            const sql = getSql(env);
+            const rows = await sql.query(
+                `SELECT id, serial_no, voter_no, voter_area_code, voter_area_name, ward, gender,
+                        name_bn, name_en, father_name, mother_name, dob, nid, smart_nid, village
+                 FROM citizens
+                 WHERE is_active = TRUE AND (${orClauses.join(' OR ')})
+                 ORDER BY ${orderExpr}
+                 LIMIT $${params.length}`,
+                params
+            );
+            const minScore = providedCount === 1 ? 16 : 28;
+            const scored = [];
+            for (const r of rows || []) {
+                let score = 0;
+                const reasons = [];
+                const cNid = normDigitsW(r.nid).replace(/\D/g, '');
+                const cSnid = normDigitsW(r.smart_nid).replace(/\D/g, '');
+                const cVot = normDigitsW(r.voter_no).replace(/\D/g, '');
+                const cDob = normDateW(formatDateOutput(r.dob));
+                if (q.nid.length >= 6) {
+                    const exact = (cNid && cNid === q.nid) || (cSnid && cSnid === q.nid) || (cVot && cVot === q.nid);
+                    const suffix = q.nid.length >= 8 && ((cNid && cNid.endsWith(q.nid)) || (cSnid && cSnid.endsWith(q.nid)) || (cVot && cVot.endsWith(q.nid)));
+                    if (exact) { score = Math.max(score, 100); reasons.push('এনআইডি/ভোটার নম্বর মিলেছে'); }
+                    else if (suffix) { score = Math.max(score, 94); reasons.push('নম্বর আংশিক মিলেছে'); }
+                }
+                if (q.dobIso && cDob && q.dobIso === cDob) { score += 38; reasons.push('জন্ম তারিখ মিলেছে'); }
+                const bestName = Math.max(overlapW(q.nameBnTokens, r.name_bn), overlapW(q.nameEnTokens, r.name_en));
+                if ((q.nameBnNorm && stripHonW(r.name_bn) === q.nameBnNorm) || (q.nameEnNorm && stripHonW(r.name_en) === q.nameEnNorm)) { score += 55; reasons.push('নাম সম্পূর্ণ মিলেছে'); }
+                else if (bestName >= 0.75) { score += 42; reasons.push('নাম প্রায় মিলেছে'); }
+                else if (bestName >= 0.45) { score += 26; reasons.push('নামের অংশ মিলেছে'); }
+                const fO = overlapW(q.fatherTokens, r.father_name);
+                if (q.fatherNorm && stripHonW(r.father_name) === q.fatherNorm) { score += 38; reasons.push('পিতার নাম সম্পূর্ণ মিলেছে'); }
+                else if (fO >= 0.75) { score += 28; reasons.push('পিতার নাম প্রায় মিলেছে'); }
+                else if (fO >= 0.45) { score += 18; reasons.push('পিতার নামের অংশ মিলেছে'); }
+                const mO = overlapW(q.motherTokens, r.mother_name);
+                if (q.motherNorm && stripHonW(r.mother_name) === q.motherNorm) { score += 36; reasons.push('মাতার নাম সম্পূর্ণ মিলেছে'); }
+                else if (mO >= 0.75) { score += 26; reasons.push('মাতার নাম প্রায় মিলেছে'); }
+                else if (mO >= 0.45) { score += 16; reasons.push('মাতার নামের অংশ মিলেছে'); }
+                const finalScore = Math.min(100, Math.round(score));
+                if (finalScore >= minScore) {
+                    scored.push({
+                        score: finalScore,
+                        reasons,
+                        citizen: {
+                            id: r.id || '', serialNo: r.serial_no || '', voterNo: r.voter_no || '',
+                            voterAreaCode: r.voter_area_code || '', voterAreaName: r.voter_area_name || r.village || '',
+                            ward: r.ward || '', gender: r.gender || '', nameBn: r.name_bn || '', nameEn: r.name_en || '',
+                            fatherName: r.father_name || '', motherName: r.mother_name || '', dob: formatDateOutput(r.dob)
+                        }
+                    });
+                }
+            }
+            scored.sort((a, b) => b.score - a.score);
+            return scored.slice(0, 15);
+        };
+
+        if (normalizedPath === '/api/citizens/match' && method === 'POST') {
+            if (!isPanelUser) return jsonResponse(request, { error: 'অনাধিকার প্রবেশ নিষিদ্ধ (Access Denied)' }, 403);
+            if (!isSameOriginRequest(request)) return jsonResponse(request, { error: 'অবৈধ রিকোয়েস্ট উৎস (Invalid Origin)' }, 403);
+            try {
+                const payload = await request.json().catch(() => ({}));
+                const matches = await matchCitizensWorker(payload || {});
+                return jsonResponse(request, { matches }, 200, { 'Cache-Control': 'no-store' });
+            } catch (err) {
+                return errorResponse(request, err);
+            }
+        }
+
         // Upsert single citizen POST (Panel only; avoids re-uploading 24k+ rows)
         if (normalizedPath === '/api/citizens/upsert' && method === 'POST') {
             if (!isPanelUser) return jsonResponse(request, { error: 'অনাধিকার প্রবেশ নিষিদ্ধ (Access Denied)' }, 403);
@@ -1929,24 +2100,18 @@ export default {
                 });
 
                 const nidPrompt = [
-                    "You are an expert OCR reader for Bangladesh National ID (NID) cards and Smart NID cards (front or back side).",
-                    "Read every visible text carefully in both Bengali and English and return ONLY a valid JSON object matching the schema.",
-                    "Rules:",
-                    "- nameBn: Full name in Bengali exactly as printed (empty string if not visible).",
-                    "- nameEn: Full name in English uppercase exactly as printed (empty string if not visible).",
-                    "- dob: Date of birth normalized to YYYY-MM-DD using ASCII digits (e.g. '12 Jan 1990' -> '1990-01-12', empty string if not visible).",
-                    "- nid: NID / Smart NID / ID NO using ASCII digits only, removing spaces (10, 13, or 17 digits, empty string if not visible).",
-                    "- fatherName: Father's or husband's name as printed on the card (empty string if not visible).",
-                    "- motherName: Mother's name as printed on the card (empty string if not visible).",
-                    "- address: Full address text if visible (usually on back side, empty string if not visible).",
-                    "- cardSide: 'front', 'back', or 'unknown'.",
-                    "- notes: Short Bengali note only if the image is blurry, cropped, or not an NID card (otherwise empty string).",
-                    "Never guess or invent missing values. Use empty strings for unreadable fields."
+                    "Fast OCR for Bangladesh identity documents: NID/Smart NID cards (front/back), voter list PDF photos/screenshots, or printed slips.",
+                    "Extract whatever is visible from Name (Bengali/English), Father/Husband Name, Mother Name, Date of Birth (YYYY-MM-DD ASCII digits), NID/Voter No (ASCII digits only), and Address.",
+                    "Even if only 1-2 fields are visible (e.g. from a PDF row or partial photo), extract them accurately. Use empty strings for missing/unreadable fields.",
+                    "cardSide: 'front', 'back', 'document', or 'unknown'. notes: brief Bengali note only if blurry or unreadable."
                 ].join('\n');
 
                 const interaction = await ai.interactions.create({
                     model: 'gemini-helium',
                     store: false,
+                    generation_config: {
+                        thinking_level: 'low'
+                    },
                     input: [
                         { type: 'image', mime_type: mimeType, data: cleanBase64 },
                         { type: 'text', text: nidPrompt }
@@ -1996,11 +2161,20 @@ export default {
                     fatherName: cleanStr(parsed.fatherName, 150),
                     motherName: cleanStr(parsed.motherName, 150),
                     address: cleanStr(parsed.address, 400),
-                    cardSide: ['front', 'back', 'unknown'].includes(parsed.cardSide) ? parsed.cardSide : 'unknown',
+                    cardSide: ['front', 'back', 'document', 'unknown'].includes(parsed.cardSide) ? parsed.cardSide : 'unknown',
                     notes: cleanStr(parsed.notes, 250)
                 };
 
-                return jsonResponse(request, { success: true, mode: 'ai', extracted }, 200);
+                let matches = null;
+                if (body && body.autoMatch === true) {
+                    try {
+                        matches = await matchCitizensWorker(extracted);
+                    } catch {
+                        matches = null;
+                    }
+                }
+
+                return jsonResponse(request, { success: true, mode: 'ai', extracted, matches }, 200);
             } catch (err) {
                 const status = Number((err && (err.status || err.statusCode)) || 0);
                 const msg = String((err && err.message) || '');

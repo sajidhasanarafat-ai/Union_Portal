@@ -197,6 +197,23 @@
             padding: 0.3rem 0.75rem;
             border-radius: 8px;
             white-space: nowrap;
+            max-width: calc(100% - 24px);
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        @media (max-width: 768px) {
+            .scan-stage.is-camera-active {
+                aspect-ratio: 3 / 4;
+                min-height: 360px;
+                max-height: 62vh;
+            }
+            .scan-stage.is-camera-active video {
+                object-fit: cover;
+            }
+            .scan-stage.is-camera-active .scan-guide-frame {
+                width: min(90%, 340px);
+                aspect-ratio: 1.45 / 1;
+            }
         }
         .scan-placeholder {
             text-align: center;
@@ -631,8 +648,8 @@
 
             <div class="page-intro-bar">
                 <div>
-                    <h1>আইডি কার্ড স্ক্যান করুন</h1>
-                    <p>জাতীয় পরিচয়পত্রের ছবি বা বারকোড স্ক্যান করে দ্রুত নাগরিকের তথ্য খুঁজে বের করুন</p>
+                    <h1>আইডি কার্ড / ডকুমেন্ট স্ক্যান করুন</h1>
+                    <p>এনআইডি কার্ড, ভোটার তালিকা PDF বা যেকোনো কাগজের ছবি দিলেই ২–৩ সেকেন্ডে তথ্য খুঁজে বের করুন</p>
                 </div>
                 <a href="/citizens" class="btn-secondary btn-small">ভোটার তালিকা</a>
             </div>
@@ -648,7 +665,7 @@
                             ১. ফ্রি স্ক্যান (বারকোড + OCR)
                             <span class="scan-mode-tag">সম্পূর্ণ ফ্রি</span>
                         </span>
-                        <span class="scan-mode-desc">স্মার্ট কার্ডের পেছনের বারকোড (PDF417) অথবা সামনের ছবির সাধারণ OCR (বাংলা ও ইংরেজি) সরাসরি ব্রাউজারে পড়বে।</span>
+                        <span class="scan-mode-desc">স্মার্ট কার্ডের বারকোড (PDF417) অথবা বাংলা ও ইংরেজি সাধারণ OCR সরাসরি ব্রাউজারে পড়বে।</span>
                     </span>
                 </button>
 
@@ -658,10 +675,10 @@
                     </span>
                     <span class="scan-mode-body">
                         <span class="scan-mode-title">
-                            ২. এআই ক্লাউড ভিশন OCR
-                            <span class="scan-mode-tag">সর্বোচ্চ নির্ভুল</span>
+                            ২. এআই ফাস্ট ভিশন OCR
+                            <span class="scan-mode-tag">২–৩ সেকেন্ডে</span>
                         </span>
-                        <span class="scan-mode-desc">বাঁকা, কম আলো বা পুরোনো আইডি কার্ড থেকেও বাংলা ও ইংরেজি নাম, জন্ম তারিখ, এনআইডি ও পিতা-মাতার নাম নির্ভুলভাবে পড়বে।</span>
+                        <span class="scan-mode-desc">এনআইডি কার্ড, ভোটার তালিকা PDF বা যেকোনো কাগজের ছবি থেকে নাম, পিতা, মাতা বা জন্ম তারিখ দ্রুত পড়ে সরাসরি ডাটাবেসে মিলাবে।</span>
                     </span>
                 </button>
             </div>
@@ -681,15 +698,15 @@
 
                     <div class="scan-stage" id="scan-drop-zone">
                         <video id="camera-video" class="hidden" playsinline autoplay muted></video>
-                        <img id="preview-image" class="hidden" alt="আইডি কার্ডের প্রিভিউ">
+                        <img id="preview-image" class="hidden" alt="আইডি কার্ড বা ডকুমেন্টের প্রিভিউ">
                         <div id="camera-overlay" class="scan-guide-overlay hidden">
                             <div class="scan-guide-frame"></div>
-                            <span class="scan-guide-label" id="camera-guide-label">আইডি কার্ডটি ফ্রেমের ভেতরে সোজা করে ধরুন</span>
+                            <span class="scan-guide-label" id="camera-guide-label">আইডি কার্ড বা কাগজটি ফ্রেমের ভেতরে ধরুন</span>
                         </div>
                         <div id="stage-placeholder" class="scan-placeholder">
                             <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"></rect><circle cx="9" cy="10" r="2"></circle><path d="M15 9h3"></path><path d="M15 13h3"></path><path d="M7 16h10"></path></svg>
-                            <strong>আইডি কার্ডের ছবি তুলুন বা আপলোড করুন</strong>
-                            <span>JPG, PNG বা WebP ছবি এখানে টেনে এনেও ছাড়তে পারবেন</span>
+                            <strong>আইডি কার্ড, ভোটার তালিকা বা কাগজের ছবি দিন</strong>
+                            <span>ছবি আপলোড করলেই স্বয়ংক্রিয়ভাবে স্ক্যান ও খোঁজা শুরু হবে</span>
                         </div>
                     </div>
 
@@ -802,7 +819,7 @@
                                 তথ্য দিয়ে নাগরিক খুঁজুন
                             </button>
                             <button type="button" class="btn-secondary" onclick="refreshCitizensCache(true)">
-                                তালিকা রিফ্রেশ করুন
+                                পুনরায় খুঁজুন
                             </button>
                         </div>
 
@@ -822,7 +839,7 @@
                         </div>
                         <div id="match-results-container">
                             <div class="match-empty">
-                                আইডি কার্ড স্ক্যান করুন অথবা উপরের ঘরে নাম / জন্ম তারিখ / এনআইডি লিখে <strong>"তথ্য দিয়ে নাগরিক খুঁজুন"</strong> বাটনে ক্লিক করুন।
+                                এনআইডি, ভোটার তালিকা PDF বা কাগজের ছবি দিন—অথবা উপরের ঘরে <strong>নাম, পিতার নাম, মাতার নাম বা জন্ম তারিখ</strong>-এর যেকোনো একটি লিখে খুঁজুন।
                             </div>
                         </div>
                     </section>
@@ -841,10 +858,13 @@
         let currentFacingMode = 'environment';
         let liveBarcodeTimer = null;
         let liveBarcodeBusy = false;
-        let citizensCache = null;
         let zxingPromise = null;
         let tesseractPromise = null;
+        let ocrWorker = null;
+        let ocrWorkerPromise = null;
+        let ocrProgressHandler = null;
         let isScanning = false;
+        const SCAN_MODE_STORAGE_KEY = 'union_scan_mode';
 
         const BN_DIGITS = '০১২৩৪৫৬৭৮৯';
         const EN_MONTHS = {
@@ -951,6 +971,7 @@
 
         function setScanMode(mode) {
             currentMode = mode === 'ai' ? 'ai' : 'free';
+            try { localStorage.setItem(SCAN_MODE_STORAGE_KEY, currentMode); } catch (e) {}
             const btnFree = document.getElementById('mode-btn-free');
             const btnAi = document.getElementById('mode-btn-ai');
             const badge = document.getElementById('active-mode-badge');
@@ -966,14 +987,14 @@
             if (currentMode === 'free') {
                 badge.textContent = 'ফ্রি মোড চালু';
                 freeControls.classList.remove('hidden');
-                runBtn.textContent = 'ফ্রি স্ক্যান শুরু করুন';
-                tips.innerHTML = '<li>ভালো ফলাফলের জন্য পর্যাপ্ত আলোয় কার্ডটি সোজা ও স্পষ্ট করে ধরুন।</li><li>ফ্রি মোডে কার্ডের পেছনের বারকোড সবচেয়ে দ্রুত ও নির্ভুলভাবে পড়ে; সামনের অংশের জন্য সাধারণ OCR ব্যবহার হয়।</li>';
+                runBtn.textContent = 'আবার ফ্রি স্ক্যান করুন';
+                tips.innerHTML = '<li>ছবি আপলোড করলেই স্বয়ংক্রিয়ভাবে স্ক্যান শুরু হবে; ফ্রি মোডে বারকোড সবচেয়ে দ্রুত পড়ে।</li><li>প্রথমবার OCR চালু হলে ভাষা ডাটা লোড হতে কয়েক সেকেন্ড লাগে, পরের স্ক্যানগুলো অনেক দ্রুত হবে।</li>';
                 if (cameraStream) startLiveBarcodeLoop();
             } else {
-                badge.textContent = 'এআই ভিশন মোড চালু';
+                badge.textContent = 'এআই ফাস্ট মোড চালু';
                 freeControls.classList.add('hidden');
-                runBtn.textContent = 'এআই দিয়ে স্ক্যান করুন';
-                tips.innerHTML = '<li>এআই মোডে কার্ডের সামনের বা পেছনের যেকোনো ছবি থেকে বাংলা ও ইংরেজি তথ্য খুব নির্ভুলভাবে পড়া হয়।</li><li>পুরোনো, হালকা ঝাপসা বা বাঁকা ছবিতেও এআই ভালো কাজ করে।</li>';
+                runBtn.textContent = 'আবার এআই স্ক্যান করুন';
+                tips.innerHTML = '<li>এনআইডি কার্ড, ভোটার তালিকা PDF বা যেকোনো কাগজের ছবি দিলেই ২–৩ সেকেন্ডে তথ্য পড়ে সরাসরি মিলিয়ে দেখাবে।</li><li>নাম, পিতার নাম, মাতার নাম বা জন্ম তারিখের যেকোনো একটি স্পষ্ট থাকলে সেটাই খুঁজে বের করবে।</li>';
                 stopLiveBarcodeLoop();
             }
         }
@@ -993,7 +1014,7 @@
             setScanButtonsEnabled(true);
         }
 
-        function compressImageElementToDataUrl(source, maxDim = 1400, quality = 0.86) {
+        function compressImageElementToDataUrl(source, maxDim = 1024, quality = 0.78) {
             const w = source.videoWidth || source.naturalWidth || source.width;
             const h = source.videoHeight || source.naturalHeight || source.height;
             if (!w || !h) return '';
@@ -1016,17 +1037,18 @@
                 return;
             }
             stopCamera();
+            showStatus('ছবি প্রস্তুত করে স্বয়ংক্রিয়ভাবে স্ক্যান শুরু করা হচ্ছে...', 'info', 15);
             const reader = new FileReader();
             reader.onload = () => {
                 const img = new Image();
                 img.onload = () => {
-                    const dataUrl = compressImageElementToDataUrl(img, 1400, 0.86);
+                    const dataUrl = compressImageElementToDataUrl(img, 1024, 0.78);
                     if (!dataUrl) {
                         showStatus('ছবিটি পড়া যায়নি। অন্য একটি ছবি চেষ্টা করুন।', 'error');
                         return;
                     }
                     setPreviewImage(dataUrl, 'image/jpeg');
-                    showStatus('ছবি প্রস্তুত হয়েছে। স্ক্যান শুরু করতে নিচের বাটনে ক্লিক করুন।', 'info');
+                    runSelectedScan();
                 };
                 img.onerror = () => showStatus('ছবিটি লোড করা যায়নি।', 'error');
                 img.src = String(reader.result || '');
@@ -1045,16 +1067,18 @@
                     video: {
                         facingMode: { ideal: currentFacingMode },
                         width: { ideal: 1280 },
-                        height: { ideal: 720 }
+                        height: { ideal: 960 }
                     },
                     audio: false
                 });
+                const stage = document.getElementById('scan-drop-zone');
                 const video = document.getElementById('camera-video');
                 const img = document.getElementById('preview-image');
                 const placeholder = document.getElementById('stage-placeholder');
                 const overlay = document.getElementById('camera-overlay');
                 video.srcObject = cameraStream;
                 await video.play();
+                stage.classList.add('is-camera-active');
                 img.classList.add('hidden');
                 placeholder.classList.add('hidden');
                 video.classList.remove('hidden');
@@ -1066,7 +1090,7 @@
                 showStatus(
                     currentMode === 'free'
                         ? 'ক্যামেরা চালু হয়েছে। স্মার্ট কার্ডের বারকোড ধরলে অটো-স্ক্যান হবে, অথবা "ছবি তুলে স্ক্যান করুন" চাপুন।'
-                        : 'ক্যামেরা চালু হয়েছে। কার্ডটি ফ্রেমে সোজা করে ধরে "ছবি তুলে স্ক্যান করুন" চাপুন।',
+                        : 'ক্যামেরা চালু হয়েছে। কার্ড বা কাগজটি ফ্রেমে ধরে "ছবি তুলে স্ক্যান করুন" চাপুন।',
                     'info'
                 );
                 if (currentMode === 'free') startLiveBarcodeLoop();
@@ -1081,6 +1105,8 @@
                 cameraStream.getTracks().forEach((t) => t.stop());
                 cameraStream = null;
             }
+            const stage = document.getElementById('scan-drop-zone');
+            if (stage) stage.classList.remove('is-camera-active');
             const video = document.getElementById('camera-video');
             if (video) {
                 video.srcObject = null;
@@ -1107,7 +1133,7 @@
                 showStatus('ক্যামেরা এখনো প্রস্তুত হয়নি। একটু অপেক্ষা করুন।', 'warn');
                 return;
             }
-            const dataUrl = compressImageElementToDataUrl(video, 1400, 0.88);
+            const dataUrl = compressImageElementToDataUrl(video, 1024, 0.80);
             stopCamera();
             setPreviewImage(dataUrl, 'image/jpeg');
             await runSelectedScan();
@@ -1143,7 +1169,7 @@
                     if (codes && codes.length > 0 && codes[0].rawValue) {
                         const raw = String(codes[0].rawValue).trim();
                         if (raw.length >= 10) {
-                            const dataUrl = compressImageElementToDataUrl(video, 1400, 0.86);
+                            const dataUrl = compressImageElementToDataUrl(video, 1024, 0.78);
                             stopCamera();
                             setPreviewImage(dataUrl, 'image/jpeg');
                             const parsed = parseBangladeshBarcode(raw);
@@ -1196,6 +1222,26 @@
                     .then(() => window.Tesseract);
             }
             return tesseractPromise;
+        }
+
+        async function getOcrWorker() {
+            if (ocrWorker) return ocrWorker;
+            if (!ocrWorkerPromise) {
+                ocrWorkerPromise = (async () => {
+                    const Tesseract = await ensureTesseract();
+                    const worker = await Tesseract.createWorker('ben+eng', 1, {
+                        logger: (m) => {
+                            if (typeof ocrProgressHandler === 'function') ocrProgressHandler(m);
+                        }
+                    });
+                    ocrWorker = worker;
+                    return worker;
+                })().catch((err) => {
+                    ocrWorkerPromise = null;
+                    throw err;
+                });
+            }
+            return ocrWorkerPromise;
         }
 
         function parseBangladeshBarcode(raw) {
@@ -1421,10 +1467,10 @@
                     if (d) out.dob = d;
                 }
 
-                // NID / Smart NID Number (tolerate OCR letter swaps O->0, I/l->1, S->5, B->8 only on NID lines)
-                if (!out.nid && /(NID\s*No|NID|ID\s*NO|জাত[ীি]য়\s*পরিচয়|আইডি)/i.test(line)) {
+                // NID / Smart NID / Voter Number (tolerate OCR letter swaps O->0, I/l->1, S->5, B->8 only on ID lines)
+                if (!out.nid && /(NID\s*No|NID|ID\s*NO|জাত[ীি]য়\s*পরিচয়|আইডি|ভোটার\s*নং|ভোটার\s*নম্বর)/i.test(line)) {
                     const combined = (line + ' ' + (lines[i + 1] || ''))
-                        .replace(/NID\s*No\.?|ID\s*NO\.?|NID/gi, ' ')
+                        .replace(/NID\s*No\.?|ID\s*NO\.?|NID|ভোটার\s*নং|ভোটার\s*নম্বর/gi, ' ')
                         .replace(/[Oo]/g, '0')
                         .replace(/[Il|]/g, '1')
                         .replace(/[Ss]/g, '5')
@@ -1433,7 +1479,7 @@
                     const digits = compact.match(/(?:\d\s*){10,17}/);
                     if (digits) {
                         const clean = digits[0].replace(/\D/g, '');
-                        if (clean.length === 10 || clean.length === 13 || clean.length === 17) out.nid = clean;
+                        if (clean.length === 10 || clean.length === 12 || clean.length === 13 || clean.length === 17) out.nid = clean;
                     }
                 }
 
@@ -1504,8 +1550,8 @@
                     img.onerror = reject;
                     img.src = dataUrl;
                 });
-                const maxSide = 1800;
-                const scale = Math.min(2, Math.max(1, maxSide / Math.max(img.naturalWidth || 1, img.naturalHeight || 1)));
+                const maxSide = 1200;
+                const scale = Math.min(1.5, Math.max(1, maxSide / Math.max(img.naturalWidth || 1, img.naturalHeight || 1)));
                 const w = Math.max(1, Math.round((img.naturalWidth || img.width) * scale));
                 const h = Math.max(1, Math.round((img.naturalHeight || img.height) * scale));
                 const canvas = document.createElement('canvas');
@@ -1516,9 +1562,9 @@
                 const imgData = ctx.getImageData(0, 0, w, h);
                 const d = imgData.data;
 
-                // Soft grayscale + contrast stretch (gentle enough to keep dark bottom NID digits readable!)
+                // Fast grayscale + contrast stretch
                 let minL = 255, maxL = 0;
-                for (let i = 0; i < d.length; i += 16) {
+                for (let i = 0; i < d.length; i += 24) {
                     const lum = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
                     if (lum < minL) minL = lum;
                     if (lum > maxL) maxL = lum;
@@ -1527,14 +1573,14 @@
                 for (let i = 0; i < d.length; i += 4) {
                     const lum = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
                     let norm = ((lum - minL) / span) * 255;
-                    norm = (norm - 128) * 1.38 + 138;
+                    norm = (norm - 128) * 1.32 + 136;
                     const v = norm < 0 ? 0 : (norm > 255 ? 255 : Math.round(norm));
                     d[i] = v;
                     d[i + 1] = v;
                     d[i + 2] = v;
                 }
                 ctx.putImageData(imgData, 0, 0);
-                return canvas.toDataURL('image/png');
+                return canvas.toDataURL('image/jpeg', 0.85);
             } catch (e) {
                 return dataUrl;
             }
@@ -1637,27 +1683,32 @@
 
         async function runFreeOcrScan() {
             if (!currentImageDataUrl) {
-                showStatus('প্রথমে একটি আইডি কার্ডের ছবি তুলুন বা আপলোড করুন।', 'warn');
+                showStatus('প্রথমে একটি আইডি কার্ড বা কাগজের ছবি তুলুন বা আপলোড করুন।', 'warn');
                 return false;
             }
+            const startedAt = performance.now();
             isScanning = true;
             setScanButtonsEnabled(true);
-            showStatus('সাধারণ OCR ইঞ্জিন প্রস্তুত হচ্ছে (প্রথমবার বাংলা ডাটা লোড হতে কিছু সময় লাগতে পারে)...', 'info', 10);
+            showStatus(
+                ocrWorker ? 'সাধারণ OCR দিয়ে দ্রুত লেখা পড়া হচ্ছে...' : 'সাধারণ OCR ইঞ্জিন প্রস্তুত হচ্ছে (প্রথমবার বাংলা ডাটা লোড হচ্ছে)...',
+                'info',
+                10
+            );
             try {
-                const Tesseract = await ensureTesseract();
-                showStatus('ছবিটি OCR-এর জন্য পরিষ্কার ও কনট্রাস্ট বাড়ানো হচ্ছে...', 'info', 14);
-                const ocrReadyUrl = await preprocessImageForOcr(currentImageDataUrl);
-                const res = await Tesseract.recognize(ocrReadyUrl, 'ben+eng', {
-                    logger: (m) => {
-                        if (m && typeof m.progress === 'number') {
-                            const pct = 15 + Math.round(m.progress * 80);
-                            const label = m.status === 'recognizing text'
-                                ? `বাংলা ও ইংরেজি লেখা পড়া হচ্ছে... (${toBnDigits(Math.round(m.progress * 100))}%)`
-                                : 'OCR ভাষা ডাটা লোড হচ্ছে...';
-                            showStatus(label, 'info', pct);
-                        }
+                ocrProgressHandler = (m) => {
+                    if (m && typeof m.progress === 'number') {
+                        const pct = 15 + Math.round(m.progress * 80);
+                        const label = m.status === 'recognizing text'
+                            ? `বাংলা ও ইংরেজি লেখা পড়া হচ্ছে... (${toBnDigits(Math.round(m.progress * 100))}%)`
+                            : 'OCR ভাষা ডাটা লোড হচ্ছে...';
+                        showStatus(label, 'info', pct);
                     }
-                });
+                };
+                const [worker, ocrReadyUrl] = await Promise.all([
+                    getOcrWorker(),
+                    preprocessImageForOcr(currentImageDataUrl)
+                ]);
+                const res = await worker.recognize(ocrReadyUrl);
                 const rawText = (res && res.data && res.data.text) ? res.data.text : '';
                 if (!rawText.trim()) {
                     showStatus('ছবি থেকে কোনো স্পষ্ট লেখা পাওয়া যায়নি। ভালো আলোতে সোজা ছবি তুলে আবার চেষ্টা করুন।', 'warn');
@@ -1665,19 +1716,21 @@
                 }
                 const parsed = parseFreeOcrText(rawText);
                 applyExtractedFields(parsed, 'ফ্রি সাধারণ OCR', rawText);
-                const foundAny = parsed.nameBn || parsed.nameEn || parsed.dob || parsed.nid;
+                const foundAny = parsed.nameBn || parsed.nameEn || parsed.dob || parsed.nid || parsed.fatherName || parsed.motherName;
+                const elapsed = ((performance.now() - startedAt) / 1000).toFixed(1);
                 showStatus(
                     foundAny
-                        ? 'সাধারণ OCR সম্পন্ন হয়েছে। প্রয়োজনে তথ্য মিলিয়ে সংশোধন করে নিন।'
-                        : 'লেখা পড়া হয়েছে, তবে নাম বা জন্ম তারিখ স্বয়ংক্রিয়ভাবে আলাদা করা যায়নি। নিচের কাঁচা টেক্সট দেখে তথ্য বসিয়ে খুঁজুন।',
+                        ? `সাধারণ OCR সম্পন্ন হয়েছে (${toBnDigits(elapsed)} সেকেন্ড)। প্রয়োজনে তথ্য মিলিয়ে সংশোধন করে নিন।`
+                        : 'লেখা পড়া হয়েছে, তবে নাম বা জন্ম তারিখ আলাদা করা যায়নি। নিচের কাঁচা টেক্সট দেখে তথ্য বসিয়ে খুঁজুন।',
                     foundAny ? 'success' : 'warn'
                 );
                 await searchCitizenMatches();
                 return true;
             } catch (err) {
-                showStatus('সাধারণ OCR চালাতে সমস্যা হয়েছে। ইন্টারনেট সংযোগ পরীক্ষা করুন অথবা এআই ভিশন মোড ব্যবহার করুন।', 'error');
+                showStatus('সাধারণ OCR চালাতে সমস্যা হয়েছে। ইন্টারনেট সংযোগ পরীক্ষা করুন অথবা এআই ফাস্ট ভিশন মোড ব্যবহার করুন।', 'error');
                 return false;
             } finally {
+                ocrProgressHandler = null;
                 isScanning = false;
                 setScanButtonsEnabled(Boolean(currentImageDataUrl));
             }
@@ -1685,12 +1738,13 @@
 
         async function runAiScan() {
             if (!currentImageDataUrl) {
-                showStatus('প্রথমে একটি আইডি কার্ডের ছবি তুলুন বা আপলোড করুন।', 'warn');
+                showStatus('প্রথমে একটি আইডি কার্ড বা কাগজের ছবি তুলুন বা আপলোড করুন।', 'warn');
                 return;
             }
+            const startedAt = performance.now();
             isScanning = true;
             setScanButtonsEnabled(true);
-            showStatus('এআই ভিশন দিয়ে আইডি কার্ডের বাংলা ও ইংরেজি তথ্য পড়া হচ্ছে...', 'info', 45);
+            showStatus('এআই ফাস্ট ভিশন দিয়ে ছবি পড়া ও ডাটাবেসে খোঁজা হচ্ছে...', 'info', 45);
             try {
                 const res = await fetch('/api/scan-nid', {
                     method: 'POST',
@@ -1698,7 +1752,8 @@
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
                         imageBase64: currentImageDataUrl,
-                        mimeType: currentImageMime || 'image/jpeg'
+                        mimeType: currentImageMime || 'image/jpeg',
+                        autoMatch: true
                     })
                 });
                 const data = await res.json().catch(() => ({}));
@@ -1721,15 +1776,22 @@
                     return;
                 }
                 const ext = data.extracted || {};
-                const sideLabel = ext.cardSide === 'front' ? 'সামনের অংশ' : (ext.cardSide === 'back' ? 'পেছনের অংশ' : '');
-                const label = sideLabel ? `এআই ভিশন OCR (${sideLabel})` : 'এআই ভিশন OCR';
+                const sideLabel = ext.cardSide === 'front'
+                    ? 'সামনের অংশ'
+                    : (ext.cardSide === 'back' ? 'পেছনের অংশ' : (ext.cardSide === 'document' ? 'ভোটার তালিকা / কাগজ' : ''));
+                const label = sideLabel ? `এআই ফাস্ট ভিশন (${sideLabel})` : 'এআই ফাস্ট ভিশন';
                 applyExtractedFields(ext, label, '');
-                if (ext.notes) {
-                    showStatus(`এআই স্ক্যান সম্পন্ন হয়েছে। নোট: ${ext.notes}`, 'warn');
+                if (Array.isArray(data.matches)) {
+                    renderCitizenMatches(data.matches);
                 } else {
-                    showStatus('এআই ভিশন স্ক্যান সফলভাবে সম্পন্ন হয়েছে!', 'success');
+                    await searchCitizenMatches();
                 }
-                await searchCitizenMatches();
+                const elapsed = ((performance.now() - startedAt) / 1000).toFixed(1);
+                if (ext.notes) {
+                    showStatus(`সম্পন্ন (${toBnDigits(elapsed)} সেকেন্ড)। নোট: ${ext.notes}`, 'warn');
+                } else {
+                    showStatus(`এআই ফাস্ট স্ক্যান সম্পন্ন হয়েছে (${toBnDigits(elapsed)} সেকেন্ড)!`, 'success');
+                }
             } catch (err) {
                 showStatus('সার্ভারের সাথে সংযোগ ব্যর্থ হয়েছে। অনুগ্রহ করে আবার চেষ্টা করুন।', 'error');
             } finally {
@@ -1740,7 +1802,7 @@
 
         async function runSelectedScan() {
             if (!currentImageDataUrl) {
-                showStatus('প্রথমে একটি আইডি কার্ডের ছবি তুলুন বা আপলোড করুন।', 'warn');
+                showStatus('প্রথমে একটি আইডি কার্ড বা কাগজের ছবি তুলুন বা আপলোড করুন।', 'warn');
                 return;
             }
             if (currentMode === 'ai') {
@@ -1769,176 +1831,19 @@
             document.getElementById('raw-text-content').textContent = '';
             document.getElementById('match-count-label').classList.add('hidden');
             document.getElementById('match-results-container').innerHTML =
-                '<div class="match-empty">আইডি কার্ড স্ক্যান করুন অথবা উপরের ঘরে নাম / জন্ম তারিখ / এনআইডি লিখে <strong>"তথ্য দিয়ে নাগরিক খুঁজুন"</strong> বাটনে ক্লিক করুন।</div>';
+                '<div class="match-empty">এনআইডি, ভোটার তালিকা PDF বা কাগজের ছবি দিন—অথবা উপরের ঘরে <strong>নাম, পিতার নাম, মাতার নাম বা জন্ম তারিখ</strong>-এর যেকোনো একটি লিখে খুঁজুন।</div>';
             hideStatus();
             setScanButtonsEnabled(false);
         }
 
-        async function refreshCitizensCache(showToastMsg = false) {
-            try {
-                const chunkSize = 5000;
-                const firstRes = await fetch(`/api/citizens?limit=${chunkSize}&offset=0&envelope=1`, { credentials: 'same-origin', cache: 'no-store' });
-                if (!firstRes.ok) throw new Error('FETCH_FAILED');
-                const firstJson = await firstRes.json();
-                let list = [];
-                if (Array.isArray(firstJson)) {
-                    list = firstJson;
-                } else {
-                    list = Array.isArray(firstJson && firstJson.items) ? [...firstJson.items] : [];
-                    const total = Number((firstJson && firstJson.total) || list.length);
-                    const offsets = [];
-                    for (let off = chunkSize; off < total; off += chunkSize) offsets.push(off);
-                    for (let i = 0; i < offsets.length; i += 3) {
-                        const batch = await Promise.all(
-                            offsets.slice(i, i + 3).map(async (off) => {
-                                const res = await fetch(`/api/citizens?limit=${chunkSize}&offset=${off}&envelope=1`, { credentials: 'same-origin', cache: 'no-store' });
-                                if (!res.ok) throw new Error('FETCH_FAILED');
-                                const json = await res.json();
-                                return Array.isArray(json && json.items) ? json.items : (Array.isArray(json) ? json : []);
-                            })
-                        );
-                        for (const items of batch) {
-                            for (const item of items) list.push(item);
-                        }
-                    }
-                }
-                citizensCache = list;
-                if (showToastMsg && window.UnionUI && window.UnionUI.showToast) {
-                    window.UnionUI.showToast(`তালিকা আপডেট হয়েছে (মোট ${toBnDigits(citizensCache.length)} জন)।`);
-                } else if (showToastMsg) {
-                    showStatus(`নাগরিক তালিকা রিফ্রেশ হয়েছে (মোট ${toBnDigits(citizensCache.length)} জন)।`, 'success');
-                }
-                return citizensCache;
-            } catch (err) {
-                showStatus('নাগরিকের তালিকা লোড করা যায়নি। অনুগ্রহ করে আবার চেষ্টা করুন।', 'error');
-                return [];
-            }
+        async function refreshCitizensCache() {
+            await searchCitizenMatches();
         }
 
-        function computeTokenOverlapScore(qTokens, targetStr) {
-            if (!qTokens.length || !targetStr) return 0;
-            const tNorm = normalizeName(targetStr);
-            if (!tNorm) return 0;
-            const tTokens = tNorm.split(' ').filter((t) => t.length >= 2);
-            let hits = 0;
-            for (const qt of qTokens) {
-                if (tNorm.includes(qt) || tTokens.some((tt) => tt.includes(qt) || (qt.length >= 4 && tt.length >= 4 && qt.slice(0, 4) === tt.slice(0, 4)))) {
-                    hits++;
-                }
-            }
-            return hits / qTokens.length;
-        }
-
-        async function searchCitizenMatches() {
-            const nameBn = document.getElementById('ext-name-bn').value.trim();
-            const nameEn = document.getElementById('ext-name-en').value.trim();
-            const rawDob = document.getElementById('ext-dob').value.trim();
-            const nid = toAsciiDigits(document.getElementById('ext-nid').value).replace(/\D/g, '');
-            const father = document.getElementById('ext-father').value.trim();
-            const mother = document.getElementById('ext-mother').value.trim();
-            const dobIso = normalizeDateToIso(rawDob);
-
+        function renderCitizenMatches(matches) {
             const container = document.getElementById('match-results-container');
             const countBadge = document.getElementById('match-count-label');
-
-            if (!nameBn && !nameEn && !dobIso && !nid && !father && !mother) {
-                countBadge.classList.add('hidden');
-                container.innerHTML = '<div class="match-empty">খোঁজার জন্য অন্তত নাম, জন্ম তারিখ অথবা এনআইডি নম্বর প্রদান করুন।</div>';
-                return;
-            }
-
-            if (!Array.isArray(citizensCache)) {
-                container.innerHTML = '<div class="match-empty">ডাটাবেস থেকে নাগরিকের তালিকা লোড হচ্ছে...</div>';
-                await refreshCitizensCache(false);
-            }
-            if (!Array.isArray(citizensCache) || citizensCache.length === 0) {
-                countBadge.classList.add('hidden');
-                container.innerHTML = '<div class="match-empty">ডাটাবেসে এখনো কোনো নাগরিকের তথ্য পাওয়া যায়নি।</div>';
-                return;
-            }
-
-            const qBnNorm = normalizeName(nameBn);
-            const qEnNorm = normalizeName(nameEn);
-            const qBnTokens = nameTokens(nameBn);
-            const qEnTokens = nameTokens(nameEn);
-            const qFatherTokens = nameTokens(father);
-            const qMotherTokens = nameTokens(mother);
-
-            const scored = [];
-            for (const c of citizensCache) {
-                let score = 0;
-                const reasons = [];
-
-                const cNid = toAsciiDigits(c.nid).replace(/\D/g, '');
-                const cSmartNid = toAsciiDigits(c.smartNid).replace(/\D/g, '');
-                const cVoter = toAsciiDigits(c.voterNo).replace(/\D/g, '');
-                const cDob = normalizeDateToIso(c.dob);
-
-                // Exact ID match (10/13/17 digits or last 10 digits for smart/old match)
-                if (nid && nid.length >= 8) {
-                    const idExact = (cNid && cNid === nid) || (cSmartNid && cSmartNid === nid) || (cVoter && cVoter === nid);
-                    const idSuffix = (nid.length >= 10 && (
-                        (cNid && cNid.endsWith(nid)) || (cSmartNid && cSmartNid.endsWith(nid))
-                    ));
-                    if (idExact) {
-                        score = Math.max(score, 100);
-                        reasons.push('এনআইডি/ভোটার নম্বর মিলেছে');
-                    } else if (idSuffix) {
-                        score = Math.max(score, 96);
-                        reasons.push('এনআইডি আংশিক-সম্পূর্ণ মিলেছে');
-                    }
-                }
-
-                // Exact DOB match
-                const dobExact = Boolean(dobIso && cDob && dobIso === cDob);
-                if (dobExact) {
-                    score += 40;
-                    reasons.push('জন্ম তারিখ মিলেছে');
-                }
-
-                // Name match (Bangla or English)
-                const cBnNorm = normalizeName(c.nameBn);
-                const cEnNorm = normalizeName(c.nameEn);
-                const exactBn = Boolean(qBnNorm && cBnNorm && qBnNorm === cBnNorm);
-                const exactEn = Boolean(qEnNorm && cEnNorm && qEnNorm === cEnNorm);
-                const bnOverlap = Math.max(
-                    computeTokenOverlapScore(qBnTokens, c.nameBn),
-                    computeTokenOverlapScore(qBnTokens, c.fatherName) * 0.25
-                );
-                const enOverlap = computeTokenOverlapScore(qEnTokens, c.nameEn);
-                const bestOverlap = Math.max(bnOverlap, enOverlap);
-
-                if (exactBn || exactEn) {
-                    score += 55;
-                    reasons.push('নাম সম্পূর্ণ মিলেছে');
-                } else if (bestOverlap >= 0.75) {
-                    score += 42;
-                    reasons.push('নাম প্রায় মিলেছে');
-                } else if (bestOverlap >= 0.45) {
-                    score += 26;
-                    reasons.push('নামের অংশ মিলেছে');
-                }
-
-                // Father & Mother bonus
-                const fOverlap = computeTokenOverlapScore(qFatherTokens, c.fatherName);
-                const mOverlap = computeTokenOverlapScore(qMotherTokens, c.motherName);
-                if (fOverlap >= 0.6) {
-                    score += 14;
-                    reasons.push('পিতার নাম মিলেছে');
-                }
-                if (mOverlap >= 0.6) {
-                    score += 12;
-                    reasons.push('মাতার নাম মিলেছে');
-                }
-
-                const finalScore = Math.min(100, Math.round(score));
-                if (finalScore >= 40) {
-                    scored.push({ citizen: c, score: finalScore, reasons });
-                }
-            }
-
-            scored.sort((a, b) => b.score - a.score);
-            const top = scored.slice(0, 10);
+            const top = Array.isArray(matches) ? matches.slice(0, 15) : [];
 
             if (top.length === 0) {
                 countBadge.textContent = '০ জন পাওয়া গেছে';
@@ -1955,7 +1860,10 @@
             countBadge.textContent = `${toBnDigits(top.length)} জন মিলেছে`;
             countBadge.classList.remove('hidden');
 
-            container.innerHTML = `<div class="match-list">${top.map(({ citizen: c, score, reasons }) => {
+            container.innerHTML = `<div class="match-list">${top.map((item) => {
+                const c = item && item.citizen ? item.citizen : item || {};
+                const score = Number((item && item.score) || 0);
+                const reasons = Array.isArray(item && item.reasons) ? item.reasons : [];
                 const isHigh = score >= 80;
                 const displayName = c.nameBn || c.nameEn || 'নাম উল্লেখ নেই';
                 const profileHref = `/profile?id=${encodeURIComponent(c.id || '')}`;
@@ -1983,6 +1891,45 @@
                     </article>
                 `;
             }).join('')}</div>`;
+        }
+
+        async function searchCitizenMatches() {
+            const nameBn = document.getElementById('ext-name-bn').value.trim();
+            const nameEn = document.getElementById('ext-name-en').value.trim();
+            const rawDob = document.getElementById('ext-dob').value.trim();
+            const nid = toAsciiDigits(document.getElementById('ext-nid').value).replace(/\D/g, '');
+            const fatherName = document.getElementById('ext-father').value.trim();
+            const motherName = document.getElementById('ext-mother').value.trim();
+            const dob = normalizeDateToIso(rawDob) || rawDob;
+
+            const container = document.getElementById('match-results-container');
+            const countBadge = document.getElementById('match-count-label');
+
+            if (!nameBn && !nameEn && !dob && !nid && !fatherName && !motherName) {
+                countBadge.classList.add('hidden');
+                container.innerHTML = '<div class="match-empty">খোঁজার জন্য অন্তত নাম, পিতার নাম, মাতার নাম, জন্ম তারিখ অথবা এনআইডি নম্বর প্রদান করুন।</div>';
+                return;
+            }
+
+            container.innerHTML = '<div class="match-empty">ডাটাবেসে দ্রুত খোঁজা হচ্ছে...</div>';
+            try {
+                const res = await fetch('/api/citizens/match', {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ nameBn, nameEn, dob, nid, fatherName, motherName })
+                });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok) {
+                    countBadge.classList.add('hidden');
+                    container.innerHTML = `<div class="match-empty">${escHtml(data.error || 'তথ্য খুঁজতে সমস্যা হয়েছে।')}</div>`;
+                    return;
+                }
+                renderCitizenMatches(data.matches || []);
+            } catch (err) {
+                countBadge.classList.add('hidden');
+                container.innerHTML = '<div class="match-empty">সার্ভারের সাথে সংযোগ ব্যর্থ হয়েছে। অনুগ্রহ করে আবার চেষ্টা করুন।</div>';
+            }
         }
 
         async function logoutAdmin() {
@@ -2029,7 +1976,22 @@
                 else stopLiveBarcodeLoop();
             });
 
-            setScanMode('free');
+            ['ext-name-bn', 'ext-name-en', 'ext-dob', 'ext-nid', 'ext-father', 'ext-mother', 'ext-address'].forEach((id) => {
+                const el = document.getElementById(id);
+                if (el) {
+                    el.addEventListener('keydown', (e) => {
+                        if (e.key === 'Enter') {
+                            e.preventDefault();
+                            searchCitizenMatches();
+                        }
+                    });
+                }
+            });
+
+            const savedMode = (() => {
+                try { return localStorage.getItem(SCAN_MODE_STORAGE_KEY); } catch (e) { return null; }
+            })();
+            setScanMode(savedMode === 'ai' ? 'ai' : 'free');
             window.addEventListener('pagehide', stopCamera);
             window.addEventListener('beforeunload', stopCamera);
         });
