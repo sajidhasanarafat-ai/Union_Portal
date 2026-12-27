@@ -471,6 +471,11 @@
     async function portalLogout() {
         clearAuth();
         try {
+            if (typeof indexedDB !== "undefined") {
+                indexedDB.deleteDatabase("union_citizens_cache_v1");
+            }
+        } catch (e) {}
+        try {
             await fetch("/api/logout", { method: "POST", credentials: "same-origin" });
         } catch (e) {
             // ignore network error on logout

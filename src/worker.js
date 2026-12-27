@@ -1398,6 +1398,86 @@ export default {
             const providedCount = [Boolean(q.nameBnNorm || q.nameEnNorm), Boolean(q.fatherNorm), Boolean(q.motherNorm), Boolean(q.dobIso), Boolean(q.nid.length >= 6)].filter(Boolean).length;
             if (providedCount === 0) return [];
 
+            const sql = getSql(env);
+            const minScore = providedCount === 1 ? 16 : 28;
+            const scoreRowsW = (rows) => {
+                const list = [];
+                for (const r of rows || []) {
+                    let score = 0;
+                    const reasons = [];
+                    const cNid = normDigitsW(r.nid).replace(/\D/g, '');
+                    const cSnid = normDigitsW(r.smart_nid).replace(/\D/g, '');
+                    const cVot = normDigitsW(r.voter_no).replace(/\D/g, '');
+                    const cDob = normDateW(formatDateOutput(r.dob));
+                    if (q.nid.length >= 6) {
+                        const exact = (cNid && cNid === q.nid) || (cSnid && cSnid === q.nid) || (cVot && cVot === q.nid);
+                        const suffix = q.nid.length >= 8 && ((cNid && cNid.endsWith(q.nid)) || (cSnid && cSnid.endsWith(q.nid)) || (cVot && cVot.endsWith(q.nid)));
+                        if (exact) { score = Math.max(score, 100); reasons.push('এনআইডি/ভোটার নম্বর মিলেছে'); }
+                        else if (suffix) { score = Math.max(score, 94); reasons.push('নম্বর আংশিক মিলেছে'); }
+                    }
+                    if (q.dobIso && cDob && q.dobIso === cDob) { score += 38; reasons.push('জন্ম তারিখ মিলেছে'); }
+                    const bestName = Math.max(overlapW(q.nameBnTokens, r.name_bn), overlapW(q.nameEnTokens, r.name_en));
+                    if ((q.nameBnNorm && stripHonW(r.name_bn) === q.nameBnNorm) || (q.nameEnNorm && stripHonW(r.name_en) === q.nameEnNorm)) { score += 55; reasons.push('নাম সম্পূর্ণ মিলেছে'); }
+                    else if (bestName >= 0.75) { score += 42; reasons.push('নাম প্রায় মিলেছে'); }
+                    else if (bestName >= 0.45) { score += 26; reasons.push('নামের অংশ মিলেছে'); }
+                    const fO = overlapW(q.fatherTokens, r.father_name);
+                    if (q.fatherNorm && stripHonW(r.father_name) === q.fatherNorm) { score += 38; reasons.push('পিতার নাম সম্পূর্ণ মিলেছে'); }
+                    else if (fO >= 0.75) { score += 28; reasons.push('পিতার নাম প্রায় মিলেছে'); }
+                    else if (fO >= 0.45) { score += 18; reasons.push('পিতার নামের অংশ মিলেছে'); }
+                    const mO = overlapW(q.motherTokens, r.mother_name);
+                    if (q.motherNorm && stripHonW(r.mother_name) === q.motherNorm) { score += 36; reasons.push('মাতার নাম সম্পূর্ণ মিলেছে'); }
+                    else if (mO >= 0.75) { score += 26; reasons.push('মাতার নাম প্রায় মিলেছে'); }
+                    else if (mO >= 0.45) { score += 16; reasons.push('মাতার নামের অংশ মিলেছে'); }
+                    const finalScore = Math.min(100, Math.round(score));
+                    if (finalScore >= minScore) {
+                        list.push({
+                            score: finalScore,
+                            reasons,
+                            citizen: {
+                                id: r.id || '', serialNo: r.serial_no || '', voterNo: r.voter_no || '',
+                                voterAreaCode: r.voter_area_code || '', voterAreaName: r.voter_area_name || r.village || '',
+                                ward: r.ward || '', gender: r.gender || '', nameBn: r.name_bn || '', nameEn: r.name_en || '',
+                                fatherName: r.father_name || '', motherName: r.mother_name || '', dob: formatDateOutput(r.dob)
+                            }
+                        });
+                    }
+                }
+                list.sort((a, b) => b.score - a.score);
+                return list.slice(0, 15);
+            };
+
+            // Fast path 1: exact NID / Smart NID / Voter No lookup
+            if (q.nid.length >= 10) {
+                const exactRows = await sql.query(
+                    `SELECT id, serial_no, voter_no, voter_area_code, voter_area_name, ward, gender,
+                            name_bn, name_en, father_name, mother_name, dob, nid, smart_nid, village
+                     FROM citizens
+                     WHERE is_active = TRUE AND (nid = $1 OR smart_nid = $1 OR voter_no = $1)
+                     LIMIT 10`,
+                    [q.nid]
+                );
+                const exactScored = scoreRowsW(exactRows);
+                if (exactScored.length > 0 && exactScored[0].score >= 95) {
+                    return exactScored;
+                }
+            }
+
+            // Fast path 2: exact DOB lookup
+            if (q.dobIso) {
+                const dobRows = await sql.query(
+                    `SELECT id, serial_no, voter_no, voter_area_code, voter_area_name, ward, gender,
+                            name_bn, name_en, father_name, mother_name, dob, nid, smart_nid, village
+                     FROM citizens
+                     WHERE is_active = TRUE AND dob = $1::date
+                     LIMIT 120`,
+                    [q.dobIso]
+                );
+                const dobScored = scoreRowsW(dobRows);
+                if (dobScored.length > 0 && dobScored[0].score >= 85) {
+                    return dobScored;
+                }
+            }
+
             const params = [];
             const orClauses = [];
             const rankTerms = [];
@@ -1447,7 +1527,6 @@ export default {
 
             params.push(200);
             const orderExpr = rankTerms.length > 0 ? `(${rankTerms.join(' + ')}) DESC` : 'id DESC';
-            const sql = getSql(env);
             const rows = await sql.query(
                 `SELECT id, serial_no, voter_no, voter_area_code, voter_area_name, ward, gender,
                         name_bn, name_en, father_name, mother_name, dob, nid, smart_nid, village
@@ -1457,50 +1536,7 @@ export default {
                  LIMIT $${params.length}`,
                 params
             );
-            const minScore = providedCount === 1 ? 16 : 28;
-            const scored = [];
-            for (const r of rows || []) {
-                let score = 0;
-                const reasons = [];
-                const cNid = normDigitsW(r.nid).replace(/\D/g, '');
-                const cSnid = normDigitsW(r.smart_nid).replace(/\D/g, '');
-                const cVot = normDigitsW(r.voter_no).replace(/\D/g, '');
-                const cDob = normDateW(formatDateOutput(r.dob));
-                if (q.nid.length >= 6) {
-                    const exact = (cNid && cNid === q.nid) || (cSnid && cSnid === q.nid) || (cVot && cVot === q.nid);
-                    const suffix = q.nid.length >= 8 && ((cNid && cNid.endsWith(q.nid)) || (cSnid && cSnid.endsWith(q.nid)) || (cVot && cVot.endsWith(q.nid)));
-                    if (exact) { score = Math.max(score, 100); reasons.push('এনআইডি/ভোটার নম্বর মিলেছে'); }
-                    else if (suffix) { score = Math.max(score, 94); reasons.push('নম্বর আংশিক মিলেছে'); }
-                }
-                if (q.dobIso && cDob && q.dobIso === cDob) { score += 38; reasons.push('জন্ম তারিখ মিলেছে'); }
-                const bestName = Math.max(overlapW(q.nameBnTokens, r.name_bn), overlapW(q.nameEnTokens, r.name_en));
-                if ((q.nameBnNorm && stripHonW(r.name_bn) === q.nameBnNorm) || (q.nameEnNorm && stripHonW(r.name_en) === q.nameEnNorm)) { score += 55; reasons.push('নাম সম্পূর্ণ মিলেছে'); }
-                else if (bestName >= 0.75) { score += 42; reasons.push('নাম প্রায় মিলেছে'); }
-                else if (bestName >= 0.45) { score += 26; reasons.push('নামের অংশ মিলেছে'); }
-                const fO = overlapW(q.fatherTokens, r.father_name);
-                if (q.fatherNorm && stripHonW(r.father_name) === q.fatherNorm) { score += 38; reasons.push('পিতার নাম সম্পূর্ণ মিলেছে'); }
-                else if (fO >= 0.75) { score += 28; reasons.push('পিতার নাম প্রায় মিলেছে'); }
-                else if (fO >= 0.45) { score += 18; reasons.push('পিতার নামের অংশ মিলেছে'); }
-                const mO = overlapW(q.motherTokens, r.mother_name);
-                if (q.motherNorm && stripHonW(r.mother_name) === q.motherNorm) { score += 36; reasons.push('মাতার নাম সম্পূর্ণ মিলেছে'); }
-                else if (mO >= 0.75) { score += 26; reasons.push('মাতার নাম প্রায় মিলেছে'); }
-                else if (mO >= 0.45) { score += 16; reasons.push('মাতার নামের অংশ মিলেছে'); }
-                const finalScore = Math.min(100, Math.round(score));
-                if (finalScore >= minScore) {
-                    scored.push({
-                        score: finalScore,
-                        reasons,
-                        citizen: {
-                            id: r.id || '', serialNo: r.serial_no || '', voterNo: r.voter_no || '',
-                            voterAreaCode: r.voter_area_code || '', voterAreaName: r.voter_area_name || r.village || '',
-                            ward: r.ward || '', gender: r.gender || '', nameBn: r.name_bn || '', nameEn: r.name_en || '',
-                            fatherName: r.father_name || '', motherName: r.mother_name || '', dob: formatDateOutput(r.dob)
-                        }
-                    });
-                }
-            }
-            scored.sort((a, b) => b.score - a.score);
-            return scored.slice(0, 15);
+            return scoreRowsW(rows);
         };
 
         if (normalizedPath === '/api/citizens/match' && method === 'POST') {
@@ -2107,7 +2143,7 @@ export default {
                 ].join('\n');
 
                 const interaction = await ai.interactions.create({
-                    model: 'gemini-helium',
+                    model: 'gemini-3.5-flash-lite',
                     store: false,
                     generation_config: {
                         thinking_level: 'low'

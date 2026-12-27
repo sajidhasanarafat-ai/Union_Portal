@@ -1401,12 +1401,12 @@ const server = http.createServer((req, res) => {
     if (pathname === '/api/site-settings' && req.method === 'GET') {
         if (db.isDatabaseEnabled()) {
             db.getSiteSettings()
-                .then((settings) => sendJson(res, 200, settings, { 'Cache-Control': 'no-cache' }))
+                .then((settings) => sendJson(res, 200, settings, { 'Cache-Control': 'public, max-age=30, stale-while-revalidate=60' }))
                 .catch((err) => sendDbError(res, err));
             return;
         }
         readSiteSettingsFile((err, settings) => {
-            sendJson(res, 200, settings || { leadershipSectionEnabled: true }, { 'Cache-Control': 'no-cache' });
+            sendJson(res, 200, settings || { leadershipSectionEnabled: true }, { 'Cache-Control': 'public, max-age=30, stale-while-revalidate=60' });
         });
         return;
     }
@@ -1457,7 +1457,7 @@ const server = http.createServer((req, res) => {
     if (pathname === '/api/leadership-messages' && req.method === 'GET') {
         if (db.isDatabaseEnabled()) {
             db.getLeadershipMessages()
-                .then((list) => sendJson(res, 200, list, { 'Cache-Control': 'no-cache' }))
+                .then((list) => sendJson(res, 200, list, { 'Cache-Control': 'public, max-age=30, stale-while-revalidate=60' }))
                 .catch((err) => sendDbError(res, err));
             return;
         }
@@ -1467,7 +1467,7 @@ const server = http.createServer((req, res) => {
                 return;
             }
             const sorted = [...list].sort((a, b) => (Number(a.sortOrder) || 0) - (Number(b.sortOrder) || 0));
-            sendJson(res, 200, sorted, { 'Cache-Control': 'no-cache' });
+            sendJson(res, 200, sorted, { 'Cache-Control': 'public, max-age=30, stale-while-revalidate=60' });
         });
         return;
     }
@@ -2362,7 +2362,7 @@ const server = http.createServer((req, res) => {
                 ].join('\n');
 
                 const interaction = await ai.interactions.create({
-                    model: 'gemini-helium',
+                    model: 'gemini-3.5-flash-lite',
                     store: false,
                     generation_config: {
                         thinking_level: 'low'

@@ -6,7 +6,8 @@
     <title>ইউনিয়ন পোর্টাল | স্মার্ট নাগরিক তথ্য সেবা</title>
     <link rel="icon" type="image/png" href="/logo.png">
     <link rel="stylesheet" href="/tailwind.css">
-    <link rel="stylesheet" href="/style.css">
+    <link rel="preload" as="image" href="/hero-bg.jpg">
+    <link rel="stylesheet" href="/style.css?v=20261226b">
     <script src="/ui.js" defer></script>
     <style>
         /* Public Landing Navbar */
@@ -1377,7 +1378,7 @@
             const chairmanSection = document.getElementById("chairman");
             let enabled = true;
             try {
-                const res = await fetch("/api/site-settings", { credentials: "same-origin", cache: "no-store" });
+                const res = await fetch("/api/site-settings", { credentials: "same-origin" });
                 if (res.ok) {
                     const data = await res.json();
                     enabled = !(data && data.leadershipSectionEnabled === false);

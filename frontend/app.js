@@ -90,6 +90,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (window.UnionUI && typeof window.UnionUI.syncSessionFromServer === "function") {
         const info = await window.UnionUI.syncSessionFromServer();
         if (!info || !info.authenticated || (info.role !== "admin" && info.role !== "co_admin")) {
+            clearCitizensCache();
             window.location.href = "/login";
             return;
         }
@@ -161,8 +162,160 @@ function setupRolePermissions() {
     }
 }
 
-// Load citizens from API in lightweight chunks (handles 24k–100k+ voters cleanly without memory timeouts)
-async function loadCitizens() {
+// IndexedDB cache for fast repeat loads on /dashboard and /citizens (stale-while-revalidate)
+const CITIZENS_CACHE_DB = "union_citizens_cache_v1";
+const CITIZENS_CACHE_STORE = "cache";
+const CITIZENS_CACHE_KEY = "all_citizens";
+const CITIZENS_CACHE_TTL_MS = 5 * 60 * 1000;
+let _bgRefreshInFlight = false;
+
+function openCitizensCacheDb() {
+    return new Promise((resolve) => {
+        if (typeof indexedDB === "undefined") return resolve(null);
+        try {
+            const req = indexedDB.open(CITIZENS_CACHE_DB, 1);
+            req.onupgradeneeded = () => {
+                const db = req.result;
+                if (!db.objectStoreNames.contains(CITIZENS_CACHE_STORE)) {
+                    db.createObjectStore(CITIZENS_CACHE_STORE, { keyPath: "key" });
+                }
+            };
+            req.onsuccess = () => resolve(req.result);
+            req.onerror = () => resolve(null);
+        } catch (_) {
+            resolve(null);
+        }
+    });
+}
+
+async function readCitizensCache() {
+    const db = await openCitizensCacheDb();
+    if (!db) return null;
+    return new Promise((resolve) => {
+        try {
+            const tx = db.transaction(CITIZENS_CACHE_STORE, "readonly");
+            const req = tx.objectStore(CITIZENS_CACHE_STORE).get(CITIZENS_CACHE_KEY);
+            req.onsuccess = () => resolve(req.result || null);
+            req.onerror = () => resolve(null);
+        } catch (_) {
+            resolve(null);
+        }
+    });
+}
+
+async function writeCitizensCache(items) {
+    if (!Array.isArray(items)) return;
+    const db = await openCitizensCacheDb();
+    if (!db) return;
+    return new Promise((resolve) => {
+        try {
+            const tx = db.transaction(CITIZENS_CACHE_STORE, "readwrite");
+            tx.objectStore(CITIZENS_CACHE_STORE).put({
+                key: CITIZENS_CACHE_KEY,
+                savedAt: Date.now(),
+                items
+            });
+            tx.oncomplete = () => resolve();
+            tx.onerror = () => resolve();
+        } catch (_) {
+            resolve();
+        }
+    });
+}
+
+function clearCitizensCache() {
+    try {
+        if (typeof indexedDB !== "undefined") {
+            indexedDB.deleteDatabase(CITIZENS_CACHE_DB);
+        }
+    } catch (_) {}
+}
+
+function syncCitizensCache() {
+    void writeCitizensCache(state.citizens);
+}
+
+async function fetchAllCitizensFromApi(readErrorMessage) {
+    const firstUrl = `${API_URL}?limit=${CITIZENS_CHUNK_SIZE}&offset=0&envelope=1`;
+    const firstRes = await fetch(firstUrl, { method: "GET", credentials: "same-origin", cache: "no-store" });
+    if (firstRes.status === 401) {
+        clearCitizensCache();
+        window.location.href = "/login";
+        throw new Error("UNAUTHORIZED");
+    }
+    if (!firstRes.ok) {
+        throw new Error(await readErrorMessage(firstRes));
+    }
+
+    const firstPayload = await firstRes.json();
+    // Support plain array fallback if talking to an older response shape
+    if (Array.isArray(firstPayload)) {
+        return firstPayload.map(c => ({ ...c, approved: c.approved !== false }));
+    }
+
+    const allItems = Array.isArray(firstPayload && firstPayload.items)
+        ? firstPayload.items.map(c => ({ ...c, approved: c.approved !== false }))
+        : [];
+    const total = Number((firstPayload && firstPayload.total) || allItems.length);
+    const offsets = [];
+    for (let off = CITIZENS_CHUNK_SIZE; off < total; off += CITIZENS_CHUNK_SIZE) {
+        offsets.push(off);
+    }
+
+    // Fetch remaining chunks in parallel batches of 4 to keep Worker/Neon load gentle while reducing total time
+    for (let i = 0; i < offsets.length; i += 4) {
+        const batchOffsets = offsets.slice(i, i + 4);
+        const batchResults = await Promise.all(
+            batchOffsets.map(async (off) => {
+                const res = await fetch(
+                    `${API_URL}?limit=${CITIZENS_CHUNK_SIZE}&offset=${off}&envelope=1`,
+                    { method: "GET", credentials: "same-origin", cache: "no-store" }
+                );
+                if (res.status === 401) {
+                    clearCitizensCache();
+                    window.location.href = "/login";
+                    throw new Error("UNAUTHORIZED");
+                }
+                if (!res.ok) {
+                    throw new Error(await readErrorMessage(res));
+                }
+                const json = await res.json();
+                return Array.isArray(json && json.items) ? json.items : (Array.isArray(json) ? json : []);
+            })
+        );
+        for (const items of batchResults) {
+            for (const c of items) {
+                allItems.push({ ...c, approved: c.approved !== false });
+            }
+        }
+    }
+
+    return allItems;
+}
+
+function refreshCitizensInBackground(readErrorMessage) {
+    if (_bgRefreshInFlight) return;
+    _bgRefreshInFlight = true;
+    fetchAllCitizensFromApi(readErrorMessage)
+        .then((freshItems) => {
+            if (!Array.isArray(freshItems)) return;
+            state.citizens = freshItems;
+            void writeCitizensCache(freshItems);
+            const activeTag = document.activeElement && document.activeElement.tagName;
+            const isEditing = Boolean(document.querySelector(".modal.show")) || activeTag === "INPUT" || activeTag === "TEXTAREA";
+            if (!isEditing) {
+                renderDashboard();
+            }
+        })
+        .catch(() => {})
+        .finally(() => {
+            _bgRefreshInFlight = false;
+        });
+}
+
+// Load citizens from IndexedDB cache immediately, then API in lightweight chunks when missing or stale
+async function loadCitizens(options = {}) {
+    const force = Boolean(options && options.force);
     state.isLoading = true;
     state.loadError = "";
     state.loadedFullIds = new Set();
@@ -176,64 +329,21 @@ async function loadCitizens() {
     };
 
     try {
-        const firstUrl = `${API_URL}?limit=${CITIZENS_CHUNK_SIZE}&offset=0&envelope=1`;
-        const firstRes = await fetch(firstUrl, { method: "GET", credentials: "same-origin", cache: "no-store" });
-        if (firstRes.status === 401) {
-            window.location.href = "/login";
-            return false;
-        }
-        if (!firstRes.ok) {
-            const msg = await readErrorMessage(firstRes);
-            state.loadError = msg;
-            state.citizens = [];
-            showToast(msg, "error");
-            return false;
-        }
-
-        const firstPayload = await firstRes.json();
-        // Support plain array fallback if talking to an older response shape
-        if (Array.isArray(firstPayload)) {
-            state.citizens = firstPayload.map(c => ({ ...c, approved: c.approved !== false }));
-            return true;
-        }
-
-        const allItems = Array.isArray(firstPayload && firstPayload.items)
-            ? firstPayload.items.map(c => ({ ...c, approved: c.approved !== false }))
-            : [];
-        const total = Number((firstPayload && firstPayload.total) || allItems.length);
-        const offsets = [];
-        for (let off = CITIZENS_CHUNK_SIZE; off < total; off += CITIZENS_CHUNK_SIZE) {
-            offsets.push(off);
-        }
-
-        // Fetch remaining chunks in parallel batches of 3 to keep Worker/Neon load gentle
-        for (let i = 0; i < offsets.length; i += 3) {
-            const batchOffsets = offsets.slice(i, i + 3);
-            const batchResults = await Promise.all(
-                batchOffsets.map(async (off) => {
-                    const res = await fetch(
-                        `${API_URL}?limit=${CITIZENS_CHUNK_SIZE}&offset=${off}&envelope=1`,
-                        { method: "GET", credentials: "same-origin", cache: "no-store" }
-                    );
-                    if (res.status === 401) {
-                        window.location.href = "/login";
-                        throw new Error("UNAUTHORIZED");
-                    }
-                    if (!res.ok) {
-                        throw new Error(await readErrorMessage(res));
-                    }
-                    const json = await res.json();
-                    return Array.isArray(json && json.items) ? json.items : (Array.isArray(json) ? json : []);
-                })
-            );
-            for (const items of batchResults) {
-                for (const c of items) {
-                    allItems.push({ ...c, approved: c.approved !== false });
+        if (!force) {
+            const cached = await readCitizensCache();
+            if (cached && Array.isArray(cached.items) && cached.items.length > 0) {
+                state.citizens = cached.items;
+                state.isLoading = false;
+                if (!cached.savedAt || Date.now() - cached.savedAt > CITIZENS_CACHE_TTL_MS) {
+                    refreshCitizensInBackground(readErrorMessage);
                 }
+                return true;
             }
         }
 
+        const allItems = await fetchAllCitizensFromApi(readErrorMessage);
         state.citizens = allItems;
+        void writeCitizensCache(allItems);
         return true;
     } catch (e) {
         if (e && e.message === "UNAUTHORIZED") return false;
@@ -250,7 +360,7 @@ async function loadCitizens() {
 }
 
 async function retryLoadCitizens() {
-    await loadCitizens();
+    await loadCitizens({ force: true });
     renderDashboard();
 }
 
@@ -290,6 +400,7 @@ async function saveCitizens() {
             showToast(errData.error || "সার্ভারে ডাটা সংরক্ষণ করা যায়নি!", "error");
             return false;
         }
+        syncCitizensCache();
         return true;
     } catch (e) {
         showToast("সার্ভার সংযোগে সমস্যা হয়েছে!", "error");
@@ -1987,6 +2098,7 @@ async function handleFormSubmit(e) {
         const existingIdx = state.citizens.findIndex(c => c.id === savedCitizen.id);
         if (existingIdx !== -1) state.citizens[existingIdx] = toSummarySnapshot(savedCitizen);
         else state.citizens.unshift(toSummarySnapshot(savedCitizen));
+        syncCitizensCache();
     } catch (err) {
         showToast("সার্ভার সংযোগে সমস্যা হয়েছে!", "error");
         return;
@@ -2082,6 +2194,7 @@ window.deleteCitizen = function (id) {
                 }
                 state.citizens = state.citizens.filter(c => c.id !== id);
                 state.loadedFullIds.delete(id);
+                syncCitizensCache();
                 renderDashboard();
                 showToast("তথ্য সফলভাবে মুছে ফেলা হয়েছে।", "success");
             } catch (err) {
@@ -2119,6 +2232,7 @@ window.approveCitizen = function (id) {
                     return;
                 }
                 citizen.approved = true;
+                syncCitizensCache();
                 renderDashboard();
                 showToast(`"${citizen.nameBn}"-এর তথ্য অনুমোদিত হয়েছে।`, "success");
             } catch (err) {
@@ -2160,6 +2274,7 @@ window.approveAllPendingCitizens = function () {
                 state.citizens.forEach(c => {
                     c.approved = true;
                 });
+                syncCitizensCache();
                 renderDashboard();
                 showToast(`${toBanglaNums(data.count ?? pendingCount)} জন নাগরিকের তথ্য অনুমোদিত হয়েছে।`, "success");
             } catch (e) {

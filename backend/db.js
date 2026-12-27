@@ -933,6 +933,88 @@ async function matchCitizensForScan(input = {}) {
     if (providedCount === 0) return [];
 
     const sql = getSql();
+    const minScore = providedCount === 1 ? 16 : 28;
+    const scoreRows = (rows) => {
+        const list = [];
+        for (const r of rows || []) {
+            const c = {
+                id: r.id || '',
+                serialNo: r.serial_no || '',
+                voterNo: r.voter_no || '',
+                voterAreaCode: r.voter_area_code || '',
+                voterAreaName: r.voter_area_name || r.village || '',
+                ward: r.ward || '',
+                gender: r.gender || '',
+                nameBn: r.name_bn || '',
+                nameEn: r.name_en || '',
+                fatherName: r.father_name || '',
+                motherName: r.mother_name || '',
+                dob: formatDateOutput(r.dob),
+                nid: r.nid || '',
+                smartNid: r.smart_nid || ''
+            };
+            const { score, reasons } = scoreCitizenScanCandidate(c, q);
+            if (score >= minScore) {
+                list.push({
+                    score,
+                    reasons,
+                    citizen: {
+                        id: c.id,
+                        serialNo: c.serialNo,
+                        voterNo: c.voterNo,
+                        voterAreaCode: c.voterAreaCode,
+                        voterAreaName: c.voterAreaName,
+                        ward: c.ward,
+                        gender: c.gender,
+                        nameBn: c.nameBn,
+                        nameEn: c.nameEn,
+                        fatherName: c.fatherName,
+                        motherName: c.motherName,
+                        dob: c.dob
+                    }
+                });
+            }
+        }
+        list.sort((a, b) => b.score - a.score);
+        return list.slice(0, 15);
+    };
+
+    // Fast path 1: exact NID / Smart NID / Voter No lookup
+    if (q.nid.length >= 10) {
+        const exactRows = await sql.query(
+            `
+            SELECT id, serial_no, voter_no, voter_area_code, voter_area_name, ward, gender,
+                   name_bn, name_en, father_name, mother_name, dob, nid, smart_nid, village
+            FROM citizens
+            WHERE is_active = TRUE AND (nid = $1 OR smart_nid = $1 OR voter_no = $1)
+            LIMIT 10
+            `,
+            [q.nid]
+        );
+        const exactScored = scoreRows(exactRows);
+        if (exactScored.length > 0 && exactScored[0].score >= 95) {
+            return exactScored;
+        }
+    }
+
+    // Fast path 2: exact DOB lookup (avoids full-table ILIKE scan when DOB + name/parents match)
+    if (q.dobIso) {
+        const dobRows = await sql.query(
+            `
+            SELECT id, serial_no, voter_no, voter_area_code, voter_area_name, ward, gender,
+                   name_bn, name_en, father_name, mother_name, dob, nid, smart_nid, village
+            FROM citizens
+            WHERE is_active = TRUE AND dob = $1::date
+            LIMIT 120
+            `,
+            [q.dobIso]
+        );
+        const dobScored = scoreRows(dobRows);
+        if (dobScored.length > 0 && dobScored[0].score >= 85) {
+            return dobScored;
+        }
+    }
+
     const params = [];
     const orClauses = [];
     const rankTerms = [];
@@ -997,50 +1079,7 @@ async function matchCitizensForScan(input = {}) {
         params
     );
 
-    const minScore = providedCount === 1 ? 16 : 28;
-    const scored = [];
-    for (const r of rows || []) {
-        const c = {
-            id: r.id || '',
-            serialNo: r.serial_no || '',
-            voterNo: r.voter_no || '',
-            voterAreaCode: r.voter_area_code || '',
-            voterAreaName: r.voter_area_name || r.village || '',
-            ward: r.ward || '',
-            gender: r.gender || '',
-            nameBn: r.name_bn || '',
-            nameEn: r.name_en || '',
-            fatherName: r.father_name || '',
-            motherName: r.mother_name || '',
-            dob: formatDateOutput(r.dob),
-            nid: r.nid || '',
-            smartNid: r.smart_nid || ''
-        };
-        const { score, reasons } = scoreCitizenScanCandidate(c, q);
-        if (score >= minScore) {
-            scored.push({
-                score,
-                reasons,
-                citizen: {
-                    id: c.id,
-                    serialNo: c.serialNo,
-                    voterNo: c.voterNo,
-                    voterAreaCode: c.voterAreaCode,
-                    voterAreaName: c.voterAreaName,
-                    ward: c.ward,
-                    gender: c.gender,
-                    nameBn: c.nameBn,
-                    nameEn: c.nameEn,
-                    fatherName: c.fatherName,
-                    motherName: c.motherName,
-                    dob: c.dob
-                }
-            });
-        }
-    }
-
-    scored.sort((a, b) => b.score - a.score);
-    return scored.slice(0, 15);
+    return scoreRows(rows);
 }
 
 async function findCitizenForLogin(identifier) {
