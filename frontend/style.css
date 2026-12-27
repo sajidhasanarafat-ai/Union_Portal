@@ -226,7 +226,7 @@ a {
     cursor: pointer;
     flex-shrink: 0;
     box-shadow: 0 4px 14px rgba(15, 23, 42, 0.32);
-    transition: opacity 0.5s ease, transform 0.5s ease, background-color 0.5s ease, color 0.5s ease;
+    transition: opacity 0.2s ease, transform 0.2s ease, background-color 0.2s ease, color 0.2s ease;
 }
 
 .sidebar-collapse-btn:hover {
@@ -244,7 +244,7 @@ a {
     transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* Collapsed Desktop Sidebar: hover reveals centered fold button & hovering collapsed sidebar expands menu */
+/* Collapsed Desktop Sidebar: stays folded on hover; hover only reveals the fold/unfold button */
 @media (min-width: 901px) {
     .sidebar {
         overflow: visible;
@@ -267,73 +267,68 @@ a {
         pointer-events: auto;
         transform: translateY(-50%) scale(1);
     }
-    .sidebar.collapsed:not(:hover) {
+    .sidebar.collapsed {
         width: 78px;
         padding: 1.25rem 0.65rem 0;
     }
-    .sidebar.collapsed:not(:hover) .sidebar-logo {
+    .sidebar.collapsed .sidebar-logo {
         justify-content: center;
         padding: 0 0 0.9rem;
     }
-    .sidebar.collapsed:not(:hover) .logo-text {
+    .sidebar.collapsed .logo-text {
         display: none;
     }
-    .sidebar.collapsed:not(:hover) .logo-icon {
+    .sidebar.collapsed .logo-icon {
         min-width: 44px;
         height: 36px;
         padding: 0 0.45rem;
         font-size: 0.8rem;
     }
-    .sidebar.collapsed:not(:hover) .brand-logo-img {
+    .sidebar.collapsed .brand-logo-img {
         height: 28px;
         max-width: 56px;
     }
     .sidebar.collapsed .sidebar-collapse-btn svg {
         transform: rotate(180deg);
     }
-    .sidebar.collapsed:not(:hover) .nav-item {
+    .sidebar.collapsed .nav-item {
         justify-content: center;
         padding: 0.72rem 0;
         gap: 0;
         font-size: 0;
     }
-    .sidebar.collapsed:not(:hover) .nav-item svg {
+    .sidebar.collapsed .nav-item svg {
         width: 20px;
         height: 20px;
     }
-    .sidebar.collapsed:not(:hover) .dropdown-arrow,
-    .sidebar.collapsed:not(:hover) .sidebar-submenu,
-    .sidebar.collapsed:not(:hover) .user-info,
-    .sidebar.collapsed:not(:hover) .sidebar-section-label,
-    .sidebar.collapsed:not(:hover) .sidebar-theme-seg {
+    .sidebar.collapsed .dropdown-arrow,
+    .sidebar.collapsed .sidebar-submenu,
+    .sidebar.collapsed .user-info,
+    .sidebar.collapsed .sidebar-section-label,
+    .sidebar.collapsed .sidebar-theme-seg {
         display: none !important;
     }
-    .sidebar.collapsed:not(:hover) .sidebar-site-wrap {
+    .sidebar.collapsed .sidebar-site-wrap {
         padding: 0.7rem 0;
     }
-    .sidebar.collapsed:not(:hover) .sidebar-site-btn {
+    .sidebar.collapsed .sidebar-site-btn {
         font-size: 0;
         gap: 0;
         padding: 0.6rem 0;
     }
-    .sidebar.collapsed:not(:hover) .sidebar-site-btn svg {
+    .sidebar.collapsed .sidebar-site-btn svg {
         width: 19px;
         height: 19px;
     }
-    .sidebar.collapsed:not(:hover) .sidebar-footer-row {
+    .sidebar.collapsed .sidebar-footer-row {
         flex-direction: column;
         justify-content: center;
         gap: 0.6rem;
         padding: 0.75rem 0 0.9rem;
     }
-    .sidebar.collapsed:not(:hover) .user-profile {
+    .sidebar.collapsed .user-profile {
         justify-content: center;
         flex: 0 0 auto;
-    }
-    .sidebar.collapsed:hover {
-        width: 268px;
-        padding: 1.25rem 1rem 0;
-        box-shadow: 12px 0 36px rgba(15, 23, 42, 0.22);
     }
 }
 
@@ -694,11 +689,8 @@ a {
 }
 
 @media (min-width: 901px) {
-    .sidebar.collapsed:not(:hover) .sidebar-footer {
+    .sidebar.collapsed .sidebar-footer {
         margin: 0.85rem -0.65rem 0;
-    }
-    .sidebar.collapsed:hover .sidebar-footer {
-        margin: 0.85rem -1rem 0;
     }
 }
 
