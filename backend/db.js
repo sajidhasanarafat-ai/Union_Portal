@@ -808,13 +808,32 @@ function normalizeScanDateIso(raw) {
     return '';
 }
 
+function phoneticNormBn(s) {
+    return stripHonorificsDb(s)
+        .replace(/য\u09BC/g, 'জ')
+        .replace(/[ডঢ]\u09BC/g, 'র')
+        .replace(/\u09BC/g, '')
+        .replace(/[ঃঁ]/g, '')
+        .replace(/[ী]/g, 'ি')
+        .replace(/[ূ]/g, 'ু')
+        .replace(/ণ/g, 'ন')
+        .replace(/[শষছ]/g, 'স')
+        .replace(/[যয়]/g, 'জ')
+        .replace(/[ড়ড়]/g, 'র')
+        .replace(/[^\u0980-\u09FFa-z0-9\s]/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+}
+
 function scanTokenOverlap(qTokens, targetStr) {
     if (!qTokens.length || !targetStr) return 0;
-    const tNorm = stripHonorificsDb(targetStr);
+    const tNorm = phoneticNormBn(targetStr);
     if (!tNorm) return 0;
     const tTokens = tNorm.split(' ').filter((t) => t.length >= 2);
     let hits = 0;
-    for (const qt of qTokens) {
+    for (const qtRaw of qTokens) {
+        const qt = phoneticNormBn(qtRaw);
+        if (!qt) continue;
         if (tNorm.includes(qt) || tTokens.some((tt) => tt.includes(qt) || (qt.length >= 4 && tt.length >= 4 && qt.slice(0, 4) === tt.slice(0, 4)))) {
             hits++;
         }
@@ -850,47 +869,50 @@ function scoreCitizenScanCandidate(c, q) {
         reasons.push('জন্ম তারিখ মিলেছে');
     }
 
-    const cBnNorm = stripHonorificsDb(c.nameBn);
+    const cBnPhon = phoneticNormBn(c.nameBn);
     const cEnNorm = stripHonorificsDb(c.nameEn);
-    const exactBn = Boolean(q.nameBnNorm && cBnNorm && q.nameBnNorm === cBnNorm);
+    const qBnPhon = phoneticNormBn(q.nameBnNorm);
+    const exactBn = Boolean(qBnPhon && cBnPhon && qBnPhon === cBnPhon);
     const exactEn = Boolean(q.nameEnNorm && cEnNorm && q.nameEnNorm === cEnNorm);
-    const bestNameOverlap = Math.max(
-        scanTokenOverlap(q.nameBnTokens, c.nameBn),
-        scanTokenOverlap(q.nameEnTokens, c.nameEn)
-    );
-    if (exactBn || exactEn) {
+    const bnOverlap = scanTokenOverlap(q.nameBnTokens, c.nameBn);
+    const enOverlap = scanTokenOverlap(q.nameEnTokens, c.nameEn);
+    const bestNameOverlap = Math.max(bnOverlap, enOverlap);
+    const fullTokenMatch = (q.nameBnTokens.length >= 2 && bnOverlap >= 1) || (q.nameEnTokens.length >= 2 && enOverlap >= 1);
+    if (exactBn || exactEn || fullTokenMatch) {
         score += 55;
         reasons.push('নাম সম্পূর্ণ মিলেছে');
     } else if (bestNameOverlap >= 0.75) {
-        score += 42;
+        score += 46;
         reasons.push('নাম প্রায় মিলেছে');
     } else if (bestNameOverlap >= 0.45) {
-        score += 26;
+        score += 28;
         reasons.push('নামের অংশ মিলেছে');
     }
 
-    const cFatherNorm = stripHonorificsDb(c.fatherName);
-    const exactFather = Boolean(q.fatherNorm && cFatherNorm && q.fatherNorm === cFatherNorm);
+    const cFatherPhon = phoneticNormBn(c.fatherName);
+    const qFatherPhon = phoneticNormBn(q.fatherNorm);
+    const exactFather = Boolean(qFatherPhon && cFatherPhon && qFatherPhon === cFatherPhon);
     const fOverlap = scanTokenOverlap(q.fatherTokens, c.fatherName);
-    if (exactFather) {
+    if (exactFather || (q.fatherTokens.length >= 2 && fOverlap >= 1)) {
         score += 38;
         reasons.push('পিতার নাম সম্পূর্ণ মিলেছে');
     } else if (fOverlap >= 0.75) {
-        score += 28;
+        score += 30;
         reasons.push('পিতার নাম প্রায় মিলেছে');
     } else if (fOverlap >= 0.45) {
         score += 18;
         reasons.push('পিতার নামের অংশ মিলেছে');
     }
 
-    const cMotherNorm = stripHonorificsDb(c.motherName);
-    const exactMother = Boolean(q.motherNorm && cMotherNorm && q.motherNorm === cMotherNorm);
+    const cMotherPhon = phoneticNormBn(c.motherName);
+    const qMotherPhon = phoneticNormBn(q.motherNorm);
+    const exactMother = Boolean(qMotherPhon && cMotherPhon && qMotherPhon === cMotherPhon);
     const mOverlap = scanTokenOverlap(q.motherTokens, c.motherName);
-    if (exactMother) {
+    if (exactMother || (q.motherTokens.length >= 2 && mOverlap >= 1)) {
         score += 36;
         reasons.push('মাতার নাম সম্পূর্ণ মিলেছে');
     } else if (mOverlap >= 0.75) {
-        score += 26;
+        score += 28;
         reasons.push('মাতার নাম প্রায় মিলেছে');
     } else if (mOverlap >= 0.45) {
         score += 16;

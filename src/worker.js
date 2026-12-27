@@ -1365,13 +1365,29 @@ export default {
                 if (m && Number(m[2]) >= 1 && Number(m[2]) <= 12) return `${m[3]}-${String(m[2]).padStart(2, '0')}-${String(m[1]).padStart(2, '0')}`;
                 return '';
             };
+            const phonBnW = (s) => stripHonW(s)
+                .replace(/য\u09BC/g, 'জ')
+                .replace(/[ডঢ]\u09BC/g, 'র')
+                .replace(/\u09BC/g, '')
+                .replace(/[ঃঁ]/g, '')
+                .replace(/[ী]/g, 'ি')
+                .replace(/[ূ]/g, 'ু')
+                .replace(/ণ/g, 'ন')
+                .replace(/[শষছ]/g, 'স')
+                .replace(/[যয়]/g, 'জ')
+                .replace(/[ড়ড়]/g, 'র')
+                .replace(/[^\u0980-\u09FFa-z0-9\s]/g, ' ')
+                .replace(/\s+/g, ' ')
+                .trim();
             const overlapW = (qt, target) => {
                 if (!qt.length || !target) return 0;
-                const tn = stripHonW(target);
+                const tn = phonBnW(target);
                 if (!tn) return 0;
                 const tt = tn.split(' ').filter((x) => x.length >= 2);
                 let hits = 0;
-                for (const q of qt) {
+                for (const qRaw of qt) {
+                    const q = phonBnW(qRaw);
+                    if (!q) continue;
                     if (tn.includes(q) || tt.some((t) => t.includes(q) || (q.length >= 4 && t.length >= 4 && q.slice(0, 4) === t.slice(0, 4)))) hits++;
                 }
                 return hits / qt.length;
@@ -1416,17 +1432,20 @@ export default {
                         else if (suffix) { score = Math.max(score, 94); reasons.push('নম্বর আংশিক মিলেছে'); }
                     }
                     if (q.dobIso && cDob && q.dobIso === cDob) { score += 38; reasons.push('জন্ম তারিখ মিলেছে'); }
-                    const bestName = Math.max(overlapW(q.nameBnTokens, r.name_bn), overlapW(q.nameEnTokens, r.name_en));
-                    if ((q.nameBnNorm && stripHonW(r.name_bn) === q.nameBnNorm) || (q.nameEnNorm && stripHonW(r.name_en) === q.nameEnNorm)) { score += 55; reasons.push('নাম সম্পূর্ণ মিলেছে'); }
-                    else if (bestName >= 0.75) { score += 42; reasons.push('নাম প্রায় মিলেছে'); }
-                    else if (bestName >= 0.45) { score += 26; reasons.push('নামের অংশ মিলেছে'); }
+                    const bnO = overlapW(q.nameBnTokens, r.name_bn);
+                    const enO = overlapW(q.nameEnTokens, r.name_en);
+                    const bestName = Math.max(bnO, enO);
+                    const fullTokenName = (q.nameBnTokens.length >= 2 && bnO >= 1) || (q.nameEnTokens.length >= 2 && enO >= 1);
+                    if ((q.nameBnNorm && phonBnW(r.name_bn) === phonBnW(q.nameBnNorm)) || (q.nameEnNorm && stripHonW(r.name_en) === q.nameEnNorm) || fullTokenName) { score += 55; reasons.push('নাম সম্পূর্ণ মিলেছে'); }
+                    else if (bestName >= 0.75) { score += 46; reasons.push('নাম প্রায় মিলেছে'); }
+                    else if (bestName >= 0.45) { score += 28; reasons.push('নামের অংশ মিলেছে'); }
                     const fO = overlapW(q.fatherTokens, r.father_name);
-                    if (q.fatherNorm && stripHonW(r.father_name) === q.fatherNorm) { score += 38; reasons.push('পিতার নাম সম্পূর্ণ মিলেছে'); }
-                    else if (fO >= 0.75) { score += 28; reasons.push('পিতার নাম প্রায় মিলেছে'); }
+                    if ((q.fatherNorm && phonBnW(r.father_name) === phonBnW(q.fatherNorm)) || (q.fatherTokens.length >= 2 && fO >= 1)) { score += 38; reasons.push('পিতার নাম সম্পূর্ণ মিলেছে'); }
+                    else if (fO >= 0.75) { score += 30; reasons.push('পিতার নাম প্রায় মিলেছে'); }
                     else if (fO >= 0.45) { score += 18; reasons.push('পিতার নামের অংশ মিলেছে'); }
                     const mO = overlapW(q.motherTokens, r.mother_name);
-                    if (q.motherNorm && stripHonW(r.mother_name) === q.motherNorm) { score += 36; reasons.push('মাতার নাম সম্পূর্ণ মিলেছে'); }
-                    else if (mO >= 0.75) { score += 26; reasons.push('মাতার নাম প্রায় মিলেছে'); }
+                    if ((q.motherNorm && phonBnW(r.mother_name) === phonBnW(q.motherNorm)) || (q.motherTokens.length >= 2 && mO >= 1)) { score += 36; reasons.push('মাতার নাম সম্পূর্ণ মিলেছে'); }
+                    else if (mO >= 0.75) { score += 28; reasons.push('মাতার নাম প্রায় মিলেছে'); }
                     else if (mO >= 0.45) { score += 16; reasons.push('মাতার নামের অংশ মিলেছে'); }
                     const finalScore = Math.min(100, Math.round(score));
                     if (finalScore >= minScore) {
@@ -2136,10 +2155,11 @@ export default {
                 });
 
                 const nidPrompt = [
-                    "Fast OCR for Bangladesh identity documents: NID/Smart NID cards (front/back), voter list PDF photos/screenshots, or printed slips.",
-                    "Extract whatever is visible from Name (Bengali/English), Father/Husband Name, Mother Name, Date of Birth (YYYY-MM-DD ASCII digits), NID/Voter No (ASCII digits only), and Address.",
-                    "Even if only 1-2 fields are visible (e.g. from a PDF row or partial photo), extract them accurately. Use empty strings for missing/unreadable fields.",
-                    "cardSide: 'front', 'back', 'document', or 'unknown'. notes: brief Bengali note only if blurry or unreadable."
+                    "Fast accurate OCR for Bangladesh identity documents: Smart NID/old NID (front or back), voter list PDF/screenshot, or printed slip. Handle slight tilt and red/green wavy security patterns carefully.",
+                    "If BACK of Smart NID: read the 3-line bottom MRZ (starting with I<BGD...) verbatim into mrz (newline separated) AND read Bengali address.",
+                    "If FRONT of Smart NID/NID: carefully read Bengali name, English name, Father/Husband name, Mother name, DOB (YYYY-MM-DD ASCII digits), NID/Voter No (ASCII digits only).",
+                    "In Smart NID MRZ: line1 is I<BGD + 9 digits + < + 10th NID digit; line2 starts with YYMMDD DOB; line3 is SURNAME<<GIVEN<NAMES.",
+                    "Use empty strings for missing/unreadable fields. cardSide: 'front', 'back', 'document', or 'unknown'. notes: brief Bengali note only if blurry."
                 ].join('\n');
 
                 const interaction = await ai.interactions.create({
@@ -2165,10 +2185,11 @@ export default {
                                 fatherName: { type: 'string' },
                                 motherName: { type: 'string' },
                                 address: { type: 'string' },
+                                mrz: { type: 'string' },
                                 cardSide: { type: 'string' },
                                 notes: { type: 'string' }
                             },
-                            required: ['nameBn', 'nameEn', 'dob', 'nid', 'fatherName', 'motherName', 'address', 'cardSide', 'notes']
+                            required: ['nameBn', 'nameEn', 'dob', 'nid', 'fatherName', 'motherName', 'address', 'mrz', 'cardSide', 'notes']
                         }
                     }
                 });
@@ -2189,15 +2210,52 @@ export default {
 
                 const cleanStr = (v, max = 300) => String(v || '').trim().slice(0, max);
                 const cleanNid = (v) => toAsciiDigits(cleanStr(v, 40)).replace(/\D/g, '');
+                const parseMrzW = (raw) => {
+                    const mrzOut = { nid: '', dob: '', nameEn: '' };
+                    const compact = String(raw || '').toUpperCase().replace(/[^A-Z0-9<\n]/g, '').replace(/\r/g, '');
+                    if (!compact.includes('BGD')) return mrzOut;
+                    const fixNum = (s) => s.replace(/O/g, '0').replace(/[IL]/g, '1').replace(/S/g, '5').replace(/B/g, '8');
+                    const flat = compact.replace(/\n+/g, '');
+                    const l1 = compact.match(/[I1][<K]BGD([A-Z0-9]{9})<?([A-Z0-9])/) || flat.match(/[I1][<K]BGD([A-Z0-9]{9})<?([A-Z0-9])/);
+                    if (l1) {
+                        const cand = fixNum(l1[1] + l1[2]).replace(/\D/g, '');
+                        if (cand.length === 10) mrzOut.nid = cand;
+                    }
+                    const l2 = compact.match(/([0-9OILS]{6})[0-9OIL<]([MF])[0-9OILS]{6}[0-9OIL<]BGD/) || flat.match(/([0-9OILS]{6})[0-9OIL<]([MF])[0-9OILS]{6}[0-9OIL<]BGD/);
+                    if (l2) {
+                        const ymd = fixNum(l2[1]);
+                        if (/^\d{6}$/.test(ymd)) {
+                            const yy = parseInt(ymd.slice(0, 2), 10);
+                            const mm = parseInt(ymd.slice(2, 4), 10);
+                            const dd = parseInt(ymd.slice(4, 6), 10);
+                            if (mm >= 1 && mm <= 12 && dd >= 1 && dd <= 31) {
+                                const curYy = new Date().getFullYear() % 100;
+                                const year = yy > curYy + 2 ? 1900 + yy : 2000 + yy;
+                                mrzOut.dob = `${year}-${String(mm).padStart(2, '0')}-${String(dd).padStart(2, '0')}`;
+                            }
+                        }
+                    }
+                    const mrzLines = compact.split(/\n+/).map((x) => x.trim()).filter(Boolean);
+                    const nameLine = mrzLines.find((ln) => ln.includes('<<') && !ln.includes('BGD') && /^[A-Z<]{6,}$/.test(ln));
+                    if (nameLine) {
+                        const parts = nameLine.split('<<').map((p) => p.replace(/<+/g, ' ').trim()).filter(Boolean);
+                        if (parts.length >= 2) mrzOut.nameEn = `${parts.slice(1).join(' ')} ${parts[0]}`.replace(/\s+/g, ' ').trim();
+                        else if (parts.length === 1) mrzOut.nameEn = parts[0];
+                    }
+                    return mrzOut;
+                };
+                const mrzParsed = parseMrzW(parsed.mrz);
                 const extracted = {
                     nameBn: cleanStr(parsed.nameBn, 150),
-                    nameEn: cleanStr(parsed.nameEn, 150),
-                    dob: toAsciiDigits(cleanStr(parsed.dob, 32)),
-                    nid: cleanNid(parsed.nid),
+                    nameEn: cleanStr(mrzParsed.nameEn || parsed.nameEn, 150),
+                    dob: mrzParsed.dob || toAsciiDigits(cleanStr(parsed.dob, 32)),
+                    nid: mrzParsed.nid || cleanNid(parsed.nid),
                     fatherName: cleanStr(parsed.fatherName, 150),
                     motherName: cleanStr(parsed.motherName, 150),
                     address: cleanStr(parsed.address, 400),
-                    cardSide: ['front', 'back', 'document', 'unknown'].includes(parsed.cardSide) ? parsed.cardSide : 'unknown',
+                    cardSide: ['front', 'back', 'document', 'unknown'].includes(parsed.cardSide)
+                        ? parsed.cardSide
+                        : (mrzParsed.nid || mrzParsed.dob ? 'back' : 'unknown'),
                     notes: cleanStr(parsed.notes, 250)
                 };
 

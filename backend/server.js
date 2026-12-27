@@ -2355,10 +2355,11 @@ const server = http.createServer((req, res) => {
                 });
 
                 const nidPrompt = [
-                    "Fast OCR for Bangladesh identity documents: NID/Smart NID cards (front/back), voter list PDF photos/screenshots, or printed slips.",
-                    "Extract whatever is visible from Name (Bengali/English), Father/Husband Name, Mother Name, Date of Birth (YYYY-MM-DD ASCII digits), NID/Voter No (ASCII digits only), and Address.",
-                    "Even if only 1-2 fields are visible (e.g. from a PDF row or partial photo), extract them accurately. Use empty strings for missing/unreadable fields.",
-                    "cardSide: 'front', 'back', 'document', or 'unknown'. notes: brief Bengali note only if blurry or unreadable."
+                    "Fast accurate OCR for Bangladesh identity documents: Smart NID/old NID (front or back), voter list PDF/screenshot, or printed slip. Handle slight tilt and red/green wavy security patterns carefully.",
+                    "If BACK of Smart NID: read the 3-line bottom MRZ (starting with I<BGD...) verbatim into mrz (newline separated) AND read Bengali address.",
+                    "If FRONT of Smart NID/NID: carefully read Bengali name, English name, Father/Husband name, Mother name, DOB (YYYY-MM-DD ASCII digits), NID/Voter No (ASCII digits only).",
+                    "In Smart NID MRZ: line1 is I<BGD + 9 digits + < + 10th NID digit; line2 starts with YYMMDD DOB; line3 is SURNAME<<GIVEN<NAMES.",
+                    "Use empty strings for missing/unreadable fields. cardSide: 'front', 'back', 'document', or 'unknown'. notes: brief Bengali note only if blurry."
                 ].join('\n');
 
                 const interaction = await ai.interactions.create({
@@ -2384,10 +2385,11 @@ const server = http.createServer((req, res) => {
                                 fatherName: { type: 'string' },
                                 motherName: { type: 'string' },
                                 address: { type: 'string' },
+                                mrz: { type: 'string' },
                                 cardSide: { type: 'string' },
                                 notes: { type: 'string' }
                             },
-                            required: ['nameBn', 'nameEn', 'dob', 'nid', 'fatherName', 'motherName', 'address', 'cardSide', 'notes']
+                            required: ['nameBn', 'nameEn', 'dob', 'nid', 'fatherName', 'motherName', 'address', 'mrz', 'cardSide', 'notes']
                         }
                     }
                 });
@@ -2411,15 +2413,52 @@ const server = http.createServer((req, res) => {
                 const cleanNid = (v) => cleanStr(v, 40)
                     .replace(/[০-৯]/g, (d) => String('০১২৩৪৫৬৭৮৯'.indexOf(d)))
                     .replace(/\D/g, '');
+                const parseMrzServer = (raw) => {
+                    const mrzOut = { nid: '', dob: '', nameEn: '' };
+                    const compact = String(raw || '').toUpperCase().replace(/[^A-Z0-9<\n]/g, '').replace(/\r/g, '');
+                    if (!compact.includes('BGD')) return mrzOut;
+                    const fixNum = (s) => s.replace(/O/g, '0').replace(/[IL]/g, '1').replace(/S/g, '5').replace(/B/g, '8');
+                    const flat = compact.replace(/\n+/g, '');
+                    const l1 = compact.match(/[I1][<K]BGD([A-Z0-9]{9})<?([A-Z0-9])/) || flat.match(/[I1][<K]BGD([A-Z0-9]{9})<?([A-Z0-9])/);
+                    if (l1) {
+                        const cand = fixNum(l1[1] + l1[2]).replace(/\D/g, '');
+                        if (cand.length === 10) mrzOut.nid = cand;
+                    }
+                    const l2 = compact.match(/([0-9OILS]{6})[0-9OIL<]([MF])[0-9OILS]{6}[0-9OIL<]BGD/) || flat.match(/([0-9OILS]{6})[0-9OIL<]([MF])[0-9OILS]{6}[0-9OIL<]BGD/);
+                    if (l2) {
+                        const ymd = fixNum(l2[1]);
+                        if (/^\d{6}$/.test(ymd)) {
+                            const yy = parseInt(ymd.slice(0, 2), 10);
+                            const mm = parseInt(ymd.slice(2, 4), 10);
+                            const dd = parseInt(ymd.slice(4, 6), 10);
+                            if (mm >= 1 && mm <= 12 && dd >= 1 && dd <= 31) {
+                                const curYy = new Date().getFullYear() % 100;
+                                const year = yy > curYy + 2 ? 1900 + yy : 2000 + yy;
+                                mrzOut.dob = `${year}-${String(mm).padStart(2, '0')}-${String(dd).padStart(2, '0')}`;
+                            }
+                        }
+                    }
+                    const mrzLines = compact.split(/\n+/).map((x) => x.trim()).filter(Boolean);
+                    const nameLine = mrzLines.find((ln) => ln.includes('<<') && !ln.includes('BGD') && /^[A-Z<]{6,}$/.test(ln));
+                    if (nameLine) {
+                        const parts = nameLine.split('<<').map((p) => p.replace(/<+/g, ' ').trim()).filter(Boolean);
+                        if (parts.length >= 2) mrzOut.nameEn = `${parts.slice(1).join(' ')} ${parts[0]}`.replace(/\s+/g, ' ').trim();
+                        else if (parts.length === 1) mrzOut.nameEn = parts[0];
+                    }
+                    return mrzOut;
+                };
+                const mrzParsed = parseMrzServer(parsed.mrz);
                 const extracted = {
                     nameBn: cleanStr(parsed.nameBn, 150),
-                    nameEn: cleanStr(parsed.nameEn, 150),
-                    dob: cleanStr(parsed.dob, 32).replace(/[০-৯]/g, (d) => String('০১২৩৪৫৬৭৮৯'.indexOf(d))),
-                    nid: cleanNid(parsed.nid),
+                    nameEn: cleanStr(mrzParsed.nameEn || parsed.nameEn, 150),
+                    dob: mrzParsed.dob || cleanStr(parsed.dob, 32).replace(/[০-৯]/g, (d) => String('০১২৩৪৫৬৭৮৯'.indexOf(d))),
+                    nid: mrzParsed.nid || cleanNid(parsed.nid),
                     fatherName: cleanStr(parsed.fatherName, 150),
                     motherName: cleanStr(parsed.motherName, 150),
                     address: cleanStr(parsed.address, 400),
-                    cardSide: ['front', 'back', 'document', 'unknown'].includes(parsed.cardSide) ? parsed.cardSide : 'unknown',
+                    cardSide: ['front', 'back', 'document', 'unknown'].includes(parsed.cardSide)
+                        ? parsed.cardSide
+                        : (mrzParsed.nid || mrzParsed.dob ? 'back' : 'unknown'),
                     notes: cleanStr(parsed.notes, 250)
                 };
 

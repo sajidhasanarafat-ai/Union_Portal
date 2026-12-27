@@ -234,18 +234,6 @@
             font-size: 0.85rem;
             white-space: nowrap;
         }
-        .scan-post-actions {
-            display: flex;
-            gap: 0.5rem;
-            margin-top: 0.6rem;
-        }
-        .scan-post-actions .btn-secondary,
-        .scan-post-actions .btn-primary {
-            flex: 1 1 0;
-            justify-content: center;
-            padding: 0.48rem 0.75rem;
-            font-size: 0.8rem;
-        }
         .scan-actions-row {
             display: flex;
             flex-wrap: wrap;
@@ -861,11 +849,6 @@
                         </button>
                     </div>
 
-                    <div class="scan-post-actions hidden" id="post-scan-actions">
-                        <button type="button" class="btn-secondary" id="btn-run-scan" onclick="runSelectedScan()" disabled>আবার স্ক্যান</button>
-                        <button type="button" class="btn-secondary" id="btn-clear-all" onclick="clearScanWorkspace()">মুছে ফেলুন</button>
-                    </div>
-
                     <div id="scan-status-box" class="scan-status-box" role="status" aria-live="polite">
                         <div id="scan-status-text"></div>
                         <div id="scan-progress-track" class="scan-progress-track">
@@ -1080,11 +1063,8 @@
             box.className = 'scan-status-box';
         }
 
-        function setScanButtonsEnabled(hasImage) {
-            const runBtn = document.getElementById('btn-run-scan');
-            if (runBtn) runBtn.disabled = !hasImage || isScanning;
-            const postActions = document.getElementById('post-scan-actions');
-            if (postActions) postActions.classList.toggle('hidden', !hasImage);
+        function setScanButtonsEnabled() {
+            // Post-scan action buttons removed per request
         }
 
         function setScanMode(mode) {
@@ -1121,7 +1101,7 @@
             setScanButtonsEnabled(true);
         }
 
-        function captureVideoFrameTo16x9DataUrl(video, maxWidth = 800, quality = 0.72) {
+        function captureVideoFrameTo16x9DataUrl(video, maxWidth = 1024, quality = 0.82) {
             const vw = video.videoWidth || 0;
             const vh = video.videoHeight || 0;
             if (!vw || !vh) return '';
@@ -1150,7 +1130,7 @@
             return canvas.toDataURL('image/jpeg', quality);
         }
 
-        function compressImageElementToDataUrl(source, maxDim = 768, quality = 0.72) {
+        function compressImageElementToDataUrl(source, maxDim = 1024, quality = 0.82) {
             const w = source.videoWidth || source.naturalWidth || source.width;
             const h = source.videoHeight || source.naturalHeight || source.height;
             if (!w || !h) return '';
@@ -1178,7 +1158,7 @@
             reader.onload = () => {
                 const img = new Image();
                 img.onload = () => {
-                    const dataUrl = compressImageElementToDataUrl(img, 768, 0.72);
+                    const dataUrl = compressImageElementToDataUrl(img, 1024, 0.82);
                     if (!dataUrl) {
                         showStatus('ছবিটি পড়া যায়নি। অন্য একটি ছবি চেষ্টা করুন।', 'error');
                         return;
@@ -1264,7 +1244,7 @@
                 showStatus('ক্যামেরা এখনো প্রস্তুত হয়নি। একটু অপেক্ষা করুন।', 'warn');
                 return;
             }
-            const dataUrl = captureVideoFrameTo16x9DataUrl(video, 800, 0.72);
+            const dataUrl = captureVideoFrameTo16x9DataUrl(video, 1024, 0.82);
             stopCamera();
             setPreviewImage(dataUrl, 'image/jpeg', true);
             await runSelectedScan();
@@ -1298,7 +1278,7 @@
                     if (codes && codes.length > 0 && codes[0].rawValue) {
                         const raw = String(codes[0].rawValue).trim();
                         if (raw.length >= 10) {
-                            const dataUrl = captureVideoFrameTo16x9DataUrl(video, 800, 0.72);
+                            const dataUrl = captureVideoFrameTo16x9DataUrl(video, 1024, 0.80);
                             stopCamera();
                             setPreviewImage(dataUrl, 'image/jpeg', true);
                             const parsed = parseBangladeshBarcode(raw);
@@ -1668,7 +1648,149 @@
                 if (m) out.nid = m[1];
             }
 
+            const mrz = parseBangladeshMrz(text);
+            if (mrz.nid && !out.nid) out.nid = mrz.nid;
+            if (mrz.dob && !out.dob) out.dob = mrz.dob;
+            if (mrz.nameEn && !out.nameEn) out.nameEn = mrz.nameEn;
+
             return out;
+        }
+
+        function parseBangladeshMrz(rawText) {
+            const out = { nid: '', dob: '', nameEn: '' };
+            const text = String(rawText || '').toUpperCase().replace(/[^A-Z0-9<\n]/g, '').replace(/\r/g, '');
+            if (!text.includes('BGD')) return out;
+            const fixNum = (s) => s.replace(/O/g, '0').replace(/[IL]/g, '1').replace(/S/g, '5').replace(/B/g, '8');
+            const flat = text.replace(/\n+/g, '');
+            const l1 = text.match(/[I1][<K]BGD([A-Z0-9]{9})<?([A-Z0-9])/) || flat.match(/[I1][<K]BGD([A-Z0-9]{9})<?([A-Z0-9])/);
+            if (l1) {
+                const cand = fixNum(l1[1] + l1[2]).replace(/\D/g, '');
+                if (cand.length === 10) out.nid = cand;
+            }
+            const l2 = text.match(/([0-9OILS]{6})[0-9OIL<]([MF])[0-9OILS]{6}[0-9OIL<]BGD/) || flat.match(/([0-9OILS]{6})[0-9OIL<]([MF])[0-9OILS]{6}[0-9OIL<]BGD/);
+            if (l2) {
+                const ymd = fixNum(l2[1]);
+                if (/^\d{6}$/.test(ymd)) {
+                    const yy = parseInt(ymd.slice(0, 2), 10);
+                    const mm = parseInt(ymd.slice(2, 4), 10);
+                    const dd = parseInt(ymd.slice(4, 6), 10);
+                    if (mm >= 1 && mm <= 12 && dd >= 1 && dd <= 31) {
+                        const curYy = new Date().getFullYear() % 100;
+                        const year = yy > curYy + 2 ? 1900 + yy : 2000 + yy;
+                        out.dob = `${year}-${String(mm).padStart(2, '0')}-${String(dd).padStart(2, '0')}`;
+                    }
+                }
+            }
+            const lines = text.split(/\n+/).map((x) => x.trim()).filter(Boolean);
+            const nameLine = lines.find((ln) => ln.includes('<<') && !ln.includes('BGD') && /^[A-Z<]{6,}$/.test(ln));
+            if (nameLine) {
+                const parts = nameLine.split('<<').map((p) => p.replace(/<+/g, ' ').trim()).filter(Boolean);
+                if (parts.length >= 2) out.nameEn = `${parts.slice(1).join(' ')} ${parts[0]}`.replace(/\s+/g, ' ').trim();
+                else if (parts.length === 1) out.nameEn = parts[0];
+            }
+            return out;
+        }
+
+        async function preprocessImageForAi(dataUrl) {
+            try {
+                const img = new Image();
+                await new Promise((resolve, reject) => {
+                    img.onload = resolve;
+                    img.onerror = reject;
+                    img.src = dataUrl;
+                });
+                const maxSide = 1024;
+                const scale = Math.min(1, maxSide / Math.max(img.naturalWidth || 1, img.naturalHeight || 1));
+                const w = Math.max(1, Math.round((img.naturalWidth || img.width) * scale));
+                const h = Math.max(1, Math.round((img.naturalHeight || img.height) * scale));
+                const canvas = document.createElement('canvas');
+                canvas.width = w;
+                canvas.height = h;
+                const ctx = canvas.getContext('2d');
+                ctx.drawImage(img, 0, 0, w, h);
+                const src = ctx.getImageData(0, 0, w, h);
+                const d = src.data;
+                // Gentle luminance contrast boost + reduced color saturation to make black laser text pop over red/green guilloche patterns
+                for (let i = 0; i < d.length; i += 4) {
+                    const r = d[i], g = d[i + 1], b = d[i + 2];
+                    const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+                    const desatR = lum + (r - lum) * 0.35;
+                    const desatG = lum + (g - lum) * 0.35;
+                    const desatB = lum + (b - lum) * 0.35;
+                    const nr = (desatR - 128) * 1.24 + 132;
+                    const ng = (desatG - 128) * 1.24 + 132;
+                    const nb = (desatB - 128) * 1.24 + 132;
+                    d[i] = nr < 0 ? 0 : (nr > 255 ? 255 : nr);
+                    d[i + 1] = ng < 0 ? 0 : (ng > 255 ? 255 : ng);
+                    d[i + 2] = nb < 0 ? 0 : (nb > 255 ? 255 : nb);
+                }
+                ctx.putImageData(src, 0, 0);
+                // Fast unsharp edge boost (3x3 mild kernel on single canvas pass)
+                const sharp = ctx.createImageData(w, h);
+                const sd = sharp.data;
+                sd.set(d);
+                const stride = w * 4;
+                for (let y = 1; y < h - 1; y++) {
+                    const rowOff = y * stride;
+                    for (let x = 1; x < w - 1; x++) {
+                        const i = rowOff + x * 4;
+                        for (let c = 0; c < 3; c++) {
+                            const val = 1.6 * d[i + c] - 0.15 * (d[i - 4 + c] + d[i + 4 + c] + d[i - stride + c] + d[i + stride + c]);
+                            sd[i + c] = val < 0 ? 0 : (val > 255 ? 255 : val);
+                        }
+                    }
+                }
+                ctx.putImageData(sharp, 0, 0);
+                return canvas.toDataURL('image/jpeg', 0.84);
+            } catch (e) {
+                return dataUrl;
+            }
+        }
+
+        async function cropBottomMrzForOcr(dataUrl) {
+            try {
+                const img = new Image();
+                await new Promise((resolve, reject) => {
+                    img.onload = resolve;
+                    img.onerror = reject;
+                    img.src = dataUrl;
+                });
+                const sw = img.naturalWidth || img.width;
+                const sh = img.naturalHeight || img.height;
+                if (!sw || !sh) return '';
+                const sy = Math.round(sh * 0.62);
+                const ch = sh - sy;
+                const maxW = 1000;
+                const scale = Math.min(1.5, Math.max(1, maxW / sw));
+                const tw = Math.max(1, Math.round(sw * scale));
+                const th = Math.max(1, Math.round(ch * scale));
+                const canvas = document.createElement('canvas');
+                canvas.width = tw;
+                canvas.height = th;
+                const ctx = canvas.getContext('2d');
+                ctx.drawImage(img, 0, sy, sw, ch, 0, 0, tw, th);
+                const imgData = ctx.getImageData(0, 0, tw, th);
+                const d = imgData.data;
+                let minL = 255, maxL = 0;
+                for (let i = 0; i < d.length; i += 20) {
+                    const lum = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+                    if (lum < minL) minL = lum;
+                    if (lum > maxL) maxL = lum;
+                }
+                const span = Math.max(40, maxL - minL);
+                for (let i = 0; i < d.length; i += 4) {
+                    const lum = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+                    let norm = ((lum - minL) / span) * 255;
+                    const v = norm < 118 ? 0 : (norm > 165 ? 255 : Math.round((norm - 118) * 5.4));
+                    d[i] = v;
+                    d[i + 1] = v;
+                    d[i + 2] = v;
+                }
+                ctx.putImageData(imgData, 0, 0);
+                return canvas.toDataURL('image/jpeg', 0.85);
+            } catch (e) {
+                return '';
+            }
         }
 
         async function preprocessImageForOcr(dataUrl) {
@@ -1833,10 +1955,28 @@
                         showStatus(label, 'info', pct);
                     }
                 };
-                const [worker, ocrReadyUrl] = await Promise.all([
+                const [worker, ocrReadyUrl, mrzStripUrl] = await Promise.all([
                     getOcrWorker(),
-                    preprocessImageForOcr(currentImageDataUrl)
+                    preprocessImageForOcr(currentImageDataUrl),
+                    cropBottomMrzForOcr(currentImageDataUrl)
                 ]);
+                // Fast check: Smart NID backside 3-line MRZ strip (~0.6-1.2s)
+                if (mrzStripUrl) {
+                    try {
+                        const stripRes = await worker.recognize(mrzStripUrl);
+                        const stripText = (stripRes && stripRes.data && stripRes.data.text) ? stripRes.data.text : '';
+                        const mrzHit = parseBangladeshMrz(stripText);
+                        if (mrzHit.nid && mrzHit.dob) {
+                            const elapsed = ((performance.now() - startedAt) / 1000).toFixed(1);
+                            applyExtractedFields({ nameBn: '', nameEn: mrzHit.nameEn, dob: mrzHit.dob, nid: mrzHit.nid, fatherName: '', motherName: '', address: '' }, 'স্মার্ট এনআইডি MRZ', stripText);
+                            showStatus(`পেছনের MRZ কোড পড়া হয়েছে (${toBnDigits(elapsed)} সেকেন্ড)!`, 'success');
+                            await searchCitizenMatches();
+                            return true;
+                        }
+                    } catch (e) {
+                        // Continue with full-card OCR
+                    }
+                }
                 const res = await worker.recognize(ocrReadyUrl);
                 const rawText = (res && res.data && res.data.text) ? res.data.text : '';
                 if (!rawText.trim()) {
@@ -1844,7 +1984,10 @@
                     return false;
                 }
                 const parsed = parseFreeOcrText(rawText);
-                applyExtractedFields(parsed, 'ফ্রি সাধারণ OCR', rawText);
+                const usedLabel = (!parsed.nameBn && !parsed.fatherName && parsed.nid && parsed.dob && parsed.nameEn)
+                    ? 'স্মার্ট এনআইডি MRZ'
+                    : 'ফ্রি সাধারণ OCR';
+                applyExtractedFields(parsed, usedLabel, rawText);
                 const foundAny = parsed.nameBn || parsed.nameEn || parsed.dob || parsed.nid || parsed.fatherName || parsed.motherName;
                 const elapsed = ((performance.now() - startedAt) / 1000).toFixed(1);
                 showStatus(
@@ -1875,13 +2018,41 @@
             setScanButtonsEnabled(true);
             showStatus('এআই ফাস্ট ভিশন দিয়ে ছবি পড়া ও ডাটাবেসে খোঁজা হচ্ছে...', 'info', 45);
             try {
+                // Ultra-fast native PDF417 barcode shortcut (~50ms on Chrome/Android)
+                if ('BarcodeDetector' in window) {
+                    try {
+                        const bcImg = new Image();
+                        await new Promise((resolve, reject) => {
+                            bcImg.onload = resolve;
+                            bcImg.onerror = reject;
+                            bcImg.src = currentImageDataUrl;
+                        });
+                        const detector = new BarcodeDetector({ formats: ['pdf417', 'qr_code', 'code_128', 'code_39'] });
+                        const codes = await detector.detect(bcImg);
+                        if (codes && codes.length > 0 && codes[0].rawValue) {
+                            const raw = String(codes[0].rawValue).trim();
+                            const bcParsed = parseBangladeshBarcode(raw);
+                            if (bcParsed.nid.length >= 10 || (bcParsed.dob && (bcParsed.nameEn || bcParsed.nameBn))) {
+                                applyExtractedFields(bcParsed, 'স্মার্ট বারকোড (PDF417)', raw);
+                                await searchCitizenMatches();
+                                const elapsed = ((performance.now() - startedAt) / 1000).toFixed(1);
+                                showStatus(`বারকোড থেকে মুহূর্তেই পাওয়া গেছে (${toBnDigits(elapsed)} সেকেন্ড)!`, 'success');
+                                return;
+                            }
+                        }
+                    } catch (e) {
+                        // Fall through to AI scan
+                    }
+                }
+
+                const enhancedDataUrl = await preprocessImageForAi(currentImageDataUrl);
                 const res = await fetch('/api/scan-nid', {
                     method: 'POST',
                     credentials: 'same-origin',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
-                        imageBase64: currentImageDataUrl,
-                        mimeType: currentImageMime || 'image/jpeg',
+                        imageBase64: enhancedDataUrl || currentImageDataUrl,
+                        mimeType: 'image/jpeg',
                         autoMatch: true
                     })
                 });
