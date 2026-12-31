@@ -407,6 +407,124 @@ function writeSiteSettingsFile(settings, callback) {
     fs.writeFile(SITE_SETTINGS_FILE, JSON.stringify(settings, null, 4), 'utf8', callback);
 }
 
+const CERT_SETTINGS_FILE = path.join(__dirname, 'certificate_settings.json');
+const CERT_APPS_FILE = path.join(__dirname, 'certificate_applications.json');
+
+function readCertSettingsFile() {
+    try {
+        if (!fs.existsSync(CERT_SETTINGS_FILE)) {
+            const templates = db.sanitizeTemplatesMap(null, null);
+            return { ...db.DEFAULT_CERTIFICATE_SETTINGS, template: templates.citizenship, templates, updatedAt: null };
+        }
+        const parsed = JSON.parse(fs.readFileSync(CERT_SETTINGS_FILE, 'utf8'));
+        const templates = db.sanitizeTemplatesMap(parsed && parsed.templates, parsed && parsed.template);
+        return {
+            chairmanName: (parsed && parsed.chairmanName) || db.DEFAULT_CERTIFICATE_SETTINGS.chairmanName,
+            chairmanQualification: (parsed && parsed.chairmanQualification) ?? db.DEFAULT_CERTIFICATE_SETTINGS.chairmanQualification,
+            chairmanTitle: (parsed && parsed.chairmanTitle) || db.DEFAULT_CERTIFICATE_SETTINGS.chairmanTitle,
+            chairmanUnionLine: (parsed && parsed.chairmanUnionLine) ?? db.DEFAULT_CERTIFICATE_SETTINGS.chairmanUnionLine,
+            chairmanMobile: (parsed && parsed.chairmanMobile) ?? db.DEFAULT_CERTIFICATE_SETTINGS.chairmanMobile,
+            chairmanEmail: (parsed && parsed.chairmanEmail) ?? db.DEFAULT_CERTIFICATE_SETTINGS.chairmanEmail,
+            signatureDataUrl: (parsed && parsed.signatureDataUrl) || '',
+            template: templates.citizenship,
+            templates,
+            updatedAt: (parsed && parsed.updatedAt) || null
+        };
+    } catch (e) {
+        const templates = db.sanitizeTemplatesMap(null, null);
+        return { ...db.DEFAULT_CERTIFICATE_SETTINGS, template: templates.citizenship, templates, updatedAt: null };
+    }
+}
+
+function writeCertSettingsFile(settings) {
+    fs.writeFileSync(CERT_SETTINGS_FILE, JSON.stringify(settings, null, 2), 'utf8');
+}
+
+function readCertAppsFile() {
+    try {
+        if (!fs.existsSync(CERT_APPS_FILE)) return [];
+        const parsed = JSON.parse(fs.readFileSync(CERT_APPS_FILE, 'utf8'));
+        return Array.isArray(parsed) ? parsed : [];
+    } catch (e) {
+        return [];
+    }
+}
+
+function writeCertAppsFile(list) {
+    fs.writeFileSync(CERT_APPS_FILE, JSON.stringify(list, null, 2), 'utf8');
+}
+
+function sanitizeCertApplicationInput(body) {
+    const clean = (v, max) => String(v ?? '').trim().replace(/\s+/g, ' ').slice(0, max);
+    const certType = db.normalizeCertType(body && body.certType);
+    const certSubtype = db.normalizeCertSubtype(certType, body && body.certSubtype);
+    const extraFields = db.sanitizeExtraFields(body && body.extraFields);
+    const applicantName = clean(body && body.applicantName, 120);
+    const fatherOrHusband = clean(body && body.fatherOrHusband, 120);
+    const motherName = clean(body && body.motherName, 120);
+    const village = clean(body && body.village, 120);
+    const holdingNo = clean(body && body.holdingNo, 60);
+    const ward = clean(body && body.ward, 20);
+    const postOffice = clean(body && body.postOffice, 120);
+    const mobile = clean(body && body.mobile, 30);
+    const nidOrBirthReg = clean(body && body.nidOrBirthReg, 40);
+    const dob = clean(body && body.dob, 30);
+    const mobileNorm = db.normalizeMobileDigits(mobile);
+
+    if (!applicantName || !fatherOrHusband || !motherName || !village || !ward || !postOffice || !mobile) {
+        return { error: 'অনুগ্রহ করে সকল আবশ্যক তথ্য পূরণ করুন।' };
+    }
+    if (mobileNorm.length < 10 || mobileNorm.length > 14) {
+        return { error: 'সঠিক মোবাইল নম্বর প্রদান করুন (যেমন: 017XXXXXXXX)।' };
+    }
+    return {
+        data: { certType, certSubtype, extraFields, applicantName, fatherOrHusband, motherName, village, holdingNo, ward, postOffice, mobile, mobileNorm, nidOrBirthReg, dob }
+    };
+}
+
+function stripAppForPublic(app) {
+    if (!app) return null;
+    const isApproved = app.status === 'approved';
+    const certType = db.normalizeCertType(app.certType);
+    const certSubtype = db.normalizeCertSubtype(certType, app.certSubtype);
+    const out = {
+        id: app.id,
+        trackingCode: app.trackingCode,
+        certType,
+        certSubtype,
+        extraFields: db.sanitizeExtraFields(app.extraFields),
+        serialNo: app.serialNo || '',
+        status: app.status || 'pending',
+        applicantName: app.applicantName || '',
+        fatherOrHusband: app.fatherOrHusband || '',
+        motherName: app.motherName || '',
+        village: app.village || '',
+        holdingNo: app.holdingNo || '',
+        ward: app.ward || '',
+        postOffice: app.postOffice || '',
+        mobile: app.mobile || '',
+        nidOrBirthReg: app.nidOrBirthReg || '',
+        dob: app.dob || '',
+        rejectReason: app.rejectReason || '',
+        approvedAt: app.approvedAt || null,
+        createdAt: app.createdAt || null,
+        updatedAt: app.updatedAt || null
+    };
+    if (isApproved) {
+        out.chairmanName = app.chairmanName || '';
+        out.chairmanQualification = app.chairmanQualification || '';
+        out.chairmanTitle = app.chairmanTitle || '';
+        out.chairmanUnionLine = app.chairmanUnionLine || '';
+        out.chairmanMobile = app.chairmanMobile || '';
+        out.chairmanEmail = app.chairmanEmail || '';
+        out.chairmanSignature = app.chairmanSignature || '';
+        out.templateSnapshot = app.templateSnapshot
+            ? db.sanitizeCertificateTemplate(app.templateSnapshot, db.DEFAULT_CERTIFICATE_TEMPLATES[certType])
+            : null;
+    }
+    return out;
+}
+
 function writeLeadershipFile(list, callback) {
     fs.writeFile(LEADERSHIP_MESSAGES_FILE, JSON.stringify(list, null, 4), 'utf8', callback);
 }
@@ -2301,6 +2419,460 @@ const server = http.createServer((req, res) => {
         return;
     }
 
+    // 9B. Citizenship Certificate Applications & Chairman Signature Settings
+    if (pathname === '/api/applications/apply' && req.method === 'POST') {
+        if (!isSameOriginRequest(req)) {
+            sendJson(res, 403, { error: 'অবৈধ রিকোয়েস্ট উৎস (Invalid Origin)' });
+            return;
+        }
+        (async () => {
+            try {
+                const body = await readJsonBody(req, 64 * 1024);
+                const parsed = sanitizeCertApplicationInput(body);
+                if (parsed.error) {
+                    sendJson(res, 400, { error: parsed.error });
+                    return;
+                }
+                if (db.isDatabaseEnabled()) {
+                    const created = await db.createCertificateApplication(parsed.data);
+                    sendJson(res, 201, { success: true, trackingCode: created.trackingCode, status: created.status, application: stripAppForPublic(created) });
+                    return;
+                }
+                const list = readCertAppsFile();
+                let trackingCode = db.generateTrackingCode(parsed.data.certType);
+                while (list.some((a) => a.trackingCode === trackingCode)) {
+                    trackingCode = db.generateTrackingCode(parsed.data.certType);
+                }
+                const now = new Date().toISOString();
+                const entry = {
+                    id: 'cert-' + crypto.randomUUID(),
+                    trackingCode,
+                    serialNo: '',
+                    status: 'pending',
+                    ...parsed.data,
+                    rejectReason: '',
+                    chairmanName: '',
+                    chairmanQualification: '',
+                    chairmanTitle: '',
+                    chairmanUnionLine: '',
+                    chairmanMobile: '',
+                    chairmanEmail: '',
+                    chairmanSignature: '',
+                    templateSnapshot: null,
+                    approvedAt: null,
+                    createdAt: now,
+                    updatedAt: now
+                };
+                list.unshift(entry);
+                writeCertAppsFile(list);
+                sendJson(res, 201, { success: true, trackingCode: entry.trackingCode, status: entry.status, application: stripAppForPublic(entry) });
+            } catch (e) {
+                if (e && (e.message === 'INVALID_JSON' || e.message === 'PAYLOAD_TOO_LARGE')) {
+                    sendJson(res, e.message === 'PAYLOAD_TOO_LARGE' ? 413 : 400, { error: 'অবৈধ তথ্য প্রেরণ করা হয়েছে।' });
+                } else {
+                    sendDbError(res, e);
+                }
+            }
+        })();
+        return;
+    }
+
+    if (pathname === '/api/applications/track' && req.method === 'GET') {
+        const code = String(parsedUrl.searchParams.get('code') || '').trim().toUpperCase();
+        const mobile = String(parsedUrl.searchParams.get('mobile') || '').trim();
+        const mobileNorm = db.normalizeMobileDigits(mobile);
+        if (!code || !mobileNorm) {
+            sendJson(res, 400, { error: 'ট্র্যাকিং কোড এবং মোবাইল নম্বর উভয়ই প্রদান করুন।' });
+            return;
+        }
+        (async () => {
+            try {
+                if (db.isDatabaseEnabled()) {
+                    const found = await db.trackCertificateApplication(code, mobile);
+                    if (!found) {
+                        sendJson(res, 404, { error: 'এই ট্র্যাকিং কোড ও মোবাইল নম্বরে কোনো আবেদন পাওয়া যায়নি।' });
+                        return;
+                    }
+                    sendJson(res, 200, { success: true, application: stripAppForPublic(found) }, { 'Cache-Control': 'no-store' });
+                    return;
+                }
+                const list = readCertAppsFile();
+                const found = list.find((a) => String(a.trackingCode || '').toUpperCase() === code && (a.mobileNorm || db.normalizeMobileDigits(a.mobile)) === mobileNorm);
+                if (!found) {
+                    sendJson(res, 404, { error: 'এই ট্র্যাকিং কোড ও মোবাইল নম্বরে কোনো আবেদন পাওয়া যায়নি।' });
+                    return;
+                }
+                sendJson(res, 200, { success: true, application: stripAppForPublic(found) }, { 'Cache-Control': 'no-store' });
+            } catch (e) {
+                sendDbError(res, e);
+            }
+        })();
+        return;
+    }
+
+    if (pathname === '/api/applications' && req.method === 'GET') {
+        if (!isPanelUser) {
+            sendJson(res, 403, { error: 'অনাধিকার প্রবেশ নিষিদ্ধ (Access Denied)' });
+            return;
+        }
+        const statusFilter = String(parsedUrl.searchParams.get('status') || '').trim().toLowerCase();
+        const typeFilterRaw = String(parsedUrl.searchParams.get('type') || '').trim().toLowerCase();
+        const typeFilter = db.CERT_TYPES.includes(typeFilterRaw) ? typeFilterRaw : '';
+        (async () => {
+            try {
+                if (db.isDatabaseEnabled()) {
+                    const apps = await db.listCertificateApplications(statusFilter, typeFilter);
+                    sendJson(res, 200, { applications: apps }, { 'Cache-Control': 'no-store' });
+                    return;
+                }
+                const allowed = new Set(['pending', 'approved', 'rejected']);
+                const list = readCertAppsFile().map((a) => {
+                    const ct = db.normalizeCertType(a.certType);
+                    return { ...a, certType: ct, certSubtype: db.normalizeCertSubtype(ct, a.certSubtype), extraFields: db.sanitizeExtraFields(a.extraFields) };
+                });
+                const filtered = list.filter((a) => {
+                    if (allowed.has(statusFilter) && a.status !== statusFilter) return false;
+                    if (typeFilter && a.certType !== typeFilter) return false;
+                    return true;
+                });
+                sendJson(res, 200, { applications: filtered }, { 'Cache-Control': 'no-store' });
+            } catch (e) {
+                sendDbError(res, e);
+            }
+        })();
+        return;
+    }
+
+    if (pathname === '/api/applications/approve' && req.method === 'POST') {
+        if (!isPanelUser) {
+            sendJson(res, 403, { error: 'অনাধিকার প্রবেশ নিষিদ্ধ (Access Denied)' });
+            return;
+        }
+        if (!isSameOriginRequest(req)) {
+            sendJson(res, 403, { error: 'অবৈধ রিকোয়েস্ট উৎস (Invalid Origin)' });
+            return;
+        }
+        (async () => {
+            try {
+                const body = await readJsonBody(req, 32 * 1024);
+                const id = String((body && body.id) || '').trim();
+                if (!id) {
+                    sendJson(res, 400, { error: 'আবেদনের আইডি পাওয়া যায়নি।' });
+                    return;
+                }
+                if (db.isDatabaseEnabled()) {
+                    const updated = await db.approveCertificateApplication(id);
+                    if (!updated) {
+                        sendJson(res, 404, { error: 'আবেদনটি পাওয়া যায়নি।' });
+                        return;
+                    }
+                    sendJson(res, 200, { success: true, application: updated });
+                    return;
+                }
+                const list = readCertAppsFile();
+                const idx = list.findIndex((a) => a.id === id);
+                if (idx === -1) {
+                    sendJson(res, 404, { error: 'আবেদনটি পাওয়া যায়নি।' });
+                    return;
+                }
+                const chairman = readCertSettingsFile();
+                const target = list[idx];
+                const certType = db.normalizeCertType(target.certType);
+                target.certType = certType;
+                target.certSubtype = db.normalizeCertSubtype(certType, target.certSubtype);
+                if (!target.serialNo) {
+                    const year = new Date().getFullYear();
+                    const approvedCount = list.filter((a) => a.status === 'approved' && a.serialNo).length;
+                    target.serialNo = `${db.toBanglaDigitsDb(year)}-${db.toBanglaDigitsDb(String(approvedCount + 1).padStart(4, '0'))}`;
+                }
+                const now = new Date().toISOString();
+                target.status = 'approved';
+                target.rejectReason = '';
+                target.chairmanName = chairman.chairmanName;
+                target.chairmanQualification = chairman.chairmanQualification;
+                target.chairmanTitle = chairman.chairmanTitle;
+                target.chairmanUnionLine = chairman.chairmanUnionLine || '';
+                target.chairmanMobile = chairman.chairmanMobile;
+                target.chairmanEmail = chairman.chairmanEmail;
+                target.chairmanSignature = chairman.signatureDataUrl || '';
+                target.templateSnapshot = (chairman.templates && chairman.templates[certType]) || db.DEFAULT_CERTIFICATE_TEMPLATES[certType];
+                target.approvedAt = now;
+                target.updatedAt = now;
+                writeCertAppsFile(list);
+                sendJson(res, 200, { success: true, application: target });
+            } catch (e) {
+                sendDbError(res, e);
+            }
+        })();
+        return;
+    }
+
+    if (pathname === '/api/applications/update' && req.method === 'POST') {
+        if (!isPanelUser) {
+            sendJson(res, 403, { error: 'অনাধিকার প্রবেশ নিষিদ্ধ (Access Denied)' });
+            return;
+        }
+        if (!isSameOriginRequest(req)) {
+            sendJson(res, 403, { error: 'অবৈধ রিকোয়েস্ট উৎস (Invalid Origin)' });
+            return;
+        }
+        (async () => {
+            try {
+                const body = await readJsonBody(req, 64 * 1024);
+                const id = String((body && body.id) || '').trim();
+                if (!id) {
+                    sendJson(res, 400, { error: 'আবেদনের আইডি পাওয়া যায়নি।' });
+                    return;
+                }
+                if (db.isDatabaseEnabled()) {
+                    const updated = await db.updateCertificateApplication(id, body || {});
+                    if (!updated) {
+                        sendJson(res, 404, { error: 'আবেদনটি পাওয়া যায়নি।' });
+                        return;
+                    }
+                    sendJson(res, 200, { success: true, application: updated });
+                    return;
+                }
+                const list = readCertAppsFile();
+                const idx = list.findIndex((a) => a.id === id);
+                if (idx === -1) {
+                    sendJson(res, 404, { error: 'আবেদনটি পাওয়া যায়নি।' });
+                    return;
+                }
+                const cur = list[idx];
+                const clean = (v, fallback, max) => (v !== undefined && v !== null ? String(v).trim().replace(/\s+/g, ' ').slice(0, max) : fallback);
+                const mobile = clean(body.mobile, cur.mobile, 30) || cur.mobile;
+                const certType = body.certType !== undefined ? db.normalizeCertType(body.certType) : db.normalizeCertType(cur.certType);
+                const certSubtype = body.certSubtype !== undefined
+                    ? db.normalizeCertSubtype(certType, body.certSubtype)
+                    : db.normalizeCertSubtype(certType, cur.certSubtype);
+                const extraFields = body.extraFields !== undefined
+                    ? db.sanitizeExtraFields(body.extraFields)
+                    : db.sanitizeExtraFields(cur.extraFields);
+                list[idx] = {
+                    ...cur,
+                    certType,
+                    certSubtype,
+                    extraFields,
+                    serialNo: clean(body.serialNo, cur.serialNo || '', 60),
+                    applicantName: clean(body.applicantName, cur.applicantName, 120) || cur.applicantName,
+                    fatherOrHusband: clean(body.fatherOrHusband, cur.fatherOrHusband, 120) || cur.fatherOrHusband,
+                    motherName: clean(body.motherName, cur.motherName, 120) || cur.motherName,
+                    village: clean(body.village, cur.village, 120) || cur.village,
+                    holdingNo: clean(body.holdingNo, cur.holdingNo || '', 60),
+                    ward: clean(body.ward, cur.ward, 20) || cur.ward,
+                    postOffice: clean(body.postOffice, cur.postOffice, 120) || cur.postOffice,
+                    mobile,
+                    mobileNorm: db.normalizeMobileDigits(mobile),
+                    nidOrBirthReg: clean(body.nidOrBirthReg, cur.nidOrBirthReg || '', 40),
+                    dob: clean(body.dob, cur.dob || '', 30),
+                    updatedAt: new Date().toISOString()
+                };
+                writeCertAppsFile(list);
+                sendJson(res, 200, { success: true, application: list[idx] });
+            } catch (e) {
+                sendDbError(res, e);
+            }
+        })();
+        return;
+    }
+
+    if (pathname === '/api/applications/reject' && req.method === 'POST') {
+        if (!isPanelUser) {
+            sendJson(res, 403, { error: 'অনাধিকার প্রবেশ নিষিদ্ধ (Access Denied)' });
+            return;
+        }
+        if (!isSameOriginRequest(req)) {
+            sendJson(res, 403, { error: 'অবৈধ রিকোয়েস্ট উৎস (Invalid Origin)' });
+            return;
+        }
+        (async () => {
+            try {
+                const body = await readJsonBody(req, 32 * 1024);
+                const id = String((body && body.id) || '').trim();
+                const rejectReason = String((body && body.rejectReason) || '').trim().slice(0, 400);
+                if (!id) {
+                    sendJson(res, 400, { error: 'আবেদনের আইডি পাওয়া যায়নি।' });
+                    return;
+                }
+                if (db.isDatabaseEnabled()) {
+                    const updated = await db.rejectCertificateApplication(id, rejectReason);
+                    if (!updated) {
+                        sendJson(res, 404, { error: 'আবেদনটি পাওয়া যায়নি।' });
+                        return;
+                    }
+                    sendJson(res, 200, { success: true, application: updated });
+                    return;
+                }
+                const list = readCertAppsFile();
+                const idx = list.findIndex((a) => a.id === id);
+                if (idx === -1) {
+                    sendJson(res, 404, { error: 'আবেদনটি পাওয়া যায়নি।' });
+                    return;
+                }
+                list[idx].status = 'rejected';
+                list[idx].rejectReason = rejectReason;
+                list[idx].updatedAt = new Date().toISOString();
+                writeCertAppsFile(list);
+                sendJson(res, 200, { success: true, application: list[idx] });
+            } catch (e) {
+                sendDbError(res, e);
+            }
+        })();
+        return;
+    }
+
+    if (pathname === '/api/applications/delete' && req.method === 'POST') {
+        if (!isAdmin) {
+            sendJson(res, 403, { error: 'শুধুমাত্র অ্যাডমিন আবেদন মুছতে পারবেন।' });
+            return;
+        }
+        if (!isSameOriginRequest(req)) {
+            sendJson(res, 403, { error: 'অবৈধ রিকোয়েস্ট উৎস (Invalid Origin)' });
+            return;
+        }
+        (async () => {
+            try {
+                const body = await readJsonBody(req, 32 * 1024);
+                const id = String((body && body.id) || '').trim();
+                if (!id) {
+                    sendJson(res, 400, { error: 'আবেদনের আইডি পাওয়া যায়নি।' });
+                    return;
+                }
+                if (db.isDatabaseEnabled()) {
+                    const ok = await db.deleteCertificateApplication(id);
+                    if (!ok) {
+                        sendJson(res, 404, { error: 'আবেদনটি পাওয়া যায়নি।' });
+                        return;
+                    }
+                    sendJson(res, 200, { success: true });
+                    return;
+                }
+                const list = readCertAppsFile();
+                const next = list.filter((a) => a.id !== id);
+                if (next.length === list.length) {
+                    sendJson(res, 404, { error: 'আবেদনটি পাওয়া যায়নি।' });
+                    return;
+                }
+                writeCertAppsFile(next);
+                sendJson(res, 200, { success: true });
+            } catch (e) {
+                sendDbError(res, e);
+            }
+        })();
+        return;
+    }
+
+    // Public non-personal certificate wording templates (never exposes Chairman name/contact/signature)
+    if (pathname === '/api/certificate-template' && req.method === 'GET') {
+        const reqType = db.normalizeCertType(parsedUrl.searchParams.get('type'));
+        (async () => {
+            try {
+                const settings = db.isDatabaseEnabled() ? await db.getCertificateSettings() : readCertSettingsFile();
+                const templates = db.sanitizeTemplatesMap(settings && settings.templates, settings && settings.template);
+                sendJson(res, 200, { type: reqType, template: templates[reqType], templates }, { 'Cache-Control': 'public, max-age=30, stale-while-revalidate=60' });
+            } catch (e) {
+                const fallbackTemplates = db.sanitizeTemplatesMap(null, null);
+                sendJson(res, 200, { type: reqType, template: fallbackTemplates[reqType], templates: fallbackTemplates });
+            }
+        })();
+        return;
+    }
+
+    if (pathname === '/api/certificate-settings' && req.method === 'GET') {
+        if (!isPanelUser) {
+            sendJson(res, 403, { error: 'অনাধিকার প্রবেশ নিষিদ্ধ (Access Denied)' });
+            return;
+        }
+        (async () => {
+            try {
+                const settings = db.isDatabaseEnabled() ? await db.getCertificateSettings() : readCertSettingsFile();
+                sendJson(res, 200, { settings }, { 'Cache-Control': 'no-store' });
+            } catch (e) {
+                sendDbError(res, e);
+            }
+        })();
+        return;
+    }
+
+    if (pathname === '/api/certificate-settings' && req.method === 'POST') {
+        if (!isAdmin) {
+            sendJson(res, 403, { error: 'শুধুমাত্র অ্যাডমিন সনদ ও চেয়ারম্যান তথ্য পরিবর্তন করতে পারবেন।' });
+            return;
+        }
+        if (!isSameOriginRequest(req)) {
+            sendJson(res, 403, { error: 'অবৈধ রিকোয়েস্ট উৎস (Invalid Origin)' });
+            return;
+        }
+        (async () => {
+            try {
+                const body = await readJsonBody(req, 1024 * 1024);
+                const sigInput = body && body.signatureDataUrl !== undefined ? body.signatureDataUrl : undefined;
+                let safeSig = undefined;
+                if (sigInput !== undefined) {
+                    safeSig = db.safeSignatureDataUrl(sigInput);
+                    if (safeSig === null) {
+                        sendJson(res, 400, { error: 'অবৈধ স্বাক্ষর ফাইল। অনুগ্রহ করে PNG, JPG বা WebP ছবি (সর্বোচ্চ ৩০০ KB) দিন।' });
+                        return;
+                    }
+                }
+                const patch = {
+                    ...(body && body.chairmanName !== undefined ? { chairmanName: body.chairmanName } : {}),
+                    ...(body && body.chairmanQualification !== undefined ? { chairmanQualification: body.chairmanQualification } : {}),
+                    ...(body && body.chairmanTitle !== undefined ? { chairmanTitle: body.chairmanTitle } : {}),
+                    ...(body && body.chairmanUnionLine !== undefined ? { chairmanUnionLine: body.chairmanUnionLine } : {}),
+                    ...(body && body.chairmanMobile !== undefined ? { chairmanMobile: body.chairmanMobile } : {}),
+                    ...(body && body.chairmanEmail !== undefined ? { chairmanEmail: body.chairmanEmail } : {}),
+                    ...(body && body.templateType ? { templateType: body.templateType } : {}),
+                    ...(body && body.template !== undefined ? { template: body.template } : {}),
+                    ...(body && body.templates && typeof body.templates === 'object' ? { templates: body.templates } : {}),
+                    ...(safeSig !== undefined ? { signatureDataUrl: safeSig } : {})
+                };
+                if (db.isDatabaseEnabled()) {
+                    const updated = await db.updateCertificateSettings(patch);
+                    sendJson(res, 200, { success: true, settings: updated });
+                    return;
+                }
+                const cur = readCertSettingsFile();
+                const nextTemplates = db.sanitizeTemplatesMap(cur.templates, cur.template);
+                if (patch.templates && typeof patch.templates === 'object') {
+                    for (const t of db.CERT_TYPES) {
+                        if (patch.templates[t]) {
+                            nextTemplates[t] = db.sanitizeCertificateTemplate(patch.templates[t], nextTemplates[t]);
+                        }
+                    }
+                }
+                if (patch.templateType && patch.template !== undefined) {
+                    const key = db.normalizeCertType(patch.templateType);
+                    nextTemplates[key] = db.sanitizeCertificateTemplate(patch.template, nextTemplates[key]);
+                } else if (patch.template !== undefined) {
+                    nextTemplates.citizenship = db.sanitizeCertificateTemplate(patch.template, nextTemplates.citizenship);
+                }
+                const next = {
+                    chairmanName: String(patch.chairmanName ?? cur.chairmanName).trim().slice(0, 120) || db.DEFAULT_CERTIFICATE_SETTINGS.chairmanName,
+                    chairmanQualification: String(patch.chairmanQualification ?? cur.chairmanQualification).trim().slice(0, 120),
+                    chairmanTitle: String(patch.chairmanTitle ?? cur.chairmanTitle).trim().slice(0, 80) || db.DEFAULT_CERTIFICATE_SETTINGS.chairmanTitle,
+                    chairmanUnionLine: String(patch.chairmanUnionLine ?? cur.chairmanUnionLine).trim().slice(0, 160),
+                    chairmanMobile: String(patch.chairmanMobile ?? cur.chairmanMobile).trim().slice(0, 40),
+                    chairmanEmail: String(patch.chairmanEmail ?? cur.chairmanEmail).trim().slice(0, 120),
+                    signatureDataUrl: safeSig !== undefined ? safeSig : cur.signatureDataUrl,
+                    template: nextTemplates.citizenship,
+                    templates: nextTemplates,
+                    updatedAt: new Date().toISOString()
+                };
+                writeCertSettingsFile(next);
+                sendJson(res, 200, { success: true, settings: next });
+            } catch (e) {
+                if (e && (e.message === 'INVALID_JSON' || e.message === 'PAYLOAD_TOO_LARGE')) {
+                    sendJson(res, e.message === 'PAYLOAD_TOO_LARGE' ? 413 : 400, { error: 'ফাইলের আকার অনেক বড়।' });
+                } else {
+                    sendDbError(res, e);
+                }
+            }
+        })();
+        return;
+    }
+
     // 10. API: AI Vision OCR for Bangladesh NID cards (Admin & Co-Admin only; images never persisted)
     if (pathname === '/api/scan-nid' && req.method === 'POST') {
         if (!isPanelUser) {
@@ -2518,14 +3090,20 @@ const server = http.createServer((req, res) => {
         '/frontend/citizen_list.html': '/citizens',
         '/scan.html': '/scan',
         '/backend/scan.html': '/scan',
+        '/applications.html': '/applications',
+        '/backend/applications.html': '/applications',
         '/admin_profile.html': '/admin',
         '/frontend/admin_profile.html': '/admin',
         '/settings.html': '/settings',
         '/backend/settings.html': '/settings',
+        '/cert_settings.html': '/cert-settings',
+        '/backend/cert_settings.html': '/cert-settings',
         '/profile.html': '/profile',
         '/frontend/profile.html': '/profile',
         '/services.html': '/services',
-        '/frontend/services.html': '/services'
+        '/frontend/services.html': '/services',
+        '/certificate.html': '/certificate',
+        '/frontend/certificate.html': '/certificate'
     };
 
     if (Object.prototype.hasOwnProperty.call(LEGACY_REDIRECTS, pathname)) {
@@ -2542,8 +3120,10 @@ const server = http.createServer((req, res) => {
         '/dashboard': 'dashboard.html',
         '/citizens': 'citizen_list.html',
         '/scan': 'scan.html',
+        '/applications': 'applications.html',
         '/admin': 'admin_profile.html',
-        '/settings': 'settings.html'
+        '/settings': 'settings.html',
+        '/cert-settings': 'cert_settings.html'
     };
 
     if (Object.prototype.hasOwnProperty.call(PANEL_ROUTES, normalizedPath)) {
@@ -2552,7 +3132,7 @@ const server = http.createServer((req, res) => {
             res.end();
             return;
         }
-        if ((normalizedPath === '/admin' || normalizedPath === '/settings') && !isAdmin) {
+        if ((normalizedPath === '/admin' || normalizedPath === '/settings' || normalizedPath === '/cert-settings') && !isAdmin) {
             res.writeHead(403, { 'Content-Type': 'text/html; charset=utf-8' });
             res.end('<h1>অনাধিকার প্রবেশ নিষিদ্ধ</h1><p>শুধুমাত্র অ্যাডমিন এই পেজটি অ্যাক্সেস করতে পারেন।</p>');
             return;
@@ -2596,7 +3176,8 @@ const server = http.createServer((req, res) => {
         '/login': path.join(frontendDir, 'login.html'),
         '/voters': path.join(frontendDir, 'voters.html'),
         '/voter-list': path.join(frontendDir, 'voters.html'),
-        '/services': path.join(frontendDir, 'services.html')
+        '/services': path.join(frontendDir, 'services.html'),
+        '/certificate': path.join(frontendDir, 'certificate.html')
     };
 
     if (Object.prototype.hasOwnProperty.call(PUBLIC_ROUTES, normalizedPath)) {

@@ -1,0 +1,1330 @@
+<!DOCTYPE html>
+<html lang="bn" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>আবেদনসমূহ | ইউনিয়ন পোর্টাল</title>
+    <link rel="icon" type="image/png" href="/logo.png">
+    <link rel="stylesheet" href="/tailwind.css">
+    <link rel="stylesheet" href="/style.css?v=20261228d">
+    <script src="/ui.js" defer></script>
+    <script src="/cert-renderer.js?v=20261229a"></script>
+    <style>
+        .apps-kpi-grid {
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+        }
+        @media (max-width: 1100px) {
+            .apps-kpi-grid {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+        }
+        .apps-toolbar {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.75rem;
+            margin-bottom: 1rem;
+        }
+        .apps-tabs {
+            display: inline-flex;
+            flex-wrap: wrap;
+            gap: 0.35rem;
+            padding: 0.28rem;
+            border-radius: 10px;
+            background: var(--bg-subtle);
+            border: 1px solid var(--card-border);
+        }
+        .apps-tab {
+            border: none;
+            background: transparent;
+            color: var(--text-secondary);
+            font-family: var(--font-bangla);
+            font-size: 0.85rem;
+            font-weight: 600;
+            padding: 0.42rem 0.85rem;
+            border-radius: 7px;
+            cursor: pointer;
+            transition: background-color 0.16s ease, color 0.16s ease;
+        }
+        .apps-tab.active {
+            background: var(--card-bg);
+            color: var(--primary);
+            box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+        }
+        .apps-search {
+            min-width: 240px;
+            flex: 1;
+            max-width: 340px;
+        }
+        .status-tag {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.3rem;
+            padding: 0.22rem 0.62rem;
+            border-radius: 6px;
+            font-size: 0.78rem;
+            font-weight: 700;
+            white-space: nowrap;
+        }
+        .status-pending {
+            background: rgba(217, 119, 6, 0.14);
+            color: #b45309;
+        }
+        .status-approved {
+            background: rgba(5, 150, 105, 0.14);
+            color: #047857;
+        }
+        .status-rejected {
+            background: rgba(220, 38, 38, 0.12);
+            color: #b91c1c;
+        }
+        .cert-type-badge {
+            display: inline-flex;
+            align-items: center;
+            padding: 0.18rem 0.52rem;
+            border-radius: 6px;
+            font-size: 0.74rem;
+            font-weight: 700;
+            margin-top: 0.25rem;
+            white-space: nowrap;
+        }
+        .ct-citizenship { background: rgba(70, 21, 105, 0.11); color: #4a156e; }
+        .ct-birth_death { background: rgba(15, 118, 110, 0.13); color: #0f766e; }
+        .ct-warish_character { background: rgba(180, 83, 9, 0.13); color: #b45309; }
+        .apps-actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.4rem;
+            justify-content: flex-end;
+        }
+        .chair-settings-card {
+            margin-bottom: 1.15rem;
+        }
+        .chair-sig-row {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 1rem;
+            margin-top: 0.5rem;
+        }
+        .chair-sig-preview {
+            width: 210px;
+            height: 76px;
+            border: 1.5px dashed var(--card-border);
+            border-radius: 10px;
+            background: #fff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            padding: 0.35rem;
+            color: #64748b;
+            font-size: 0.78rem;
+            text-align: center;
+        }
+        .chair-sig-preview img {
+            max-width: 100%;
+            max-height: 100%;
+            object-fit: contain;
+            display: block;
+        }
+        .app-meta-sub {
+            font-size: 0.78rem;
+            color: var(--text-secondary);
+            margin-top: 0.15rem;
+        }
+        .mono-code {
+            font-family: var(--font-english);
+            font-variant-numeric: tabular-nums;
+            font-weight: 700;
+            color: var(--primary);
+        }
+        .apps-table-wrap {
+            overflow-x: auto;
+        }
+        .apps-table {
+            width: 100%;
+            border-collapse: collapse;
+            min-width: 820px;
+        }
+        .apps-table th,
+        .apps-table td {
+            padding: 0.85rem 0.75rem;
+            border-bottom: 1px solid var(--divider-color);
+            vertical-align: top;
+            text-align: left;
+            font-size: 0.88rem;
+        }
+        .apps-table th {
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+            font-weight: 700;
+            background: var(--bg-subtle);
+            white-space: nowrap;
+        }
+        .apps-table tr:last-child td {
+            border-bottom: none;
+        }
+        .tpl-fieldset {
+            margin-top: 1.15rem;
+            padding-top: 1.1rem;
+            border-top: 1px dashed var(--card-border);
+        }
+        .tpl-fieldset-head {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.65rem;
+            margin-bottom: 0.85rem;
+        }
+        .tpl-fieldset-head h4 {
+            margin: 0;
+            font-size: 0.98rem;
+            font-weight: 700;
+            color: var(--primary);
+        }
+        .tpl-fieldset-head p {
+            margin: 0.15rem 0 0;
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+        }
+        .cert-modal-stage {
+            background: #e9e4ee;
+            padding: 1rem;
+            border-radius: 10px;
+            overflow: auto;
+        }
+        @media (max-width: 640px) {
+            .cert-modal-stage { padding: 0.45rem; }
+        }
+        .btn-approve-sm {
+            background: #059669;
+            color: #fff;
+            border: 1px solid transparent;
+            border-radius: var(--radius-sm);
+            padding: 0.38rem 0.72rem;
+            font-size: 0.8rem;
+            font-weight: 600;
+            cursor: pointer;
+            font-family: var(--font-bangla);
+            white-space: nowrap;
+        }
+        .btn-approve-sm:hover { background: #047857; }
+        .btn-reject-sm {
+            background: rgba(220, 38, 38, 0.1);
+            color: #b91c1c;
+            border: 1px solid rgba(220, 38, 38, 0.28);
+            border-radius: var(--radius-sm);
+            padding: 0.38rem 0.72rem;
+            font-size: 0.8rem;
+            font-weight: 600;
+            cursor: pointer;
+            font-family: var(--font-bangla);
+            white-space: nowrap;
+        }
+        .btn-reject-sm:hover { background: rgba(220, 38, 38, 0.18); }
+        .apps-empty {
+            padding: 2.5rem 1rem;
+            text-align: center;
+            color: var(--text-secondary);
+        }
+    </style>
+</head>
+<body>
+    <div class="app-container">
+        <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+
+        <aside class="sidebar" id="sidebar">
+            <div>
+                <div class="sidebar-logo">
+                    <a href="/dashboard" class="sidebar-brand-group" aria-label="ইউনিয়ন পোর্টাল">
+                        <img src="/logo.png" alt="ইউনিয়ন পোর্টাল" class="brand-logo-img">
+                    </a>
+                    <button type="button" class="sidebar-collapse-btn" data-sidebar-collapse aria-label="মেনু ছোট করুন" title="মেনু ছোট করুন">
+                        <svg viewBox="0 0 24 24"><polyline points="11 17 6 12 11 7"></polyline><polyline points="18 17 13 12 18 7"></polyline></svg>
+                    </button>
+                    <button type="button" class="sidebar-close-btn" id="sidebar-close-btn" aria-label="মেনু বন্ধ করুন" title="মেনু বন্ধ করুন">
+                        <svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                    </button>
+                </div>
+
+                <nav class="sidebar-nav">
+                    <a href="/dashboard" class="nav-item">
+                        <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1"></rect><rect x="14" y="3" width="7" height="5" rx="1"></rect><rect x="14" y="12" width="7" height="9" rx="1"></rect><rect x="3" y="16" width="7" height="5" rx="1"></rect></svg>
+                        ড্যাশবোর্ড
+                    </a>
+                    <a href="/citizens" class="nav-item">
+                        <svg viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
+                        ভোটার এলাকা ও তালিকা
+                    </a>
+                    <a href="/scan" class="nav-item">
+                        <svg viewBox="0 0 24 24"><path d="M3 7V5a2 2 0 0 1 2-2h2"></path><path d="M17 3h2a2 2 0 0 1 2 2v2"></path><path d="M21 17v2a2 2 0 0 1-2 2h-2"></path><path d="M7 21H5a2 2 0 0 1-2-2v-2"></path><line x1="7" y1="12" x2="17" y2="12"></line></svg>
+                        স্ক্যান করুন
+                    </a>
+                    <a href="/applications" class="nav-item active">
+                        <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
+                        আবেদনসমূহ
+                    </a>
+                    <a href="/profile" class="nav-item">
+                        <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"></circle><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"></path></svg>
+                        প্রোফাইল
+                    </a>
+                    <a href="/admin" class="nav-item admin-only">
+                        <svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
+                        অ্যাডমিন ও রোল ব্যবস্থাপনা
+                    </a>
+                    <a href="/settings" class="nav-item admin-only">
+                        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+                        কাস্টমাইজেশন
+                    </a>
+                </nav>
+            </div>
+
+            <div class="sidebar-footer">
+                <div class="sidebar-site-wrap">
+                    <a href="/" class="sidebar-site-btn" title="ওয়েবসাইট / ফ্রন্টএন্ড দেখুন">
+                        <svg viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg>
+                        ওয়েবসাইট
+                    </a>
+                </div>
+                <div class="sidebar-footer-row">
+                    <div class="user-profile">
+                        <div class="user-avatar" id="current-user-avatar" data-user-avatar>ইউ</div>
+                        <div class="user-info">
+                            <h4 id="current-user-name" data-user-name>ইউনিয়ন সচিব</h4>
+                            <p data-user-role-short>ADMIN</p>
+                        </div>
+                    </div>
+                    <button type="button" class="sidebar-logout-btn" onclick="adminLogout()" title="লগআউট করুন" aria-label="লগআউট করুন">
+                        <svg viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>
+                    </button>
+                </div>
+            </div>
+        </aside>
+
+        <main class="main-content">
+            <header class="top-header">
+                <div class="header-left">
+                    <a href="/dashboard" class="topbar-mobile-logo" aria-label="ইউনিয়ন পোর্টাল">
+                        <img src="/logo.png" alt="ইউনিয়ন পোর্টাল" class="brand-logo-img">
+                    </a>
+                    <nav class="topbar-breadcrumb" aria-label="ব্রেডক্রাম্ব">
+                        <a href="/dashboard" class="topbar-crumb-root">ইউনিয়ন পোর্টাল</a>
+                        <span class="topbar-crumb-sep">/</span>
+                        <span class="topbar-crumb-current">আবেদনসমূহ</span>
+                    </nav>
+                </div>
+                <div class="header-actions">
+                    <button type="button" class="mobile-menu-btn" id="mobile-menu-btn" aria-label="মেনু খুলুন" aria-expanded="false">
+                        <svg viewBox="0 0 24 24"><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>
+                    </button>
+                </div>
+            </header>
+
+            <div class="page-intro-bar">
+                <div>
+                    <h1>সকল সনদের আবেদনসমূহ</h1>
+                    <p>নাগরিকত্ব, মৃত্যু নিবন্ধন এবং ওয়ারিশিয়ান ও চারিত্রিক সনদের আবেদন যাচাই, অনুমোদন ও প্রিন্ট/PDF ব্যবস্থাপনা</p>
+                </div>
+                <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+                    <a href="/cert-settings?type=citizenship" class="btn-secondary admin-only" style="text-decoration:none; display:inline-flex; align-items:center;">সনদ কাস্টমাইজেশন</a>
+                    <button type="button" class="btn-primary" onclick="loadApplications()">তালিকা রিফ্রেশ</button>
+                </div>
+            </div>
+
+            <!-- Summary KPIs -->
+            <section class="stats-grid apps-kpi-grid">
+                <div class="stat-card">
+                    <div class="stat-icon">
+                        <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline></svg>
+                    </div>
+                    <div class="stat-info">
+                        <span class="stat-label">মোট আবেদন</span>
+                        <span class="stat-value" id="kpi-total">০</span>
+                    </div>
+                </div>
+                <div class="stat-card" style="--icon-color: #d97706; --icon-bg: rgba(217, 119, 6, 0.14)">
+                    <div class="stat-icon">
+                        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+                    </div>
+                    <div class="stat-info">
+                        <span class="stat-label">অপেক্ষমাণ</span>
+                        <span class="stat-value" id="kpi-pending">০</span>
+                    </div>
+                </div>
+                <div class="stat-card" style="--icon-color: #059669; --icon-bg: rgba(5, 150, 105, 0.14)">
+                    <div class="stat-icon">
+                        <svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                    </div>
+                    <div class="stat-info">
+                        <span class="stat-label">অনুমোদিত</span>
+                        <span class="stat-value" id="kpi-approved">০</span>
+                    </div>
+                </div>
+                <div class="stat-card" style="--icon-color: #dc2626; --icon-bg: rgba(220, 38, 38, 0.12)">
+                    <div class="stat-icon">
+                        <svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                    </div>
+                    <div class="stat-info">
+                        <span class="stat-label">বাতিল</span>
+                        <span class="stat-value" id="kpi-rejected">০</span>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Admin-only Certificate Template, Chairman & Signature Settings -->
+            <section class="card chair-settings-card admin-only" id="chair-settings-card" style="display: none;">
+                <div class="card-header" style="margin-bottom: 0.75rem;">
+                    <div>
+                        <h3 class="card-title">সনদ টেমপ্লেট ও চেয়ারম্যান সেটিংস</h3>
+                        <p class="form-hint" style="margin-top:0.2rem;">সনদের ভেতরের সকল লেখা এবং বর্তমান চেয়ারম্যানের নাম, তথ্য ও স্বাক্ষর এখান থেকে সম্পাদনা করুন। অনুমোদনের আগ পর্যন্ত নাগরিকরা কেবল টেমপ্লেট ও নিজেদের তথ্য প্রিভিউতে দেখবে (চেয়ারম্যানের নাম ও স্বাক্ষর ছাড়া)।</p>
+                    </div>
+                    <button type="button" class="btn-secondary btn-small" onclick="toggleChairSettings(false)">বন্ধ করুন</button>
+                </div>
+                <form id="chair-settings-form" onsubmit="saveChairmanSettings(event)">
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label class="form-label" for="cs-name">চেয়ারম্যানের নাম *</label>
+                            <input type="text" id="cs-name" class="form-control" required maxlength="120" placeholder="যেমন: এমদাদুল হক (আরমান)">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label" for="cs-qualification">শিক্ষাগত যোগ্যতা</label>
+                            <input type="text" id="cs-qualification" class="form-control" maxlength="120" placeholder="যেমন: বিবিএ, এমবিএ">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label" for="cs-title">পদবি</label>
+                            <input type="text" id="cs-title" class="form-control" maxlength="80" placeholder="চেয়ারম্যান">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label" for="cs-mobile">মোবাইল নম্বর</label>
+                            <input type="text" id="cs-mobile" class="form-control" maxlength="40" placeholder="+৮৮ ০১৭১১-৭৮৪৮৬৯">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label" for="cs-union-line">স্বাক্ষরের নিচে ইউনিয়ন ও ঠিকানার লাইন</label>
+                            <input type="text" id="cs-union-line" class="form-control" maxlength="160" placeholder="১নং অষ্টধার ইউনিয়ন পরিষদ, সদর, ময়মনসিংহ">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label" for="cs-email">ই-মেইল</label>
+                            <input type="text" id="cs-email" class="form-control" maxlength="120" placeholder="example@gmail.com">
+                        </div>
+                        <div class="form-group full-width">
+                            <label class="form-label" for="cs-sig-input">চেয়ারম্যানের স্বাক্ষর (PNG / WebP / JPG)</label>
+                            <div class="chair-sig-row">
+                                <div class="chair-sig-preview" id="cs-sig-preview">কোনো স্বাক্ষর আপলোড করা হয়নি</div>
+                                <div style="display:flex; flex-direction:column; gap:0.5rem;">
+                                    <input type="file" id="cs-sig-input" accept="image/png,image/jpeg,image/webp" onchange="handleSignatureUpload(event)">
+                                    <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+                                        <button type="button" class="btn-secondary btn-small" onclick="clearSignaturePreview()">স্বাক্ষর মুছুন</button>
+                                    </div>
+                                    <span class="form-hint">সর্বোচ্চ ৩০০ KB স্বচ্ছ ব্যাকগ্রাউন্ডের PNG স্বাক্ষর দিলে প্রিন্টে সবচেয়ে পরিষ্কার দেখাবে।</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="tpl-fieldset">
+                        <div class="tpl-fieldset-head">
+                            <div>
+                                <h4>সনদের ভেতরের লেখা সম্পাদনা</h4>
+                                <p>এখানে পরিবর্তন করলে নাগরিকদের লাইভ প্রিভিউ ও নতুন অনুমোদিত সনদে তা স্বয়ংক্রিয়ভাবে ব্যবহৃত হবে।</p>
+                            </div>
+                            <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+                                <button type="button" class="btn-secondary btn-small" onclick="resetTemplateDefaults()">ডিফল্ট লেখা</button>
+                                <button type="button" class="btn-secondary btn-small" onclick="previewCurrentTemplate()">টেমপ্লেট প্রিভিউ দেখুন</button>
+                            </div>
+                        </div>
+                        <div class="form-grid">
+                            <div class="form-group">
+                                <label class="form-label" for="tpl-bismillah">উপরের ধর্মীয় বাক্য</label>
+                                <input type="text" id="tpl-bismillah" class="form-control" maxlength="120">
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label" for="tpl-govt">সরকারের শিরোনাম</label>
+                                <input type="text" id="tpl-govt" class="form-control" maxlength="120">
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label" for="tpl-union">ইউনিয়ন পরিষদের নাম</label>
+                                <input type="text" id="tpl-union" class="form-control" maxlength="140">
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label" for="tpl-location">উপজেলা ও জেলা</label>
+                                <input type="text" id="tpl-location" class="form-control" maxlength="120">
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label" for="tpl-heading">সনদের শিরোনাম ব্যানার</label>
+                                <input type="text" id="tpl-heading" class="form-control" maxlength="120">
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label" for="tpl-intro">প্রত্যয়নের সূচনা বাক্য</label>
+                                <input type="text" id="tpl-intro" class="form-control" maxlength="160">
+                            </div>
+                            <div class="form-group full-width">
+                                <label class="form-label" for="tpl-body-suffix">ডাকঘরের পরের মূল প্রত্যয়ন বিবরণ</label>
+                                <textarea id="tpl-body-suffix" class="form-control" rows="3" maxlength="900"></textarea>
+                            </div>
+                            <div class="form-group full-width">
+                                <label class="form-label" for="tpl-wish">শুভকামনা লাইন</label>
+                                <input type="text" id="tpl-wish" class="form-control" maxlength="200">
+                            </div>
+                            <div class="form-group full-width">
+                                <label class="form-label" for="tpl-bullets">নিচের সচেতনতামূলক বুলেট তালিকা (প্রতি লাইনে একটি)</label>
+                                <textarea id="tpl-bullets" class="form-control" rows="5" maxlength="1500"></textarea>
+                            </div>
+                        </div>
+                        <div style="display:flex; justify-content:flex-end; gap:0.6rem; margin-top:1rem; flex-wrap:wrap;">
+                            <button type="button" class="btn-secondary" onclick="previewCurrentTemplate()">প্রিভিউ</button>
+                            <button type="submit" class="btn-primary" id="btn-save-chair">টেমপ্লেট, তথ্য ও স্বাক্ষর সংরক্ষণ করুন</button>
+                        </div>
+                    </div>
+                </form>
+            </section>
+
+            <!-- Applications List Card -->
+            <section class="card">
+                <div class="apps-toolbar">
+                    <div style="display:flex; flex-wrap:wrap; gap:0.65rem; align-items:center;">
+                        <div class="apps-tabs" role="tablist" aria-label="আবেদনের অবস্থা">
+                            <button type="button" class="apps-tab active" data-filter="all" onclick="setStatusFilter('all')">সব</button>
+                            <button type="button" class="apps-tab" data-filter="pending" onclick="setStatusFilter('pending')">অপেক্ষমাণ</button>
+                            <button type="button" class="apps-tab" data-filter="approved" onclick="setStatusFilter('approved')">অনুমোদিত</button>
+                            <button type="button" class="apps-tab" data-filter="rejected" onclick="setStatusFilter('rejected')">বাতিল</button>
+                        </div>
+                        <select id="apps-type-filter" class="form-control" style="width:auto; min-width:190px; padding:0.45rem 0.7rem;" onchange="setTypeFilter(this.value)" aria-label="সনদের ধরন ফিল্টার">
+                            <option value="all">সব সনদের ধরন</option>
+                            <option value="citizenship">নাগরিকত্ব সনদ</option>
+                            <option value="birth_death">মৃত্যু নিবন্ধন সনদ</option>
+                            <option value="warish_character">ওয়ারিশিয়ান ও চারিত্রিক সনদ</option>
+                        </select>
+                    </div>
+                    <input type="search" id="apps-search" class="form-control apps-search" placeholder="নাম, ট্র্যাকিং কোড, মোবাইল বা গ্রাম দিয়ে খুঁজুন..." oninput="renderApplications()">
+                </div>
+
+                <div class="apps-table-wrap">
+                    <table class="apps-table">
+                        <thead>
+                            <tr>
+                                <th>ট্র্যাকিং / ক্রমিক</th>
+                                <th>আবেদনকারী ও অভিভাবক</th>
+                                <th>ঠিকানা</th>
+                                <th>মোবাইল</th>
+                                <th>অবস্থা</th>
+                                <th style="text-align:right;">অ্যাকশন</th>
+                            </tr>
+                        </thead>
+                        <tbody id="apps-tbody">
+                            <tr><td colspan="6" class="apps-empty">আবেদন তালিকা লোড হচ্ছে...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- Preview Modal -->
+    <div class="modal" id="preview-modal">
+        <div class="modal-content" style="max-width: 860px;">
+            <div class="modal-header">
+                <h3 class="modal-title" id="preview-modal-title">নাগরিকত্ব সনদ প্রিভিউ</h3>
+                <button type="button" class="modal-close" aria-label="বন্ধ করুন" onclick="closeModal('preview-modal')">&times;</button>
+            </div>
+            <div class="modal-body cert-modal-stage" id="preview-modal-body"></div>
+            <div class="modal-footer" id="preview-modal-footer">
+                <button type="button" class="btn-secondary" onclick="closeModal('preview-modal')">বন্ধ করুন</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Edit Application Modal -->
+    <div class="modal" id="edit-app-modal">
+        <div class="modal-content" style="max-width: 640px;">
+            <div class="modal-header">
+                <div>
+                    <h3 class="modal-title">আবেদনের তথ্য সম্পাদনা</h3>
+                    <p style="margin:0.2rem 0 0; font-size:0.8rem; color:var(--text-secondary);">সংশোধিত তথ্য সনদের প্রিভিউ ও চূড়ান্ত প্রিন্টে প্রতিফলিত হবে।</p>
+                </div>
+                <button type="button" class="modal-close" aria-label="বন্ধ করুন" onclick="closeModal('edit-app-modal')">&times;</button>
+            </div>
+            <form onsubmit="saveEditedApp(event)">
+                <div class="modal-body">
+                    <input type="hidden" id="ea-id">
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label class="form-label" for="ea-cert-type">সনদের ধরন</label>
+                            <select id="ea-cert-type" class="form-control" onchange="syncEditExtraFields()">
+                                <option value="citizenship">নাগরিকত্ব সনদ</option>
+                                <option value="birth_death">মৃত্যু নিবন্ধন সনদ</option>
+                                <option value="warish_character">ওয়ারিশিয়ান ও চারিত্রিক সনদ</option>
+                            </select>
+                        </div>
+                        <div class="form-group" id="ea-subtype-group" style="display:none;">
+                            <label class="form-label" for="ea-cert-subtype">উপ-ধরন</label>
+                            <select id="ea-cert-subtype" class="form-control" onchange="syncEditExtraFields()"></select>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label" for="ea-serial">ক্রমিক নং</label>
+                            <input type="text" id="ea-serial" class="form-control" maxlength="60" placeholder="যেমন: ২০২৬-০১">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label" for="ea-name">আবেদনকারীর নাম *</label>
+                            <input type="text" id="ea-name" class="form-control" required maxlength="120">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label" for="ea-father">পিতা / স্বামীর নাম *</label>
+                            <input type="text" id="ea-father" class="form-control" required maxlength="120">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label" for="ea-mother">মাতার নাম *</label>
+                            <input type="text" id="ea-mother" class="form-control" required maxlength="120">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label" for="ea-village">গ্রাম *</label>
+                            <input type="text" id="ea-village" class="form-control" required maxlength="120">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label" for="ea-holding">হোল্ডিং নং</label>
+                            <input type="text" id="ea-holding" class="form-control" maxlength="60">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label" for="ea-ward">ওয়ার্ড নং *</label>
+                            <select id="ea-ward" class="form-control" required>
+                                <option value="১">ওয়ার্ড নং ১</option>
+                                <option value="২">ওয়ার্ড নং ২</option>
+                                <option value="৩">ওয়ার্ড নং ৩</option>
+                                <option value="৪">ওয়ার্ড নং ৪</option>
+                                <option value="৫">ওয়ার্ড নং ৫</option>
+                                <option value="৬">ওয়ার্ড নং ৬</option>
+                                <option value="৭">ওয়ার্ড নং ৭</option>
+                                <option value="৮">ওয়ার্ড নং ৮</option>
+                                <option value="৯">ওয়ার্ড নং ৯</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label" for="ea-post">ডাকঘর *</label>
+                            <input type="text" id="ea-post" class="form-control" required maxlength="120">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label" for="ea-mobile">মোবাইল নম্বর *</label>
+                            <input type="tel" id="ea-mobile" class="form-control" required maxlength="30">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label" for="ea-nid">এনআইডি / জন্ম নিবন্ধন নম্বর</label>
+                            <input type="text" id="ea-nid" class="form-control" maxlength="40">
+                        </div>
+                        <div class="form-group full-width">
+                            <label class="form-label" for="ea-dob">জন্ম তারিখ</label>
+                            <input type="date" id="ea-dob" class="form-control">
+                        </div>
+                        <div class="form-group" id="ea-event-date-group" style="display:none;">
+                            <label class="form-label" for="ea-event-date">মৃত্যুর তারিখ</label>
+                            <input type="date" id="ea-event-date" class="form-control">
+                        </div>
+                        <div class="form-group" id="ea-reg-no-group" style="display:none;">
+                            <label class="form-label" for="ea-reg-no">মৃত্যু নিবন্ধন নম্বর</label>
+                            <input type="text" id="ea-reg-no" class="form-control" maxlength="80">
+                        </div>
+                        <div class="form-group" id="ea-death-nid-group" style="display:none;">
+                            <label class="form-label" for="ea-death-nid">এনআইডি নম্বর (NID Number)</label>
+                            <input type="text" id="ea-death-nid" class="form-control" maxlength="40">
+                        </div>
+                        <div class="form-group" id="ea-sex-group" style="display:none;">
+                            <label class="form-label" for="ea-sex">লিঙ্গ (Sex)</label>
+                            <select id="ea-sex" class="form-control">
+                                <option value="">নির্বাচন করুন</option>
+                                <option value="Male">Male</option>
+                                <option value="Female">Female</option>
+                                <option value="Other">Other</option>
+                            </select>
+                        </div>
+                        <div class="form-group" id="ea-reg-date-group" style="display:none;">
+                            <label class="form-label" for="ea-reg-date">Date of Registration</label>
+                            <input type="date" id="ea-reg-date" class="form-control">
+                        </div>
+                        <div class="form-group" id="ea-issue-date-group" style="display:none;">
+                            <label class="form-label" for="ea-issue-date">Date of Issuance</label>
+                            <input type="date" id="ea-issue-date" class="form-control">
+                        </div>
+                        <div class="form-group" id="ea-name-en-group" style="display:none;">
+                            <label class="form-label" for="ea-name-en">Name (English)</label>
+                            <input type="text" id="ea-name-en" class="form-control" maxlength="140">
+                        </div>
+                        <div class="form-group" id="ea-mother-en-group" style="display:none;">
+                            <label class="form-label" for="ea-mother-en">Mother (English)</label>
+                            <input type="text" id="ea-mother-en" class="form-control" maxlength="140">
+                        </div>
+                        <div class="form-group" id="ea-father-en-group" style="display:none;">
+                            <label class="form-label" for="ea-father-en">Father (English)</label>
+                            <input type="text" id="ea-father-en" class="form-control" maxlength="140">
+                        </div>
+                        <div class="form-group" id="ea-spouse-group" style="display:none;">
+                            <label class="form-label" for="ea-spouse">স্বামী/স্ত্রীর নাম (বাংলা)</label>
+                            <input type="text" id="ea-spouse" class="form-control" maxlength="140">
+                        </div>
+                        <div class="form-group" id="ea-spouse-en-group" style="display:none;">
+                            <label class="form-label" for="ea-spouse-en">Spouse Name (English)</label>
+                            <input type="text" id="ea-spouse-en" class="form-control" maxlength="140">
+                        </div>
+                        <div class="form-group" id="ea-place-group" style="display:none;">
+                            <label class="form-label" for="ea-place">মৃত্যু স্থান (বাংলা)</label>
+                            <input type="text" id="ea-place" class="form-control" maxlength="180">
+                        </div>
+                        <div class="form-group" id="ea-place-en-group" style="display:none;">
+                            <label class="form-label" for="ea-place-en">Place Of Death (English)</label>
+                            <input type="text" id="ea-place-en" class="form-control" maxlength="180">
+                        </div>
+                        <div class="form-group" id="ea-cause-group" style="display:none;">
+                            <label class="form-label" for="ea-cause">মৃত্যুর কারণ (বাংলা)</label>
+                            <input type="text" id="ea-cause" class="form-control" maxlength="200">
+                        </div>
+                        <div class="form-group" id="ea-cause-en-group" style="display:none;">
+                            <label class="form-label" for="ea-cause-en">Cause Of Death (English)</label>
+                            <input type="text" id="ea-cause-en" class="form-control" maxlength="200">
+                        </div>
+                        <div class="form-group full-width" id="ea-death-words-group" style="display:none;">
+                            <label class="form-label" for="ea-death-words">Date of Death in word (ঐচ্ছিক — ফাঁকা রাখলে স্বয়ংক্রিয়ভাবে তৈরি হবে)</label>
+                            <input type="text" id="ea-death-words" class="form-control" maxlength="180">
+                        </div>
+                        <div class="form-group full-width" id="ea-deceased-group" style="display:none;">
+                            <label class="form-label" for="ea-deceased-name">মৃত ব্যক্তির নাম</label>
+                            <input type="text" id="ea-deceased-name" class="form-control" maxlength="140">
+                        </div>
+                        <div class="form-group full-width" id="ea-heirs-group" style="display:none;">
+                            <label class="form-label" for="ea-heirs-text">ওয়ারিশগণের তালিকা (প্রতি লাইনে একজন)</label>
+                            <textarea id="ea-heirs-text" class="form-control" rows="4" maxlength="1500"></textarea>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn-secondary" onclick="closeModal('edit-app-modal')">বাতিল</button>
+                    <button type="submit" class="btn-primary" id="btn-save-edit-app">পরিবর্তন সংরক্ষণ করুন</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Reject Modal -->
+    <div class="modal" id="reject-modal">
+        <div class="modal-content" style="max-width: 460px;">
+            <div class="modal-header">
+                <h3 class="modal-title">আবেদন বাতিল করুন</h3>
+                <button type="button" class="modal-close" aria-label="বন্ধ করুন" onclick="closeModal('reject-modal')">&times;</button>
+            </div>
+            <form onsubmit="confirmReject(event)">
+                <div class="modal-body">
+                    <input type="hidden" id="reject-app-id">
+                    <div class="form-group">
+                        <label class="form-label" for="reject-reason">বাতিলের কারণ (ঐচ্ছিক)</label>
+                        <textarea id="reject-reason" class="form-control" rows="3" maxlength="400" placeholder="যেমন: হোল্ডিং নম্বর বা ঠিকানা অস্পষ্ট..."></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn-secondary" onclick="closeModal('reject-modal')">ফিরে যান</button>
+                    <button type="submit" class="btn-danger">বাতিল নিশ্চিত করুন</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="toast-container" id="toast-container"></div>
+
+    <script>
+        let allApps = [];
+        let statusFilter = 'all';
+        let typeFilter = 'all';
+        const R = window.RoyalCertRenderer;
+        const DEFAULT_TPL = R.DEFAULT_TEMPLATE;
+        let chairSettings = {
+            chairmanName: 'এমদাদুল হক (আরমান)',
+            chairmanQualification: 'বিবিএ, এমবিএ',
+            chairmanTitle: 'চেয়ারম্যান',
+            chairmanUnionLine: '১নং অষ্টধার ইউনিয়ন পরিষদ, সদর, ময়মনসিংহ',
+            chairmanMobile: '+৮৮ ০১৭১১-৭৮৪৮৬৯',
+            chairmanEmail: 'armanhaque28@gmail.com',
+            signatureDataUrl: '',
+            template: DEFAULT_TPL,
+            templates: R.DEFAULT_TEMPLATES
+        };
+        let pendingSigDataUrl = '';
+        let currentIsAdmin = false;
+
+        const BN_MAP = { '0': '০', '1': '১', '2': '২', '3': '৩', '4': '৪', '5': '৫', '6': '৬', '7': '৭', '8': '৮', '9': '৯' };
+        function toBn(v) { return String(v ?? '').replace(/[0-9]/g, d => BN_MAP[d] || d); }
+        function esc(str) {
+            return String(str ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+        function safeSig(url) {
+            const s = String(url || '').trim();
+            return /^data:image\/(png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=\s]+$/i.test(s) ? s : '';
+        }
+        function showAppToast(msg, type = 'success') {
+            if (typeof window.showToast === 'function') return window.showToast(msg, type);
+            const c = document.getElementById('toast-container');
+            if (!c) return;
+            const el = document.createElement('div');
+            el.className = 'toast ' + (type === 'error' ? 'toast-error' : 'toast-success');
+            el.textContent = msg;
+            c.appendChild(el);
+            setTimeout(() => el.remove(), 3500);
+        }
+        function openModal(id) {
+            const m = document.getElementById(id);
+            if (m) m.classList.add('show');
+        }
+        function closeModal(id) {
+            const m = document.getElementById(id);
+            if (m) m.classList.remove('show');
+        }
+        function formatBnDate(iso) {
+            if (!iso) return '—';
+            const dt = new Date(iso);
+            if (Number.isNaN(dt.getTime())) return '—';
+            return `${toBn(dt.getDate())}/${toBn(dt.getMonth() + 1)}/${toBn(dt.getFullYear())}`;
+        }
+
+        function toggleChairSettings(force) {
+            const card = document.getElementById('chair-settings-card');
+            if (!card) return;
+            const show = typeof force === 'boolean' ? force : (card.style.display === 'none');
+            card.style.display = show ? 'block' : 'none';
+        }
+
+        function renderSigPreview(dataUrl) {
+            const box = document.getElementById('cs-sig-preview');
+            if (!box) return;
+            const safe = safeSig(dataUrl);
+            if (safe) {
+                box.innerHTML = `<img src="${safe}" alt="চেয়ারম্যানের স্বাক্ষর">`;
+            } else {
+                box.textContent = 'কোনো স্বাক্ষর আপলোড করা হয়নি';
+            }
+        }
+
+        function clearSignaturePreview() {
+            pendingSigDataUrl = '';
+            const input = document.getElementById('cs-sig-input');
+            if (input) input.value = '';
+            renderSigPreview('');
+        }
+
+        function handleSignatureUpload(ev) {
+            const file = ev.target && ev.target.files ? ev.target.files[0] : null;
+            if (!file) return;
+            if (!/^image\/(png|jpeg|webp)$/i.test(file.type)) {
+                showAppToast('শুধুমাত্র PNG, JPG বা WebP ছবি আপলোড করুন।', 'error');
+                ev.target.value = '';
+                return;
+            }
+            const reader = new FileReader();
+            reader.onload = () => {
+                const img = new Image();
+                img.onload = () => {
+                    const maxW = 520;
+                    const maxH = 200;
+                    const ratio = Math.min(1, maxW / img.width, maxH / img.height);
+                    const canvas = document.createElement('canvas');
+                    canvas.width = Math.max(1, Math.round(img.width * ratio));
+                    canvas.height = Math.max(1, Math.round(img.height * ratio));
+                    const ctx = canvas.getContext('2d');
+                    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                    const out = canvas.toDataURL('image/png');
+                    if (out.length > 440 * 1024) {
+                        showAppToast('স্বাক্ষরের ছবির আকার বেশি বড়। ছোট PNG ছবি দিন।', 'error');
+                        return;
+                    }
+                    pendingSigDataUrl = out;
+                    renderSigPreview(out);
+                };
+                img.onerror = () => showAppToast('ছবিটি পড়া যায়নি। অন্য ছবি চেষ্টা করুন।', 'error');
+                img.src = reader.result;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function fillTemplateInputs(tpl) {
+            const t = window.RoyalCertRenderer.mergeTemplate(tpl);
+            document.getElementById('tpl-bismillah').value = t.bismillahText;
+            document.getElementById('tpl-govt').value = t.govtTitle;
+            document.getElementById('tpl-union').value = t.unionTitle;
+            document.getElementById('tpl-location').value = t.locationText;
+            document.getElementById('tpl-heading').value = t.certHeading;
+            document.getElementById('tpl-intro').value = t.introText;
+            document.getElementById('tpl-body-suffix').value = t.bodySuffix;
+            document.getElementById('tpl-wish').value = t.wishText;
+            document.getElementById('tpl-bullets').value = t.awarenessBullets.join('\n');
+        }
+
+        function readTemplateInputs() {
+            return window.RoyalCertRenderer.mergeTemplate({
+                bismillahText: document.getElementById('tpl-bismillah').value.trim(),
+                govtTitle: document.getElementById('tpl-govt').value.trim(),
+                unionTitle: document.getElementById('tpl-union').value.trim(),
+                locationText: document.getElementById('tpl-location').value.trim(),
+                certHeading: document.getElementById('tpl-heading').value.trim(),
+                introText: document.getElementById('tpl-intro').value.trim(),
+                bodySuffix: document.getElementById('tpl-body-suffix').value.trim(),
+                wishText: document.getElementById('tpl-wish').value.trim(),
+                awarenessBullets: document.getElementById('tpl-bullets').value
+            });
+        }
+
+        function resetTemplateDefaults() {
+            fillTemplateInputs(DEFAULT_TPL);
+            showAppToast('ডিফল্ট লেখা লোড হয়েছে। স্থায়ী করতে সংরক্ষণ করুন বাটনে ক্লিক করুন।');
+        }
+
+        function previewCurrentTemplate() {
+            const tpl = readTemplateInputs();
+            const chair = {
+                chairmanName: document.getElementById('cs-name').value.trim() || chairSettings.chairmanName,
+                chairmanQualification: document.getElementById('cs-qualification').value.trim(),
+                chairmanTitle: document.getElementById('cs-title').value.trim() || 'চেয়ারম্যান',
+                chairmanUnionLine: document.getElementById('cs-union-line').value.trim(),
+                chairmanMobile: document.getElementById('cs-mobile').value.trim(),
+                chairmanEmail: document.getElementById('cs-email').value.trim(),
+                signatureDataUrl: pendingSigDataUrl
+            };
+            document.getElementById('preview-modal-title').textContent = 'সনদ টেমপ্লেট প্রিভিউ (অ্যাডমিন)';
+            document.getElementById('preview-modal-body').innerHTML = window.RoyalCertRenderer.renderCertificateHtml({
+                application: {
+                    serialNo: 'নমুনা-০১',
+                    applicantName: 'আবেদনকারীর নাম',
+                    fatherOrHusband: 'পিতা বা স্বামীর নাম',
+                    motherName: 'মাতার নাম',
+                    village: 'গ্রামের নাম',
+                    holdingNo: '১২৪',
+                    ward: '১',
+                    postOffice: 'অষ্টধার বাজার - ২২০৫'
+                },
+                template: tpl,
+                chairman: chair,
+                showChairman: true,
+                showNoSigHint: true,
+                showLiveDate: true
+            });
+            document.getElementById('preview-modal-footer').innerHTML = `
+                <button type="button" class="btn-secondary" onclick="closeModal('preview-modal')">বন্ধ করুন</button>
+            `;
+            openModal('preview-modal');
+        }
+
+        async function loadChairSettings() {
+            try {
+                const res = await fetch('/api/certificate-settings', { credentials: 'include', cache: 'no-store' });
+                if (!res.ok) {
+                    fillTemplateInputs(DEFAULT_TPL);
+                    return;
+                }
+                const data = await res.json();
+                if (data && data.settings) {
+                    chairSettings = data.settings;
+                    pendingSigDataUrl = chairSettings.signatureDataUrl || '';
+                    document.getElementById('cs-name').value = chairSettings.chairmanName || '';
+                    document.getElementById('cs-qualification').value = chairSettings.chairmanQualification || '';
+                    document.getElementById('cs-title').value = chairSettings.chairmanTitle || '';
+                    document.getElementById('cs-union-line').value = chairSettings.chairmanUnionLine || '১নং অষ্টধার ইউনিয়ন পরিষদ, সদর, ময়মনসিংহ';
+                    document.getElementById('cs-mobile').value = chairSettings.chairmanMobile || '';
+                    document.getElementById('cs-email').value = chairSettings.chairmanEmail || '';
+                    fillTemplateInputs(chairSettings.template || DEFAULT_TPL);
+                    renderSigPreview(pendingSigDataUrl);
+                }
+            } catch (e) {
+                fillTemplateInputs(DEFAULT_TPL);
+            }
+        }
+
+        async function saveChairmanSettings(ev) {
+            ev.preventDefault();
+            const btn = document.getElementById('btn-save-chair');
+            if (btn) btn.disabled = true;
+            try {
+                const tpl = readTemplateInputs();
+                const res = await fetch('/api/certificate-settings', {
+                    method: 'POST',
+                    credentials: 'include',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        chairmanName: document.getElementById('cs-name').value.trim(),
+                        chairmanQualification: document.getElementById('cs-qualification').value.trim(),
+                        chairmanTitle: document.getElementById('cs-title').value.trim(),
+                        chairmanUnionLine: document.getElementById('cs-union-line').value.trim(),
+                        chairmanMobile: document.getElementById('cs-mobile').value.trim(),
+                        chairmanEmail: document.getElementById('cs-email').value.trim(),
+                        signatureDataUrl: pendingSigDataUrl,
+                        template: tpl
+                    })
+                });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok) throw new Error(data.error || 'সংরক্ষণ করা যায়নি');
+                chairSettings = data.settings;
+                fillTemplateInputs(chairSettings.template || tpl);
+                showAppToast('সনদ টেমপ্লেট, চেয়ারম্যানের তথ্য ও স্বাক্ষর সংরক্ষিত হয়েছে।');
+            } catch (e) {
+                showAppToast(e.message || 'সংরক্ষণ ব্যর্থ হয়েছে।', 'error');
+            } finally {
+                if (btn) btn.disabled = false;
+            }
+        }
+
+        async function loadApplications() {
+            const tbody = document.getElementById('apps-tbody');
+            try {
+                const res = await fetch('/api/applications', { credentials: 'include', cache: 'no-store' });
+                if (res.status === 401 || res.status === 403) {
+                    tbody.innerHTML = '<tr><td colspan="6" class="apps-empty">এই তালিকা দেখার অনুমতি নেই। পুনরায় লগইন করুন।</td></tr>';
+                    return;
+                }
+                const data = await res.json();
+                allApps = Array.isArray(data.applications) ? data.applications : [];
+                updateKpis();
+                renderApplications();
+            } catch (e) {
+                tbody.innerHTML = '<tr><td colspan="6" class="apps-empty">আবেদন তালিকা লোড করা যায়নি। আবার চেষ্টা করুন।</td></tr>';
+            }
+        }
+
+        function updateKpis() {
+            const pending = allApps.filter(a => a.status === 'pending').length;
+            const approved = allApps.filter(a => a.status === 'approved').length;
+            const rejected = allApps.filter(a => a.status === 'rejected').length;
+            document.getElementById('kpi-total').textContent = toBn(allApps.length);
+            document.getElementById('kpi-pending').textContent = toBn(pending);
+            document.getElementById('kpi-approved').textContent = toBn(approved);
+            document.getElementById('kpi-rejected').textContent = toBn(rejected);
+        }
+
+        function setStatusFilter(val) {
+            statusFilter = val;
+            document.querySelectorAll('.apps-tab').forEach(btn => {
+                btn.classList.toggle('active', btn.dataset.filter === val);
+            });
+            renderApplications();
+        }
+
+        function setTypeFilter(val) {
+            typeFilter = val || 'all';
+            renderApplications();
+        }
+
+        function certTypeBadge(app) {
+            const ct = R.normalizeCertType(app.certType);
+            const meta = R.getCertMeta(ct);
+            const sub = R.getSubtypeLabel(ct, app.certSubtype);
+            const label = sub ? `${meta.shortLabel} (${sub})` : meta.label;
+            return `<div class="cert-type-badge ct-${ct}">${esc(label)}</div>`;
+        }
+
+        function statusBadge(status) {
+            if (status === 'approved') return '<span class="status-tag status-approved">অনুমোদিত</span>';
+            if (status === 'rejected') return '<span class="status-tag status-rejected">বাতিল</span>';
+            return '<span class="status-tag status-pending">অপেক্ষমাণ</span>';
+        }
+
+        function renderApplications() {
+            const tbody = document.getElementById('apps-tbody');
+            const q = String(document.getElementById('apps-search').value || '').trim().toLowerCase();
+            const list = allApps.filter(a => {
+                const ct = R.normalizeCertType(a.certType);
+                if (statusFilter !== 'all' && a.status !== statusFilter) return false;
+                if (typeFilter !== 'all' && ct !== typeFilter) return false;
+                if (!q) return true;
+                const hay = [a.trackingCode, a.serialNo, a.applicantName, a.fatherOrHusband, a.motherName, a.village, a.ward, a.mobile, R.getCertMeta(ct).label].join(' ').toLowerCase();
+                return hay.includes(q);
+            });
+            if (list.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="6" class="apps-empty">কোনো আবেদন পাওয়া যায়নি।</td></tr>';
+                return;
+            }
+            tbody.innerHTML = list.map(a => {
+                const certUrl = `/certificate?code=${encodeURIComponent(a.trackingCode)}&mobile=${encodeURIComponent(a.mobile)}`;
+                const canApprove = a.status !== 'approved';
+                const canReject = a.status !== 'rejected';
+                return `
+                    <tr>
+                        <td>
+                            <div class="mono-code">${esc(a.trackingCode)}</div>
+                            ${certTypeBadge(a)}
+                            ${a.serialNo ? `<div class="app-meta-sub">ক্রমিক: ${esc(a.serialNo)}</div>` : ''}
+                            <div class="app-meta-sub">${formatBnDate(a.createdAt)}</div>
+                        </td>
+                        <td>
+                            <strong>${esc(a.applicantName)}</strong>
+                            <div class="app-meta-sub">পিতা/স্বামী: ${esc(a.fatherOrHusband)}</div>
+                            <div class="app-meta-sub">মাতা: ${esc(a.motherName)}</div>
+                        </td>
+                        <td>
+                            <div>গ্রাম: ${esc(a.village)}${a.holdingNo ? `, হোল্ডিং: ${esc(a.holdingNo)}` : ''}</div>
+                            <div class="app-meta-sub">ওয়ার্ড: ${esc(toBn(a.ward))} • ডাকঘর: ${esc(a.postOffice)}</div>
+                        </td>
+                        <td>${esc(a.mobile)}${a.nidOrBirthReg ? `<div class="app-meta-sub">NID/জন্ম: ${esc(a.nidOrBirthReg)}</div>` : ''}</td>
+                        <td>
+                            ${statusBadge(a.status)}
+                            ${a.rejectReason ? `<div class="app-meta-sub" style="color:#b91c1c;">${esc(a.rejectReason)}</div>` : ''}
+                        </td>
+                        <td>
+                            <div class="apps-actions">
+                                <button type="button" class="btn-secondary btn-small" onclick="previewApp('${esc(a.id)}')">প্রিভিউ</button>
+                                <button type="button" class="btn-secondary btn-small" onclick="openEditModal('${esc(a.id)}')">সম্পাদনা</button>
+                                ${canApprove ? `<button type="button" class="btn-approve-sm" onclick="approveApp('${esc(a.id)}')">অনুমোদন</button>` : ''}
+                                ${a.status === 'approved' ? `<a href="${certUrl}" class="btn-primary btn-small" style="text-decoration:none;">প্রিন্ট/PDF</a>` : ''}
+                                ${canReject ? `<button type="button" class="btn-reject-sm" onclick="openRejectModal('${esc(a.id)}')">বাতিল</button>` : ''}
+                                ${currentIsAdmin ? `<button type="button" class="btn-secondary btn-small" style="color:#b91c1c;" onclick="deleteApp('${esc(a.id)}')">মুছুন</button>` : ''}
+                            </div>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function syncEditExtraFields(preserveSubtypeVal) {
+            const ct = R.normalizeCertType(document.getElementById('ea-cert-type').value);
+            const meta = R.getCertMeta(ct);
+            const subGroup = document.getElementById('ea-subtype-group');
+            const subSel = document.getElementById('ea-cert-subtype');
+            if (meta.subtypes.length > 0) {
+                const curVal = preserveSubtypeVal !== undefined ? preserveSubtypeVal : subSel.value;
+                subSel.innerHTML = meta.subtypes.map(st => `<option value="${st.value}">${esc(st.label)}</option>`).join('');
+                subSel.value = R.normalizeCertSubtype(ct, curVal);
+                subGroup.style.display = '';
+            } else {
+                subSel.innerHTML = '';
+                subGroup.style.display = 'none';
+            }
+            const isBD = ct === 'birth_death';
+            const isWarish = ct === 'warish_character' && subSel.value === 'warish';
+            [
+                'ea-event-date-group', 'ea-reg-no-group', 'ea-death-nid-group', 'ea-sex-group',
+                'ea-reg-date-group', 'ea-issue-date-group', 'ea-name-en-group', 'ea-mother-en-group',
+                'ea-father-en-group', 'ea-spouse-group', 'ea-spouse-en-group', 'ea-place-group',
+                'ea-place-en-group', 'ea-cause-group', 'ea-cause-en-group', 'ea-death-words-group'
+            ].forEach((gid) => {
+                const el = document.getElementById(gid);
+                if (el) el.style.display = isBD ? '' : 'none';
+            });
+            document.getElementById('ea-deceased-group').style.display = isWarish ? '' : 'none';
+            document.getElementById('ea-heirs-group').style.display = isWarish ? '' : 'none';
+        }
+
+        function openEditModal(id) {
+            const a = allApps.find(x => x.id === id);
+            if (!a) return;
+            const ct = R.normalizeCertType(a.certType);
+            const extra = (a.extraFields && typeof a.extraFields === 'object') ? a.extraFields : {};
+            document.getElementById('ea-id').value = a.id;
+            document.getElementById('ea-cert-type').value = ct;
+            syncEditExtraFields(a.certSubtype || '');
+            document.getElementById('ea-serial').value = a.serialNo || '';
+            document.getElementById('ea-name').value = a.applicantName || '';
+            document.getElementById('ea-father').value = a.fatherOrHusband || '';
+            document.getElementById('ea-mother').value = a.motherName || '';
+            document.getElementById('ea-village').value = a.village || '';
+            document.getElementById('ea-holding').value = a.holdingNo || '';
+            document.getElementById('ea-ward').value = toBn(a.ward || '১');
+            document.getElementById('ea-post').value = a.postOffice || '';
+            document.getElementById('ea-mobile').value = a.mobile || '';
+            document.getElementById('ea-nid').value = a.nidOrBirthReg || '';
+            document.getElementById('ea-dob').value = a.dob || '';
+            document.getElementById('ea-event-date').value = extra.eventDate || '';
+            document.getElementById('ea-reg-no').value = extra.regNo || '';
+            document.getElementById('ea-death-nid').value = extra.nidNo || a.nidOrBirthReg || '';
+            document.getElementById('ea-sex').value = extra.sex || '';
+            document.getElementById('ea-reg-date').value = extra.regDate || '';
+            document.getElementById('ea-issue-date').value = extra.issueDate || '';
+            document.getElementById('ea-name-en').value = extra.nameEn || '';
+            document.getElementById('ea-mother-en').value = extra.motherNameEn || '';
+            document.getElementById('ea-father-en').value = extra.fatherNameEn || '';
+            document.getElementById('ea-spouse').value = extra.spouseName || '';
+            document.getElementById('ea-spouse-en').value = extra.spouseNameEn || '';
+            document.getElementById('ea-place').value = extra.placeOfDeath || '';
+            document.getElementById('ea-place-en').value = extra.placeOfDeathEn || '';
+            document.getElementById('ea-cause').value = extra.causeOfDeath || '';
+            document.getElementById('ea-cause-en').value = extra.causeOfDeathEn || '';
+            document.getElementById('ea-death-words').value = extra.deathDateWords || '';
+            document.getElementById('ea-deceased-name').value = extra.deceasedName || '';
+            document.getElementById('ea-heirs-text').value = extra.heirsText || '';
+            openModal('edit-app-modal');
+        }
+
+        async function saveEditedApp(ev) {
+            ev.preventDefault();
+            const btn = document.getElementById('btn-save-edit-app');
+            if (btn) btn.disabled = true;
+            try {
+                const ct = R.normalizeCertType(document.getElementById('ea-cert-type').value);
+                const deathNidVal = document.getElementById('ea-death-nid').value.trim();
+                const payload = {
+                    id: document.getElementById('ea-id').value,
+                    certType: ct,
+                    certSubtype: R.normalizeCertSubtype(ct, document.getElementById('ea-cert-subtype').value),
+                    extraFields: {
+                        eventDate: document.getElementById('ea-event-date').value.trim(),
+                        regNo: document.getElementById('ea-reg-no').value.trim(),
+                        nidNo: deathNidVal,
+                        sex: document.getElementById('ea-sex').value.trim(),
+                        regDate: document.getElementById('ea-reg-date').value.trim(),
+                        issueDate: document.getElementById('ea-issue-date').value.trim(),
+                        nameEn: document.getElementById('ea-name-en').value.trim(),
+                        motherNameEn: document.getElementById('ea-mother-en').value.trim(),
+                        fatherNameEn: document.getElementById('ea-father-en').value.trim(),
+                        spouseName: document.getElementById('ea-spouse').value.trim(),
+                        spouseNameEn: document.getElementById('ea-spouse-en').value.trim(),
+                        placeOfDeath: document.getElementById('ea-place').value.trim(),
+                        placeOfDeathEn: document.getElementById('ea-place-en').value.trim(),
+                        causeOfDeath: document.getElementById('ea-cause').value.trim(),
+                        causeOfDeathEn: document.getElementById('ea-cause-en').value.trim(),
+                        deathDateWords: document.getElementById('ea-death-words').value.trim(),
+                        deceasedName: document.getElementById('ea-deceased-name').value.trim(),
+                        heirsText: document.getElementById('ea-heirs-text').value.trim()
+                    },
+                    serialNo: document.getElementById('ea-serial').value.trim(),
+                    applicantName: document.getElementById('ea-name').value.trim(),
+                    fatherOrHusband: document.getElementById('ea-father').value.trim(),
+                    motherName: document.getElementById('ea-mother').value.trim(),
+                    village: document.getElementById('ea-village').value.trim(),
+                    holdingNo: document.getElementById('ea-holding').value.trim(),
+                    ward: document.getElementById('ea-ward').value,
+                    postOffice: document.getElementById('ea-post').value.trim(),
+                    mobile: document.getElementById('ea-mobile').value.trim(),
+                    nidOrBirthReg: ct === 'birth_death' ? (deathNidVal || document.getElementById('ea-nid').value.trim()) : document.getElementById('ea-nid').value.trim(),
+                    dob: document.getElementById('ea-dob').value
+                };
+                const res = await fetch('/api/applications/update', {
+                    method: 'POST',
+                    credentials: 'include',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok) throw new Error(data.error || 'তথ্য সংরক্ষণ করা যায়নি');
+                closeModal('edit-app-modal');
+                showAppToast('আবেদনের তথ্য সফলভাবে হালনাগাদ হয়েছে।');
+                await loadApplications();
+            } catch (e) {
+                showAppToast(e.message || 'আপডেট ব্যর্থ হয়েছে।', 'error');
+            } finally {
+                if (btn) btn.disabled = false;
+            }
+        }
+
+        function previewApp(id) {
+            const a = allApps.find(x => x.id === id);
+            if (!a) return;
+            const ct = R.normalizeCertType(a.certType);
+            const meta = R.getCertMeta(ct);
+            const approved = a.status === 'approved';
+            const chair = {
+                chairmanName: approved && a.chairmanName ? a.chairmanName : chairSettings.chairmanName,
+                chairmanQualification: approved && a.chairmanQualification !== undefined ? a.chairmanQualification : chairSettings.chairmanQualification,
+                chairmanTitle: approved && a.chairmanTitle ? a.chairmanTitle : chairSettings.chairmanTitle,
+                chairmanUnionLine: approved && a.chairmanUnionLine !== undefined ? a.chairmanUnionLine : chairSettings.chairmanUnionLine,
+                chairmanMobile: approved && a.chairmanMobile !== undefined ? a.chairmanMobile : chairSettings.chairmanMobile,
+                chairmanEmail: approved && a.chairmanEmail !== undefined ? a.chairmanEmail : chairSettings.chairmanEmail,
+                signatureDataUrl: approved ? a.chairmanSignature : chairSettings.signatureDataUrl
+            };
+            const liveTpl = (chairSettings.templates && chairSettings.templates[ct]) || R.getDefaultTemplate(ct);
+            document.getElementById('preview-modal-title').textContent = `${meta.label} প্রিভিউ — ${a.applicantName}`;
+            document.getElementById('preview-modal-body').innerHTML = R.renderCertificateHtml({
+                application: a,
+                certType: ct,
+                certSubtype: a.certSubtype,
+                template: (approved && a.templateSnapshot) ? a.templateSnapshot : liveTpl,
+                chairman: chair,
+                showChairman: true,
+                showNoSigHint: true,
+                showPendingNote: !a.serialNo,
+                showLiveDate: !a.approvedAt
+            });
+            const footer = document.getElementById('preview-modal-footer');
+            const certUrl = `/certificate?code=${encodeURIComponent(a.trackingCode)}&mobile=${encodeURIComponent(a.mobile)}`;
+            footer.innerHTML = `
+                <button type="button" class="btn-secondary" onclick="closeModal('preview-modal')">বন্ধ করুন</button>
+                <button type="button" class="btn-secondary" onclick="closeModal('preview-modal'); openEditModal('${esc(a.id)}');">তথ্য সম্পাদনা</button>
+                ${a.status !== 'approved' ? `<button type="button" class="btn-approve-sm" onclick="approveApp('${esc(a.id)}'); closeModal('preview-modal');">অনুমোদন করুন</button>` : `<a href="${certUrl}" class="btn-primary" style="text-decoration:none;">প্রিন্ট / PDF ডাউনলোড</a>`}
+            `;
+            openModal('preview-modal');
+        }
+
+        async function approveApp(id) {
+            try {
+                const res = await fetch('/api/applications/approve', {
+                    method: 'POST',
+                    credentials: 'include',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ id })
+                });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok) throw new Error(data.error || 'অনুমোদন ব্যর্থ হয়েছে');
+                showAppToast('আবেদন অনুমোদিত হয়েছে এবং চেয়ারম্যানের তথ্য ও স্বাক্ষর যুক্ত করা হয়েছে।');
+                await loadApplications();
+            } catch (e) {
+                showAppToast(e.message || 'অনুমোদন করা যায়নি।', 'error');
+            }
+        }
+
+        function openRejectModal(id) {
+            document.getElementById('reject-app-id').value = id;
+            document.getElementById('reject-reason').value = '';
+            openModal('reject-modal');
+        }
+
+        async function confirmReject(ev) {
+            ev.preventDefault();
+            const id = document.getElementById('reject-app-id').value;
+            const rejectReason = document.getElementById('reject-reason').value.trim();
+            try {
+                const res = await fetch('/api/applications/reject', {
+                    method: 'POST',
+                    credentials: 'include',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ id, rejectReason })
+                });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok) throw new Error(data.error || 'বাতিল করা যায়নি');
+                closeModal('reject-modal');
+                showAppToast('আবেদনটি বাতিল হিসেবে চিহ্নিত হয়েছে।');
+                await loadApplications();
+            } catch (e) {
+                showAppToast(e.message || 'বাতিল করা যায়নি।', 'error');
+            }
+        }
+
+        async function deleteApp(id) {
+            try {
+                const res = await fetch('/api/applications/delete', {
+                    method: 'POST',
+                    credentials: 'include',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ id })
+                });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok) throw new Error(data.error || 'মুছে ফেলা যায়নি');
+                showAppToast('আবেদনটি মুছে ফেলা হয়েছে।');
+                await loadApplications();
+            } catch (e) {
+                showAppToast(e.message || 'মুছে ফেলা যায়নি।', 'error');
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', async () => {
+            try {
+                const me = await fetch('/api/me', { credentials: 'include', cache: 'no-store' });
+                if (me.ok) {
+                    const info = await me.json();
+                    currentIsAdmin = String(info.role || '').toLowerCase() === 'admin';
+                }
+            } catch (e) {}
+            await Promise.all([loadChairSettings(), loadApplications()]);
+            document.querySelectorAll('.modal').forEach(m => {
+                m.addEventListener('click', (e) => {
+                    if (e.target === m) m.classList.remove('show');
+                });
+            });
+        });
+    </script>
+</body>
+</html>

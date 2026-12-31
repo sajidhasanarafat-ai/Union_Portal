@@ -638,6 +638,8 @@ function renderDashboard() {
     if (elAreas) elAreas.textContent = toBanglaNums(areas.length);
 
     renderAgeChart(youthCount, totalCitizens);
+    renderNewVotersCard(totalCitizens);
+    renderWardComparisonCard();
     renderProfessionChart();
     renderBloodGroupDistribution();
     renderVoterAreaCards(areas);
@@ -660,6 +662,178 @@ function renderAgeChart(youthCount, total) {
         fill.style.width = `${percentage}%`;
         label.textContent = `${toBanglaNums(percentage)}% (${toBanglaNums(youthCount)} জন)`;
     }
+}
+
+function parseCitizenDobDate(dobRaw) {
+    if (!dobRaw) return null;
+    const s = normDigits(String(dobRaw).trim());
+    let m = s.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/);
+    if (m) {
+        const dt = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+        return Number.isNaN(dt.getTime()) ? null : dt;
+    }
+    m = s.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})$/);
+    if (m) {
+        const dt = new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1]));
+        return Number.isNaN(dt.getTime()) ? null : dt;
+    }
+    const fallback = new Date(s);
+    return Number.isNaN(fallback.getTime()) ? null : fallback;
+}
+
+// Last UP election was 2021: anyone turning 18 on or after 01 March 2021 (DOB >= 2003-03-01) is a new voter
+function renderNewVotersCard(total) {
+    const elTotal = document.getElementById("new-voter-total");
+    if (!elTotal) return;
+    const elShare = document.getElementById("new-voter-share");
+    const elMale = document.getElementById("new-voter-male");
+    const elFemale = document.getElementById("new-voter-female");
+    const barMale = document.getElementById("new-voter-bar-male");
+    const barFemale = document.getElementById("new-voter-bar-female");
+    const elSub = document.getElementById("new-voter-subnote");
+
+    const minDob = new Date(2003, 2, 1); // 01 March 2003 -> turns 18 on 01 March 2021
+    const today = new Date();
+    const maxDob = new Date(today.getFullYear() - 18, today.getMonth(), today.getDate());
+
+    let newTotal = 0;
+    let newMale = 0;
+    let newFemale = 0;
+    let withDob = 0;
+
+    state.citizens.forEach(c => {
+        const dt = parseCitizenDobDate(c.dob);
+        if (!dt) return;
+        withDob++;
+        if (dt >= minDob && dt <= maxDob) {
+            newTotal++;
+            if (c.gender === "পুরুষ") newMale++;
+            else if (c.gender === "মহিলা") newFemale++;
+        }
+    });
+
+    const sharePct = total > 0 ? ((newTotal / total) * 100).toFixed(1) : "0.0";
+    const malePct = newTotal > 0 ? (newMale / newTotal) * 100 : 0;
+    const femalePct = newTotal > 0 ? (newFemale / newTotal) * 100 : 0;
+
+    elTotal.textContent = toBanglaNums(newTotal.toLocaleString("en-US"));
+    const elCompactSub = document.getElementById("new-voter-sub");
+    if (elCompactSub) {
+        elCompactSub.textContent = withDob > 0
+            ? `পুরুষ ${toBanglaNums(newMale)} • মহিলা ${toBanglaNums(newFemale)} (${toBanglaNums(sharePct)}%)`
+            : "০১ মার্চ ২০২১ থেকে ১৮ বছর পূর্ণ";
+    }
+    if (elShare) elShare.textContent = `${toBanglaNums(sharePct)}%`;
+    if (elMale) elMale.textContent = `${toBanglaNums(newMale.toLocaleString("en-US"))} জন`;
+    if (elFemale) elFemale.textContent = `${toBanglaNums(newFemale.toLocaleString("en-US"))} জন`;
+    if (barMale) barMale.style.width = `${malePct.toFixed(1)}%`;
+    if (barFemale) barFemale.style.width = `${femalePct.toFixed(1)}%`;
+    if (elSub) {
+        elSub.textContent = withDob > 0
+            ? `মোট ${toBanglaNums(withDob.toLocaleString("en-US"))} জনের জন্মতারিখ যাচাই করে হিসাবকৃত`
+            : "জন্মতারিখের তথ্য পাওয়া গেলে এখানে নতুন ভোটার হিসাব হবে";
+    }
+}
+
+function openWardCompareModal() {
+    const modal = document.getElementById("ward-compare-modal");
+    if (!modal) return;
+    if (!modal.dataset.boundClose) {
+        modal.addEventListener("click", (e) => {
+            if (e.target === modal) closeWardCompareModal();
+        });
+        modal.dataset.boundClose = "1";
+    }
+    renderWardComparisonCard();
+    modal.classList.add("show");
+}
+
+function closeWardCompareModal() {
+    const modal = document.getElementById("ward-compare-modal");
+    if (modal) modal.classList.remove("show");
+}
+
+function renderWardComparisonCard() {
+    const listEl = document.getElementById("ward-compare-list");
+    const summaryEl = document.getElementById("ward-compare-summary");
+    const topValEl = document.getElementById("ward-top-value");
+    const topSubEl = document.getElementById("ward-top-sub");
+    if (!listEl && !topValEl) return;
+
+    const wards = [];
+    const byNum = new Map();
+    for (let w = 1; w <= 9; w++) {
+        const row = { ward: String(w), total: 0, male: 0, female: 0 };
+        wards.push(row);
+        byNum.set(String(w), row);
+    }
+
+    state.citizens.forEach(c => {
+        const raw = normDigits(String(c.ward || "")).replace(/\D/g, "");
+        const num = raw ? String(parseInt(raw, 10)) : "";
+        if (!byNum.has(num)) return;
+        const entry = byNum.get(num);
+        entry.total++;
+        if (c.gender === "পুরুষ") entry.male++;
+        else if (c.gender === "মহিলা") entry.female++;
+    });
+
+    const maxTotal = Math.max(1, ...wards.map(w => w.total));
+    const nonEmpty = wards.filter(w => w.total > 0);
+    if (nonEmpty.length > 0) {
+        const top = nonEmpty.reduce((a, b) => (b.total > a.total ? b : a), nonEmpty[0]);
+        const low = nonEmpty.reduce((a, b) => (b.total < a.total ? b : a), nonEmpty[0]);
+        if (summaryEl) {
+            summaryEl.textContent = `সর্বোচ্চ: ওয়ার্ড ${toBanglaNums(top.ward)} (${toBanglaNums(top.total.toLocaleString("en-US"))} জন) • সর্বনিম্ন: ওয়ার্ড ${toBanglaNums(low.ward)} (${toBanglaNums(low.total.toLocaleString("en-US"))} জন)`;
+        }
+        if (topValEl) {
+            topValEl.textContent = `শীর্ষ: ওয়ার্ড ${toBanglaNums(top.ward)}`;
+        }
+        if (topSubEl) {
+            topSubEl.textContent = `${toBanglaNums(top.total.toLocaleString("en-US"))} জন • তুলনা দেখুন →`;
+        }
+    } else {
+        if (summaryEl) summaryEl.textContent = "ওয়ার্ড ১–৯ এর মোট ও পুরুষ/মহিলা অনুপাত";
+        if (topValEl) topValEl.textContent = "ওয়ার্ড ১–৯";
+        if (topSubEl) topSubEl.textContent = "বিস্তারিত তুলনা দেখুন →";
+    }
+
+    if (!listEl) return;
+
+    listEl.innerHTML = wards.map(w => {
+        const maleWidth = (w.male / maxTotal) * 100;
+        const femaleWidth = (w.female / maxTotal) * 100;
+        return `
+            <button type="button" class="ward-row" data-ward="${escapeHtml(w.ward)}" title="ওয়ার্ড ${toBanglaNums(w.ward)}: পুরুষ ${toBanglaNums(w.male)} • মহিলা ${toBanglaNums(w.female)}">
+                <span class="ward-row-label">ওয়ার্ড ${toBanglaNums(w.ward)}</span>
+                <div class="ward-bar-track" aria-hidden="true">
+                    <div class="ward-bar-male" style="width: ${maleWidth.toFixed(1)}%;"></div>
+                    <div class="ward-bar-female" style="width: ${femaleWidth.toFixed(1)}%;"></div>
+                </div>
+                <span class="ward-row-nums">
+                    ${toBanglaNums(w.total.toLocaleString("en-US"))} জন
+                    <span>প:${toBanglaNums(w.male)} • ম:${toBanglaNums(w.female)}</span>
+                </span>
+            </button>
+        `;
+    }).join("");
+
+    listEl.querySelectorAll(".ward-row").forEach(btn => {
+        btn.addEventListener("click", () => {
+            const w = btn.getAttribute("data-ward") || "";
+            closeWardCompareModal();
+            const wardSelect = document.getElementById("filter-ward") || document.getElementById("search-ward");
+            if (wardSelect) {
+                wardSelect.value = w;
+                wardSelect.dispatchEvent(new Event("change", { bubbles: true }));
+            } else {
+                state.searchPrefs.ward = w;
+                renderVoterAreaCards(getVoterAreas());
+            }
+            const target = document.getElementById("voter-area-cards-grid") || document.getElementById("search-results-grid");
+            if (target) target.scrollIntoView({ behavior: "smooth", block: "start" });
+        });
+    });
 }
 
 const OCCUPATION_DONUT_COLORS = [

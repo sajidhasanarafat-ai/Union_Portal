@@ -1,4 +1,5 @@
 const { neon } = require('@neondatabase/serverless');
+const crypto = require('crypto');
 
 let cachedSql = null;
 let cachedUrl = '';
@@ -1589,31 +1590,58 @@ async function reviewAccessRequest({ id, action, role, reviewedBy }) {
 
 const DEFAULT_LEADERSHIP_MESSAGES = [
     {
-        id: 'lead-chairman',
-        name: 'মোঃ ইসমাইল হোসেন',
-        designation: 'চেয়ারম্যান, ১ নং অষ্টধার ইউনিয়ন পরিষদ',
-        message: 'স্মার্ট ইউনিয়ন বিনির্মাণে ইউনিয়ন পরিষদের সকল নাগরিক ও ভোটারের তথ্য একীভূত এবং সম্পূর্ণ ডিজিটাল করার লক্ষ্যে এই তথ্য পোর্টাল চালু করা হয়েছে। এখানে প্রতিটি নাগরিক সহজেই ভোটার সিরিয়াল ও প্রয়োজনীয় তথ্য যাচাই করতে পারবেন।',
-        footerLabel: 'ইউনিয়ন পরিষদ ডিজিটাল তথ্য সেবা কেন্দ্র',
+        id: 'lead-chair-12',
+        name: 'এমদাদুল হক আরমান',
+        designation: 'চেয়ারম্যান, ১নং অষ্টধার ইউনিয়ন পরিষদ (২০২১ থেকে চলমান)',
+        message: 'স্মার্ট ও জনবান্ধব ১নং অষ্টধার ইউনিয়ন বিনির্মাণে সকল নাগরিক ও ভোটারের তথ্য একীভূত এবং ডিজিটাল করার লক্ষ্যে এই পোর্টাল চালু করা হয়েছে। এখানে প্রতিটি নাগরিক সহজেই প্রয়োজনীয় তথ্য যাচাই ও দ্রুত সেবা নিতে পারবেন।',
+        footerLabel: '১নং অষ্টধার ইউনিয়ন পরিষদ • ২০২১ থেকে চলমান',
         photoUrl: '',
         sortOrder: 1
     },
     {
-        id: 'lead-secretary',
-        name: 'ইউনিয়ন প্রশাসনিক কর্মকর্তা',
-        designation: 'সচিব, ১ নং অষ্টধার ইউনিয়ন পরিষদ',
-        message: 'নাগরিক সেবা সহজ, স্বচ্ছ ও সময়সাশ্রয়ী করাই আমাদের মূল লক্ষ্য। অনলাইন ভোটার অনুসন্ধান ও ডিজিটাল রেজিস্ট্রি ব্যবস্থার মাধ্যমে ইউনিয়নের প্রতিটি পরিবার এখন দ্রুত সেবা পাচ্ছেন।',
-        footerLabel: 'ইউনিয়ন পরিষদ সচিবালয়',
+        id: 'lead-chair-11',
+        name: 'মোঃ তারেক হাসান মুক্তা',
+        designation: 'সাবেক চেয়ারম্যান, ১নং অষ্টধার ইউনিয়ন পরিষদ (২০১৬-২০২১)',
+        message: 'জনগণের আস্থা ও ভালোবাসাকে শক্তি করে আমরা সবসময় এলাকার উন্নয়ন, স্বচ্ছতা ও নাগরিক সেবাকে অগ্রাধিকার দিয়েছি। ১নং অষ্টধার ইউনিয়ন পরিষদের অগ্রযাত্রা আরও সমৃদ্ধ হোক—এই প্রত্যাশা রইল।',
+        footerLabel: 'সাবেক চেয়ারম্যান • কার্যকাল ২০১৬-২০২১',
         photoUrl: '',
         sortOrder: 2
     },
     {
+        id: 'lead-chair-10',
+        name: 'মোঃ শফিকুল হক বাবলু',
+        designation: 'সাবেক চেয়ারম্যান, ১নং অষ্টধার ইউনিয়ন পরিষদ (২০১১-২০১৬)',
+        message: 'একটি আধুনিক, শিক্ষিত ও শান্তিপূর্ণ ইউনিয়ন গড়ার স্বপ্ন নিয়ে আমরা জনসেবার ধারা অব্যাহত রেখেছিলাম। ডিজিটাল তথ্যসেবার এই উদ্যোগ এলাকার মানুষের সময় ও ভোগান্তি কমাবে বলে আমি বিশ্বাস করি।',
+        footerLabel: 'সাবেক চেয়ারম্যান • কার্যকাল ২০১১-২০১৬',
+        photoUrl: '',
+        sortOrder: 3
+    },
+    {
+        id: 'lead-chair-09',
+        name: 'মোঃ আঃ কাদের',
+        designation: 'সাবেক চেয়ারম্যান, ১নং অষ্টধার ইউনিয়ন পরিষদ (২০০৩-২০১১)',
+        message: 'জনসেবাই ১নং অষ্টধার ইউনিয়ন পরিষদের চিরন্তন ঐতিহ্য। প্রজন্ম থেকে প্রজন্ম ধরে ইউনিয়নের উন্নয়ন ও মানুষের কল্যাণে সবাই মিলে ঐক্যবদ্ধভাবে কাজ করে যাবেন—এই শুভকামনা জানাই।',
+        footerLabel: 'সাবেক চেয়ারম্যান • কার্যকাল ২০০৩-২০১১',
+        photoUrl: '',
+        sortOrder: 4
+    },
+    {
+        id: 'lead-secretary',
+        name: 'ইউনিয়ন প্রশাসনিক কর্মকর্তা',
+        designation: 'সচিব, ১নং অষ্টধার ইউনিয়ন পরিষদ',
+        message: 'নাগরিক সেবা সহজ, স্বচ্ছ ও সময়সাশ্রয়ী করাই আমাদের মূল লক্ষ্য। অনলাইন ভোটার অনুসন্ধান ও ডিজিটাল রেজিস্ট্রি ব্যবস্থার মাধ্যমে ইউনিয়নের প্রতিটি পরিবার এখন দ্রুত সেবা পাচ্ছেন।',
+        footerLabel: 'ইউনিয়ন পরিষদ সচিবালয়',
+        photoUrl: '',
+        sortOrder: 5
+    },
+    {
         id: 'lead-panel',
         name: 'প্যানেল চেয়ারম্যান',
-        designation: 'সদস্য, ১ নং অষ্টধার ইউনিয়ন পরিষদ',
+        designation: 'সদস্য, ১নং অষ্টধার ইউনিয়ন পরিষদ',
         message: 'প্রযুক্তিনির্ভর এই উদ্যোগের ফলে এলাকার সাধারণ মানুষ ঘরে বসেই ভোটার নম্বর, ওয়ার্ড ও সিরিয়াল তথ্য জানতে পারছেন। আমাদের ইউনিয়নকে একটি আধুনিক ও স্বচ্ছ মডেল ইউনিয়ন হিসেবে গড়ে তুলতে সবার সহযোগিতা কাম্য।',
         footerLabel: 'ইউনিয়ন পরিষদ সচিবালয়',
         photoUrl: '',
-        sortOrder: 3
+        sortOrder: 6
     }
 ];
 
@@ -1656,6 +1684,18 @@ async function ensureLeadershipMessagesTable() {
                 VALUES (${item.id}, ${item.name}, ${item.designation}, ${item.message}, ${item.footerLabel}, ${item.photoUrl}, ${item.sortOrder})
                 ON CONFLICT (id) DO NOTHING
             `;
+        }
+    } else {
+        // One-time addition of chairmen 9-12 on existing databases
+        const chairRows = await sql`SELECT COUNT(*)::int AS count FROM leadership_messages WHERE id LIKE 'lead-chair-%'`;
+        if (((chairRows[0] && chairRows[0].count) || 0) === 0) {
+            for (const item of DEFAULT_LEADERSHIP_MESSAGES.filter((m) => m.id.startsWith('lead-chair-'))) {
+                await sql`
+                    INSERT INTO leadership_messages (id, name, designation, message, footer_label, photo_url, sort_order)
+                    VALUES (${item.id}, ${item.name}, ${item.designation}, ${item.message}, ${item.footerLabel}, ${item.photoUrl}, ${item.sortOrder})
+                    ON CONFLICT (id) DO NOTHING
+                `;
+            }
         }
     }
     leadershipTableReady = true;
@@ -1771,6 +1811,572 @@ async function updateSiteSettings(patch) {
     return next;
 }
 
+const CERT_TYPES = ['citizenship', 'birth_death', 'warish_character'];
+
+const DEFAULT_AWARENESS_BULLETS = [
+    'শিশু জন্মের ৪৫ দিনের মধ্যে জন্মনিবন্ধন করুন।',
+    'ইউনিয়ন ডিজিটাল সেন্টারের সেবা গ্রহণ করুন।',
+    'নিয়মিত ইউঃ পিঃ ট্যাক্স পরিশোধ করুন।',
+    'ইউঃ পিঃ ট্রেড লাইসেন্স নিন।',
+    'আপনার সন্তানকে স্কুলে পাঠান।',
+    'বাল্য বিবাহ প্রতিরোধ করুন।',
+    'মাদককে না বলুন।'
+];
+
+const DEFAULT_CERTIFICATE_TEMPLATE = {
+    bismillahText: 'বিস্মিল্লাহির রাহমানির রাহিম',
+    govtTitle: 'গণপ্রজাতন্ত্রী বাংলাদেশ সরকার',
+    unionTitle: '১নং অষ্টধার ইউনিয়ন পরিষদ',
+    locationText: 'সদর, ময়মনসিংহ',
+    certHeading: 'পরিচয়পত্র/নাগরিকত্ব সনদ',
+    introText: 'এই মর্মে প্রত্যয়ন পত্র প্রদান করছি যে,',
+    bodySuffix: 'উপজেলা : সদর, জেলা : ময়মনসিংহ। তিনি আমার পরিচিত। তিনি অত্র ইউনিয়নের স্থায়ী বাসিন্দা ও নাগরিক। আমি যতদূর জানি তার স্বভাব-চরিত্র ভাল। আমার জানামতে তিনি সমাজ ও রাষ্ট্র বিরোধী কোন কার্যকলাপে লিপ্ত নন।',
+    wishText: 'আমি তার জীবনের সর্বাঙ্গীন মঙ্গল কামনা করি।',
+    awarenessBullets: DEFAULT_AWARENESS_BULLETS
+};
+
+const DEFAULT_CERTIFICATE_TEMPLATES = {
+    citizenship: { ...DEFAULT_CERTIFICATE_TEMPLATE },
+    birth_death: {
+        bismillahText: 'বিস্মিল্লাহির রাহমানির রাহিম',
+        govtTitle: 'গণপ্রজাতন্ত্রী বাংলাদেশ সরকার',
+        unionTitle: '১নং অষ্টধার ইউনিয়ন পরিষদ',
+        locationText: 'সদর, ময়মনসিংহ',
+        certHeading: 'মৃত্যু নিবন্ধন সনদ',
+        introText: 'এই মর্মে নিবন্ধন প্রত্যয়ন প্রদান করছি যে,',
+        bodySuffix: 'উপজেলা : সদর, জেলা : ময়মনসিংহ। অত্র ইউনিয়ন পরিষদের নিবন্ধন বহির তথ্য অনুযায়ী উল্লিখিত ব্যক্তির মৃত্যু নিবন্ধন তথ্য সঠিক ও যাচাইকৃত।',
+        wishText: 'আমি সংশ্লিষ্ট পরিবারের সর্বাঙ্গীন মঙ্গল ও কল্যাণ কামনা করি।',
+        awarenessBullets: DEFAULT_AWARENESS_BULLETS,
+        govtTitleEn: "Government of the People's Republic of Bangladesh",
+        officeLine1: 'Office of the Registrar, Birth and Death Registration',
+        officeLine2: '1 No. Ashtadhar Union Parishad',
+        officeLine3: 'Sadar, Mymensingh, Bangladesh',
+        certHeadingBn: 'মৃত্যু নিবন্ধন সনদ',
+        certHeadingEn: 'Death Registration Certificate',
+        rulesText: '(Rules 11, 12)',
+        assistantLabel: 'Assistant to Registrar\n(Preparation , Verification)',
+        registrarLabel: 'Registrar',
+        footerNote: 'This Certificate is Generated from 1 No. Ashtadhar Union Parishad Portal and to Verify this Certificate Please Scan the above QR Code'
+    },
+    warish_character: {
+        bismillahText: 'বিস্মিল্লাহির রাহমানির রাহিম',
+        govtTitle: 'গণপ্রজাতন্ত্রী বাংলাদেশ সরকার',
+        unionTitle: '১নং অষ্টধার ইউনিয়ন পরিষদ',
+        locationText: 'সদর, ময়মনসিংহ',
+        certHeading: 'ওয়ারিশিয়ান ও চারিত্রিক সনদ',
+        introText: 'এই মর্মে প্রত্যয়ন পত্র প্রদান করছি যে,',
+        bodySuffix: 'উপজেলা : সদর, জেলা : ময়মনসিংহ। তিনি অত্র ইউনিয়নের স্থায়ী বাসিন্দা। আমার জানামতে তার স্বভাব-চরিত্র ভালো এবং তিনি সমাজ ও রাষ্ট্রবিরোধী কোনো কার্যকলাপে লিপ্ত নন (ওয়ারিশিয়ান সনদের ক্ষেত্রে উল্লিখিত ওয়ারিশগণের তালিকা সঠিক)।',
+        wishText: 'আমি তার/তাদের জীবনের সর্বাঙ্গীন মঙ্গল কামনা করি।',
+        awarenessBullets: DEFAULT_AWARENESS_BULLETS
+    }
+};
+
+function normalizeCertType(val) {
+    const t = String(val || '').trim().toLowerCase();
+    if (t === 'death' || t === 'death_registration') return 'birth_death';
+    return CERT_TYPES.includes(t) ? t : 'citizenship';
+}
+
+function normalizeCertSubtype(certType, val) {
+    const s = String(val || '').trim().toLowerCase();
+    if (certType === 'birth_death') return 'death';
+    if (certType === 'warish_character') return s === 'warish' ? 'warish' : 'character';
+    return '';
+}
+
+function sanitizeExtraFields(input) {
+    const src = input && typeof input === 'object' ? input : {};
+    const c = (v, max) => String(v || '').trim().slice(0, max);
+    return {
+        eventDate: c(src.eventDate, 40),
+        regNo: c(src.regNo, 80),
+        regDate: c(src.regDate, 40),
+        issueDate: c(src.issueDate, 40),
+        nidNo: c(src.nidNo, 40),
+        sex: c(src.sex, 20),
+        deathDateWords: c(src.deathDateWords, 180),
+        nameEn: c(src.nameEn, 140),
+        motherNameEn: c(src.motherNameEn, 140),
+        motherNationality: c(src.motherNationality, 60),
+        motherNationalityEn: c(src.motherNationalityEn, 60),
+        fatherNameEn: c(src.fatherNameEn, 140),
+        fatherNationality: c(src.fatherNationality, 60),
+        fatherNationalityEn: c(src.fatherNationalityEn, 60),
+        placeOfDeath: c(src.placeOfDeath, 180),
+        placeOfDeathEn: c(src.placeOfDeathEn, 180),
+        spouseName: c(src.spouseName, 140),
+        spouseNameEn: c(src.spouseNameEn, 140),
+        causeOfDeath: c(src.causeOfDeath, 200),
+        causeOfDeathEn: c(src.causeOfDeathEn, 200),
+        deceasedName: c(src.deceasedName, 140),
+        heirsText: c(src.heirsText, 1600)
+    };
+}
+
+const DEFAULT_CERTIFICATE_SETTINGS = {
+    chairmanName: 'এমদাদুল হক (আরমান)',
+    chairmanQualification: 'বিবিএ, এমবিএ',
+    chairmanTitle: 'চেয়ারম্যান',
+    chairmanUnionLine: '১নং অষ্টধার ইউনিয়ন পরিষদ, সদর, ময়মনসিংহ',
+    chairmanMobile: '+৮৮ ০১৭১১-৭৮৪৮৬৯',
+    chairmanEmail: 'armanhaque28@gmail.com',
+    signatureDataUrl: '',
+    template: DEFAULT_CERTIFICATE_TEMPLATE,
+    templates: DEFAULT_CERTIFICATE_TEMPLATES
+};
+
+function sanitizeCertificateTemplate(input, fallback = DEFAULT_CERTIFICATE_TEMPLATE) {
+    const src = input && typeof input === 'object' ? input : {};
+    const base = fallback && typeof fallback === 'object' ? fallback : DEFAULT_CERTIFICATE_TEMPLATE;
+    const cleanStr = (val, def, max) => {
+        if (val === undefined || val === null) return def;
+        const s = String(val).trim().slice(0, max);
+        return s || def;
+    };
+    let bullets = base.awarenessBullets || DEFAULT_AWARENESS_BULLETS;
+    if (Array.isArray(src.awarenessBullets)) {
+        const cleaned = src.awarenessBullets.map((x) => String(x || '').trim().slice(0, 140)).filter(Boolean).slice(0, 14);
+        if (cleaned.length > 0) bullets = cleaned;
+    } else if (typeof src.awarenessBullets === 'string') {
+        const cleaned = src.awarenessBullets.split(/\r?\n/).map((x) => x.trim().slice(0, 140)).filter(Boolean).slice(0, 14);
+        if (cleaned.length > 0) bullets = cleaned;
+    }
+    const out = {
+        bismillahText: cleanStr(src.bismillahText, base.bismillahText || DEFAULT_CERTIFICATE_TEMPLATE.bismillahText, 120),
+        govtTitle: cleanStr(src.govtTitle, base.govtTitle || DEFAULT_CERTIFICATE_TEMPLATE.govtTitle, 120),
+        unionTitle: cleanStr(src.unionTitle, base.unionTitle || DEFAULT_CERTIFICATE_TEMPLATE.unionTitle, 140),
+        locationText: cleanStr(src.locationText, base.locationText || DEFAULT_CERTIFICATE_TEMPLATE.locationText, 120),
+        certHeading: cleanStr(src.certHeading, base.certHeading || DEFAULT_CERTIFICATE_TEMPLATE.certHeading, 120),
+        introText: cleanStr(src.introText, base.introText || DEFAULT_CERTIFICATE_TEMPLATE.introText, 220),
+        bodySuffix: cleanStr(src.bodySuffix, base.bodySuffix || DEFAULT_CERTIFICATE_TEMPLATE.bodySuffix, 1000),
+        wishText: cleanStr(src.wishText, base.wishText || DEFAULT_CERTIFICATE_TEMPLATE.wishText, 220),
+        awarenessBullets: bullets
+    };
+    const deathKeys = [
+        ['govtTitleEn', 160],
+        ['officeLine1', 160],
+        ['officeLine2', 160],
+        ['officeLine3', 160],
+        ['certHeadingBn', 120],
+        ['certHeadingEn', 140],
+        ['rulesText', 80],
+        ['assistantLabel', 160],
+        ['registrarLabel', 100],
+        ['footerNote', 300]
+    ];
+    for (const [k, max] of deathKeys) {
+        if (src[k] !== undefined || base[k] !== undefined) {
+            out[k] = cleanStr(src[k], base[k] || '', max);
+        }
+    }
+    return out;
+}
+
+function sanitizeTemplatesMap(templatesJson, legacyCitizenshipJson) {
+    const src = templatesJson && typeof templatesJson === 'object' ? templatesJson : {};
+    const bdSrc = src.birth_death && typeof src.birth_death === 'object' ? { ...src.birth_death } : null;
+    if (bdSrc && bdSrc.certHeading === 'জন্ম ও মৃত্যু নিবন্ধন সনদ') {
+        bdSrc.certHeading = DEFAULT_CERTIFICATE_TEMPLATES.birth_death.certHeading;
+    }
+    return {
+        citizenship: sanitizeCertificateTemplate(src.citizenship || legacyCitizenshipJson, DEFAULT_CERTIFICATE_TEMPLATES.citizenship),
+        birth_death: sanitizeCertificateTemplate(bdSrc, DEFAULT_CERTIFICATE_TEMPLATES.birth_death),
+        warish_character: sanitizeCertificateTemplate(src.warish_character, DEFAULT_CERTIFICATE_TEMPLATES.warish_character)
+    };
+}
+
+function toBanglaDigitsDb(val) {
+    const map = { '0': '০', '1': '১', '2': '২', '3': '৩', '4': '৪', '5': '৫', '6': '৬', '7': '৭', '8': '৮', '9': '৯' };
+    return String(val ?? '').replace(/[0-9]/g, (d) => map[d] || d);
+}
+
+function normalizeMobileDigits(val) {
+    let digits = normDigitsDb(String(val || '')).replace(/\D/g, '');
+    if (digits.startsWith('880') && digits.length >= 13) digits = '0' + digits.slice(3);
+    else if (digits.startsWith('88') && digits.length >= 12) digits = digits.slice(2);
+    return digits;
+}
+
+function safeSignatureDataUrl(url) {
+    if (!url || typeof url !== 'string') return '';
+    const trimmed = url.trim();
+    if (!trimmed) return '';
+    if (!/^data:image\/(png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=\s]+$/i.test(trimmed)) return null;
+    if (trimmed.length > 460 * 1024) return null;
+    return trimmed;
+}
+
+function generateTrackingCode(certType = 'citizenship') {
+    const year = new Date().getFullYear();
+    const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    const bytes = crypto.randomBytes(5);
+    let suffix = '';
+    for (let i = 0; i < 5; i++) suffix += alphabet[bytes[i] % alphabet.length];
+    const prefix = certType === 'birth_death' ? 'BD' : (certType === 'warish_character' ? 'WC' : 'CS');
+    return `${prefix}-${year}-${suffix}`;
+}
+
+function mapCertificateAppRow(row, includeSecrets = true) {
+    if (!row) return null;
+    const isApproved = row.status === 'approved';
+    const certType = normalizeCertType(row.cert_type);
+    const certSubtype = normalizeCertSubtype(certType, row.cert_subtype);
+    const base = {
+        id: row.id,
+        trackingCode: row.tracking_code,
+        certType,
+        certSubtype,
+        extraFields: sanitizeExtraFields(row.extra_fields),
+        serialNo: row.serial_no || '',
+        status: row.status || 'pending',
+        applicantName: row.applicant_name || '',
+        fatherOrHusband: row.father_or_husband || '',
+        motherName: row.mother_name || '',
+        village: row.village || '',
+        holdingNo: row.holding_no || '',
+        ward: row.ward || '',
+        postOffice: row.post_office || '',
+        mobile: row.mobile || '',
+        nidOrBirthReg: row.nid_or_birth_reg || '',
+        dob: row.dob || '',
+        rejectReason: row.reject_reason || '',
+        approvedAt: row.approved_at ? new Date(row.approved_at).toISOString() : null,
+        createdAt: row.created_at ? new Date(row.created_at).toISOString() : null,
+        updatedAt: row.updated_at ? new Date(row.updated_at).toISOString() : null
+    };
+    if (includeSecrets || isApproved) {
+        base.chairmanName = row.chairman_name || '';
+        base.chairmanQualification = row.chairman_qualification || '';
+        base.chairmanTitle = row.chairman_title || '';
+        base.chairmanUnionLine = row.chairman_union_line || '';
+        base.chairmanMobile = row.chairman_mobile || '';
+        base.chairmanEmail = row.chairman_email || '';
+        base.chairmanSignature = row.chairman_signature || '';
+        base.templateSnapshot = row.template_snapshot && typeof row.template_snapshot === 'object'
+            ? sanitizeCertificateTemplate(row.template_snapshot, DEFAULT_CERTIFICATE_TEMPLATES[certType])
+            : null;
+    }
+    return base;
+}
+
+let certTablesReady = false;
+
+async function ensureCertificateTables() {
+    if (certTablesReady) return;
+    const sql = getSql();
+    await sql`
+        CREATE TABLE IF NOT EXISTS certificate_settings (
+            id TEXT PRIMARY KEY,
+            chairman_name TEXT NOT NULL DEFAULT '',
+            chairman_qualification TEXT NOT NULL DEFAULT '',
+            chairman_title TEXT NOT NULL DEFAULT 'চেয়ারম্যান',
+            chairman_mobile TEXT NOT NULL DEFAULT '',
+            chairman_email TEXT NOT NULL DEFAULT '',
+            signature_data_url TEXT NOT NULL DEFAULT '',
+            updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        )
+    `;
+    await sql`
+        INSERT INTO certificate_settings (
+            id, chairman_name, chairman_qualification, chairman_title, chairman_mobile, chairman_email, signature_data_url
+        )
+        VALUES (
+            'default',
+            ${DEFAULT_CERTIFICATE_SETTINGS.chairmanName},
+            ${DEFAULT_CERTIFICATE_SETTINGS.chairmanQualification},
+            ${DEFAULT_CERTIFICATE_SETTINGS.chairmanTitle},
+            ${DEFAULT_CERTIFICATE_SETTINGS.chairmanMobile},
+            ${DEFAULT_CERTIFICATE_SETTINGS.chairmanEmail},
+            ''
+        )
+        ON CONFLICT (id) DO NOTHING
+    `;
+    await sql`
+        CREATE TABLE IF NOT EXISTS certificate_applications (
+            id TEXT PRIMARY KEY,
+            tracking_code TEXT NOT NULL UNIQUE,
+            serial_no TEXT NOT NULL DEFAULT '',
+            status TEXT NOT NULL DEFAULT 'pending',
+            applicant_name TEXT NOT NULL,
+            father_or_husband TEXT NOT NULL,
+            mother_name TEXT NOT NULL,
+            village TEXT NOT NULL,
+            holding_no TEXT NOT NULL DEFAULT '',
+            ward TEXT NOT NULL,
+            post_office TEXT NOT NULL,
+            mobile TEXT NOT NULL,
+            mobile_norm TEXT NOT NULL,
+            nid_or_birth_reg TEXT NOT NULL DEFAULT '',
+            dob TEXT NOT NULL DEFAULT '',
+            reject_reason TEXT NOT NULL DEFAULT '',
+            chairman_name TEXT NOT NULL DEFAULT '',
+            chairman_qualification TEXT NOT NULL DEFAULT '',
+            chairman_title TEXT NOT NULL DEFAULT '',
+            chairman_mobile TEXT NOT NULL DEFAULT '',
+            chairman_email TEXT NOT NULL DEFAULT '',
+            chairman_signature TEXT NOT NULL DEFAULT '',
+            approved_at TIMESTAMPTZ,
+            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+            updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        )
+    `;
+    await sql`ALTER TABLE certificate_settings ADD COLUMN IF NOT EXISTS chairman_union_line TEXT NOT NULL DEFAULT ''`;
+    await sql`ALTER TABLE certificate_settings ADD COLUMN IF NOT EXISTS template_json JSONB`;
+    await sql`ALTER TABLE certificate_settings ADD COLUMN IF NOT EXISTS templates_json JSONB`;
+    await sql`ALTER TABLE certificate_applications ADD COLUMN IF NOT EXISTS chairman_union_line TEXT NOT NULL DEFAULT ''`;
+    await sql`ALTER TABLE certificate_applications ADD COLUMN IF NOT EXISTS template_snapshot JSONB`;
+    await sql`ALTER TABLE certificate_applications ADD COLUMN IF NOT EXISTS cert_type TEXT NOT NULL DEFAULT 'citizenship'`;
+    await sql`ALTER TABLE certificate_applications ADD COLUMN IF NOT EXISTS cert_subtype TEXT NOT NULL DEFAULT ''`;
+    await sql`ALTER TABLE certificate_applications ADD COLUMN IF NOT EXISTS extra_fields JSONB`;
+    await sql`CREATE INDEX IF NOT EXISTS idx_cert_apps_status_created ON certificate_applications (status, created_at DESC)`;
+    await sql`CREATE INDEX IF NOT EXISTS idx_cert_apps_track ON certificate_applications (tracking_code, mobile_norm)`;
+    certTablesReady = true;
+}
+
+async function getCertificateSettings() {
+    await ensureCertificateTables();
+    const sql = getSql();
+    const rows = await sql`
+        SELECT chairman_name, chairman_qualification, chairman_title, chairman_union_line, chairman_mobile, chairman_email, signature_data_url, template_json, templates_json, updated_at
+        FROM certificate_settings
+        WHERE id = 'default'
+        LIMIT 1
+    `;
+    const r = rows[0];
+    if (!r) return { ...DEFAULT_CERTIFICATE_SETTINGS, updatedAt: null };
+    const templates = sanitizeTemplatesMap(r.templates_json, r.template_json);
+    return {
+        chairmanName: r.chairman_name || DEFAULT_CERTIFICATE_SETTINGS.chairmanName,
+        chairmanQualification: r.chairman_qualification || DEFAULT_CERTIFICATE_SETTINGS.chairmanQualification,
+        chairmanTitle: r.chairman_title || DEFAULT_CERTIFICATE_SETTINGS.chairmanTitle,
+        chairmanUnionLine: r.chairman_union_line || DEFAULT_CERTIFICATE_SETTINGS.chairmanUnionLine,
+        chairmanMobile: r.chairman_mobile || DEFAULT_CERTIFICATE_SETTINGS.chairmanMobile,
+        chairmanEmail: r.chairman_email || DEFAULT_CERTIFICATE_SETTINGS.chairmanEmail,
+        signatureDataUrl: r.signature_data_url || '',
+        template: templates.citizenship,
+        templates,
+        updatedAt: r.updated_at ? new Date(r.updated_at).toISOString() : null
+    };
+}
+
+async function updateCertificateSettings(patch) {
+    await ensureCertificateTables();
+    const sql = getSql();
+    const current = await getCertificateSettings();
+    const nextSig = patch.signatureDataUrl !== undefined ? patch.signatureDataUrl : current.signatureDataUrl;
+    const nextTemplates = {
+        citizenship: sanitizeCertificateTemplate(current.templates.citizenship, DEFAULT_CERTIFICATE_TEMPLATES.citizenship),
+        birth_death: sanitizeCertificateTemplate(current.templates.birth_death, DEFAULT_CERTIFICATE_TEMPLATES.birth_death),
+        warish_character: sanitizeCertificateTemplate(current.templates.warish_character, DEFAULT_CERTIFICATE_TEMPLATES.warish_character)
+    };
+    if (patch.templates && typeof patch.templates === 'object') {
+        for (const t of CERT_TYPES) {
+            if (patch.templates[t]) {
+                nextTemplates[t] = sanitizeCertificateTemplate(patch.templates[t], nextTemplates[t]);
+            }
+        }
+    }
+    if (patch.templateType && patch.template !== undefined) {
+        const key = normalizeCertType(patch.templateType);
+        nextTemplates[key] = sanitizeCertificateTemplate(patch.template, nextTemplates[key]);
+    } else if (patch.template !== undefined) {
+        nextTemplates.citizenship = sanitizeCertificateTemplate(patch.template, nextTemplates.citizenship);
+    }
+    const next = {
+        chairmanName: String(patch.chairmanName ?? current.chairmanName).trim().slice(0, 120) || DEFAULT_CERTIFICATE_SETTINGS.chairmanName,
+        chairmanQualification: String(patch.chairmanQualification ?? current.chairmanQualification).trim().slice(0, 120),
+        chairmanTitle: String(patch.chairmanTitle ?? current.chairmanTitle).trim().slice(0, 80) || DEFAULT_CERTIFICATE_SETTINGS.chairmanTitle,
+        chairmanUnionLine: String(patch.chairmanUnionLine ?? current.chairmanUnionLine).trim().slice(0, 160),
+        chairmanMobile: String(patch.chairmanMobile ?? current.chairmanMobile).trim().slice(0, 40),
+        chairmanEmail: String(patch.chairmanEmail ?? current.chairmanEmail).trim().slice(0, 120),
+        signatureDataUrl: nextSig || '',
+        template: nextTemplates.citizenship,
+        templates: nextTemplates
+    };
+    const rows = await sql`
+        INSERT INTO certificate_settings (
+            id, chairman_name, chairman_qualification, chairman_title, chairman_union_line, chairman_mobile, chairman_email, signature_data_url, template_json, templates_json, updated_at
+        )
+        VALUES (
+            'default', ${next.chairmanName}, ${next.chairmanQualification}, ${next.chairmanTitle}, ${next.chairmanUnionLine}, ${next.chairmanMobile}, ${next.chairmanEmail}, ${next.signatureDataUrl}, ${JSON.stringify(next.template)}::jsonb, ${JSON.stringify(next.templates)}::jsonb, NOW()
+        )
+        ON CONFLICT (id) DO UPDATE SET
+            chairman_name = EXCLUDED.chairman_name,
+            chairman_qualification = EXCLUDED.chairman_qualification,
+            chairman_title = EXCLUDED.chairman_title,
+            chairman_union_line = EXCLUDED.chairman_union_line,
+            chairman_mobile = EXCLUDED.chairman_mobile,
+            chairman_email = EXCLUDED.chairman_email,
+            signature_data_url = EXCLUDED.signature_data_url,
+            template_json = EXCLUDED.template_json,
+            templates_json = EXCLUDED.templates_json,
+            updated_at = NOW()
+        RETURNING updated_at
+    `;
+    return { ...next, updatedAt: rows[0] && rows[0].updated_at ? new Date(rows[0].updated_at).toISOString() : new Date().toISOString() };
+}
+
+async function createCertificateApplication(payload) {
+    await ensureCertificateTables();
+    const sql = getSql();
+    const id = 'cert-' + crypto.randomUUID();
+    const certType = normalizeCertType(payload.certType);
+    const certSubtype = normalizeCertSubtype(certType, payload.certSubtype);
+    const extraFields = sanitizeExtraFields(payload.extraFields);
+    const mobileNorm = normalizeMobileDigits(payload.mobile);
+    let trackingCode = generateTrackingCode(certType);
+    for (let attempt = 0; attempt < 4; attempt++) {
+        const exists = await sql`SELECT 1 FROM certificate_applications WHERE tracking_code = ${trackingCode} LIMIT 1`;
+        if (exists.length === 0) break;
+        trackingCode = generateTrackingCode(certType);
+    }
+    const rows = await sql`
+        INSERT INTO certificate_applications (
+            id, tracking_code, cert_type, cert_subtype, extra_fields, status, applicant_name, father_or_husband, mother_name,
+            village, holding_no, ward, post_office, mobile, mobile_norm, nid_or_birth_reg, dob
+        )
+        VALUES (
+            ${id}, ${trackingCode}, ${certType}, ${certSubtype}, ${JSON.stringify(extraFields)}::jsonb, 'pending', ${payload.applicantName}, ${payload.fatherOrHusband}, ${payload.motherName},
+            ${payload.village}, ${payload.holdingNo || ''}, ${payload.ward}, ${payload.postOffice}, ${payload.mobile}, ${mobileNorm},
+            ${payload.nidOrBirthReg || ''}, ${payload.dob || ''}
+        )
+        RETURNING *
+    `;
+    return mapCertificateAppRow(rows[0], false);
+}
+
+async function trackCertificateApplication(trackingCode, mobile) {
+    await ensureCertificateTables();
+    const sql = getSql();
+    const code = String(trackingCode || '').trim().toUpperCase();
+    const mobileNorm = normalizeMobileDigits(mobile);
+    if (!code || !mobileNorm) return null;
+    const rows = await sql`
+        SELECT *
+        FROM certificate_applications
+        WHERE UPPER(tracking_code) = ${code} AND mobile_norm = ${mobileNorm}
+        LIMIT 1
+    `;
+    if (rows.length === 0) return null;
+    return mapCertificateAppRow(rows[0], false);
+}
+
+async function listCertificateApplications(statusFilter, typeFilter) {
+    await ensureCertificateTables();
+    const sql = getSql();
+    const allowedStatus = new Set(['pending', 'approved', 'rejected']);
+    const hasStatus = allowedStatus.has(statusFilter);
+    const hasType = CERT_TYPES.includes(typeFilter);
+    let rows;
+    if (hasStatus && hasType) {
+        rows = await sql`SELECT * FROM certificate_applications WHERE status = ${statusFilter} AND cert_type = ${typeFilter} ORDER BY created_at DESC LIMIT 500`;
+    } else if (hasStatus) {
+        rows = await sql`SELECT * FROM certificate_applications WHERE status = ${statusFilter} ORDER BY created_at DESC LIMIT 500`;
+    } else if (hasType) {
+        rows = await sql`SELECT * FROM certificate_applications WHERE cert_type = ${typeFilter} ORDER BY created_at DESC LIMIT 500`;
+    } else {
+        rows = await sql`SELECT * FROM certificate_applications ORDER BY created_at DESC LIMIT 500`;
+    }
+    return rows.map((r) => mapCertificateAppRow(r, true));
+}
+
+async function approveCertificateApplication(id) {
+    await ensureCertificateTables();
+    const sql = getSql();
+    const existingRows = await sql`SELECT * FROM certificate_applications WHERE id = ${id} LIMIT 1`;
+    if (existingRows.length === 0) return null;
+    const existing = existingRows[0];
+    const certType = normalizeCertType(existing.cert_type);
+    const chairman = await getCertificateSettings();
+    const chosenTemplate = (chairman.templates && chairman.templates[certType]) || DEFAULT_CERTIFICATE_TEMPLATES[certType];
+    let serialNo = existing.serial_no || '';
+    if (!serialNo) {
+        const year = new Date().getFullYear();
+        const cntRows = await sql`SELECT COUNT(*)::int AS cnt FROM certificate_applications WHERE status = 'approved' AND serial_no <> ''`;
+        const nextNum = ((cntRows[0] && cntRows[0].cnt) || 0) + 1;
+        serialNo = `${toBanglaDigitsDb(year)}-${toBanglaDigitsDb(String(nextNum).padStart(4, '0'))}`;
+    }
+    const rows = await sql`
+        UPDATE certificate_applications
+        SET
+            status = 'approved',
+            serial_no = ${serialNo},
+            reject_reason = '',
+            chairman_name = ${chairman.chairmanName},
+            chairman_qualification = ${chairman.chairmanQualification},
+            chairman_title = ${chairman.chairmanTitle},
+            chairman_union_line = ${chairman.chairmanUnionLine || ''},
+            chairman_mobile = ${chairman.chairmanMobile},
+            chairman_email = ${chairman.chairmanEmail},
+            chairman_signature = ${chairman.signatureDataUrl || ''},
+            template_snapshot = ${JSON.stringify(chosenTemplate)}::jsonb,
+            approved_at = NOW(),
+            updated_at = NOW()
+        WHERE id = ${id}
+        RETURNING *
+    `;
+    return mapCertificateAppRow(rows[0], true);
+}
+
+async function updateCertificateApplication(id, patch) {
+    await ensureCertificateTables();
+    const sql = getSql();
+    const exRows = await sql`SELECT * FROM certificate_applications WHERE id = ${id} LIMIT 1`;
+    if (exRows.length === 0) return null;
+    const cur = exRows[0];
+    const clean = (v, fallback, max) => (v !== undefined && v !== null ? String(v).trim().replace(/\s+/g, ' ').slice(0, max) : fallback);
+    const mobile = clean(patch.mobile, cur.mobile, 30);
+    const certType = patch.certType !== undefined ? normalizeCertType(patch.certType) : normalizeCertType(cur.cert_type);
+    const certSubtype = patch.certSubtype !== undefined
+        ? normalizeCertSubtype(certType, patch.certSubtype)
+        : normalizeCertSubtype(certType, cur.cert_subtype);
+    const extraFields = patch.extraFields !== undefined
+        ? sanitizeExtraFields(patch.extraFields)
+        : sanitizeExtraFields(cur.extra_fields);
+    const rows = await sql`
+        UPDATE certificate_applications
+        SET
+            cert_type = ${certType},
+            cert_subtype = ${certSubtype},
+            extra_fields = ${JSON.stringify(extraFields)}::jsonb,
+            serial_no = ${clean(patch.serialNo, cur.serial_no || '', 60)},
+            applicant_name = ${clean(patch.applicantName, cur.applicant_name, 120) || cur.applicant_name},
+            father_or_husband = ${clean(patch.fatherOrHusband, cur.father_or_husband, 120) || cur.father_or_husband},
+            mother_name = ${clean(patch.motherName, cur.mother_name, 120) || cur.mother_name},
+            village = ${clean(patch.village, cur.village, 120) || cur.village},
+            holding_no = ${clean(patch.holdingNo, cur.holding_no || '', 60)},
+            ward = ${clean(patch.ward, cur.ward, 20) || cur.ward},
+            post_office = ${clean(patch.postOffice, cur.post_office, 120) || cur.post_office},
+            mobile = ${mobile || cur.mobile},
+            mobile_norm = ${normalizeMobileDigits(mobile || cur.mobile)},
+            nid_or_birth_reg = ${clean(patch.nidOrBirthReg, cur.nid_or_birth_reg || '', 40)},
+            dob = ${clean(patch.dob, cur.dob || '', 30)},
+            updated_at = NOW()
+        WHERE id = ${id}
+        RETURNING *
+    `;
+    return mapCertificateAppRow(rows[0], true);
+}
+
+async function rejectCertificateApplication(id, rejectReason) {
+    await ensureCertificateTables();
+    const sql = getSql();
+    const rows = await sql`
+        UPDATE certificate_applications
+        SET status = 'rejected', reject_reason = ${String(rejectReason || '').trim().slice(0, 400)}, updated_at = NOW()
+        WHERE id = ${id}
+        RETURNING *
+    `;
+    return rows.length > 0 ? mapCertificateAppRow(rows[0], true) : null;
+}
+
+async function deleteCertificateApplication(id) {
+    await ensureCertificateTables();
+    const sql = getSql();
+    const rows = await sql`DELETE FROM certificate_applications WHERE id = ${id} RETURNING id`;
+    return rows.length > 0;
+}
+
 module.exports = {
     isDatabaseEnabled,
     nullIfEmpty,
@@ -1815,5 +2421,27 @@ module.exports = {
     deleteLeadershipMessage,
     getSiteSettings,
     updateSiteSettings,
+    CERT_TYPES,
+    DEFAULT_CERTIFICATE_TEMPLATE,
+    DEFAULT_CERTIFICATE_TEMPLATES,
+    DEFAULT_CERTIFICATE_SETTINGS,
+    normalizeCertType,
+    normalizeCertSubtype,
+    sanitizeExtraFields,
+    sanitizeCertificateTemplate,
+    sanitizeTemplatesMap,
+    normalizeMobileDigits,
+    toBanglaDigitsDb,
+    generateTrackingCode,
+    safeSignatureDataUrl,
+    getCertificateSettings,
+    updateCertificateSettings,
+    createCertificateApplication,
+    trackCertificateApplication,
+    listCertificateApplications,
+    approveCertificateApplication,
+    updateCertificateApplication,
+    rejectCertificateApplication,
+    deleteCertificateApplication,
     mapPgError
 };

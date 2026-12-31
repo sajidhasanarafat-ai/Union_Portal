@@ -1006,9 +1006,66 @@
         });
     }
 
+    function setupCustomizationSubmenu() {
+        document.querySelectorAll('.sidebar-nav a.nav-item[href="/settings"]').forEach((link) => {
+            if (link.closest('.sidebar-dropdown')) return;
+            const path = (window.location.pathname || '/').replace(/\/+$/, '') || '/';
+            const params = new URLSearchParams(window.location.search);
+            const activeType = path === '/cert-settings' ? (params.get('type') || 'citizenship') : '';
+            const isSettingsActive = path === '/settings';
+            const isGroupActive = isSettingsActive || path === '/cert-settings';
+            const isAdminOnly = link.classList.contains('admin-only');
+
+            const wrap = document.createElement('div');
+            wrap.className = `sidebar-dropdown${isGroupActive ? ' open' : ''}${isAdminOnly ? ' admin-only' : ''}`;
+
+            const toggleBtn = document.createElement('button');
+            toggleBtn.type = 'button';
+            toggleBtn.className = `nav-item dropdown-toggle${isGroupActive ? ' active' : ''}`;
+            toggleBtn.setAttribute('aria-expanded', String(isGroupActive));
+            toggleBtn.innerHTML = `
+                <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+                <span>কাস্টমাইজেশন</span>
+                <svg class="dropdown-arrow" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"></polyline></svg>
+            `;
+
+            const submenu = document.createElement('div');
+            submenu.className = 'sidebar-submenu';
+            const subItems = [
+                { href: '/settings', label: 'সাধারণ সেটিংস', active: isSettingsActive },
+                { href: '/cert-settings?type=citizenship', label: 'নাগরিকত্ব সনদ', active: activeType === 'citizenship' },
+                { href: '/cert-settings?type=birth_death', label: 'মৃত্যু নিবন্ধন সনদ', active: activeType === 'birth_death' },
+                { href: '/cert-settings?type=warish_character', label: 'ওয়ারিশিয়ান ও চারিত্রিক সনদ', active: activeType === 'warish_character' }
+            ];
+            submenu.innerHTML = subItems.map((item) => `
+                <a href="${item.href}" class="nav-item${item.active ? ' active' : ''}">
+                    <span class="nav-sub-dot"></span>
+                    <span>${item.label}</span>
+                </a>
+            `).join('');
+
+            toggleBtn.addEventListener('click', (e) => {
+                e.preventDefault();
+                const sb = toggleBtn.closest('.sidebar');
+                if (sb && sb.classList.contains('collapsed')) {
+                    window.location.href = '/cert-settings?type=citizenship';
+                    return;
+                }
+                const nextOpen = !wrap.classList.contains('open');
+                wrap.classList.toggle('open', nextOpen);
+                toggleBtn.setAttribute('aria-expanded', String(nextOpen));
+            });
+
+            wrap.appendChild(toggleBtn);
+            wrap.appendChild(submenu);
+            link.replaceWith(wrap);
+        });
+    }
+
     document.addEventListener("DOMContentLoaded", () => {
         applyTheme(getSavedTheme());
         syncUserBadges();
+        setupCustomizationSubmenu();
         setupSidebarCollapse();
         setupMobileDrawer();
         setupPublicMobileDrawer();

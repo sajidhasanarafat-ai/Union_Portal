@@ -525,9 +525,14 @@ a {
 }
 
 .sidebar-dropdown.open .sidebar-submenu {
-    max-height: 300px;
+    max-height: 360px;
     padding-top: 0.25rem;
     padding-bottom: 0.35rem;
+}
+
+.sidebar.collapsed .sidebar-submenu,
+.sidebar.collapsed .dropdown-arrow {
+    display: none !important;
 }
 
 .sidebar-dropdown.open .dropdown-arrow {
@@ -539,17 +544,36 @@ a {
     height: 14px;
     margin-left: auto;
     transition: transform 0.2s ease;
+    flex-shrink: 0;
 }
 
 .sidebar-submenu .nav-item {
-    font-size: 0.87rem;
-    padding: 0.55rem 0.8rem;
-    color: rgba(226, 232, 240, 0.85);
+    font-size: 0.85rem;
+    padding: 0.52rem 0.78rem;
+    color: rgba(226, 232, 240, 0.82);
+    gap: 0.55rem;
+}
+
+.sidebar-submenu .nav-item.active {
+    background-color: var(--sidebar-active);
+    color: #ffffff;
 }
 
 .sidebar-submenu .nav-item svg {
-    width: 15px;
-    height: 15px;
+    width: 14px;
+    height: 14px;
+}
+
+.sidebar-submenu .nav-sub-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: rgba(148, 163, 184, 0.65);
+    flex-shrink: 0;
+}
+
+.sidebar-submenu .nav-item.active .nav-sub-dot {
+    background: #5eead4;
 }
 
 .sidebar-footer {
@@ -1235,7 +1259,7 @@ a {
 /* KPI Stats Grid (no thick left accent stripes) */
 .stats-grid {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 1rem;
 }
 
@@ -1248,6 +1272,21 @@ a {
     align-items: center;
     gap: 1rem;
     transition: var(--transition);
+    text-align: left;
+    width: 100%;
+    font-family: var(--font-bangla);
+}
+
+.stat-card-action {
+    cursor: pointer;
+    appearance: none;
+}
+
+.stat-card-action:hover,
+.stat-card-action:focus-visible {
+    border-color: var(--primary);
+    background-color: var(--bg-subtle);
+    outline: none;
 }
 
 .stat-card:hover {
@@ -1294,6 +1333,26 @@ a {
     font-variant-numeric: tabular-nums;
     line-height: 1.2;
     margin-top: 0.15rem;
+}
+
+.stat-value-compact {
+    font-size: 1.3rem;
+    font-family: var(--font-bangla);
+}
+
+.stat-sub {
+    font-size: 0.76rem;
+    color: var(--text-secondary);
+    margin-top: 0.2rem;
+    line-height: 1.35;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.stat-card-action .stat-sub {
+    color: var(--primary);
+    font-weight: 600;
 }
 
 /* Charts & Analytics */
@@ -2235,6 +2294,14 @@ body.modal-open {
 
 .modal.show .modal-content {
     transform: translateY(0) scale(1);
+}
+
+.modal-content > form {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: hidden;
 }
 
 .modal-header {
@@ -4186,6 +4253,267 @@ body.modal-open {
     .service-page-card:active {
         transform: none !important;
         -webkit-tap-highlight-color: transparent;
+    }
+}
+
+/* Dashboard Insights Grid: New Voters & Ward-wise Comparison */
+.insights-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.65fr);
+    gap: 1rem;
+}
+
+.insight-meta-tag {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.22rem 0.6rem;
+    border-radius: 6px;
+    background-color: var(--primary-glow);
+    color: var(--primary);
+    font-size: 0.82rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+.new-voter-card {
+    display: flex;
+    flex-direction: column;
+    gap: 0.8rem;
+}
+
+.new-voter-hero {
+    display: flex;
+    align-items: baseline;
+    gap: 0.55rem;
+    flex-wrap: wrap;
+}
+
+.new-voter-count {
+    font-size: 2.35rem;
+    line-height: 1.05;
+    font-weight: 800;
+    color: var(--primary);
+    font-family: var(--font-english);
+    font-variant-numeric: tabular-nums;
+}
+
+.new-voter-unit {
+    font-size: 0.95rem;
+    font-weight: 600;
+    color: var(--text-secondary);
+}
+
+.new-voter-note {
+    font-size: 0.84rem;
+    color: var(--text-secondary);
+    line-height: 1.5;
+    margin: 0;
+}
+
+.new-voter-track {
+    height: 12px;
+    display: flex;
+    overflow: hidden;
+    border-radius: 9999px;
+}
+
+.new-voter-seg-male {
+    height: 100%;
+    background-color: #0284c7;
+    transition: width 0.4s ease;
+}
+
+.new-voter-seg-female {
+    height: 100%;
+    background-color: #be185d;
+    transition: width 0.4s ease;
+}
+
+.new-voter-split {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.65rem;
+    margin-top: 0.15rem;
+}
+
+.new-voter-split-item {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.6rem 0.75rem;
+    background-color: var(--bg-subtle);
+    border: 1px solid var(--card-border);
+    border-radius: var(--radius-md);
+    font-size: 0.88rem;
+    color: var(--text-secondary);
+}
+
+.new-voter-split-item strong {
+    margin-left: auto;
+    color: var(--text-primary);
+    font-family: var(--font-english);
+    font-variant-numeric: tabular-nums;
+}
+
+.new-voter-sub {
+    margin-top: auto;
+    padding-top: 0.65rem;
+    border-top: 1px solid var(--divider-color);
+    font-size: 0.8rem;
+    color: var(--text-secondary);
+}
+
+.legend-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    display: inline-block;
+    flex-shrink: 0;
+}
+
+.male-dot {
+    background-color: #0284c7;
+}
+
+.female-dot {
+    background-color: #be185d;
+}
+
+.ward-card-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+    margin-bottom: 1rem;
+}
+
+.ward-card-sub {
+    margin: 0.25rem 0 0;
+    font-size: 0.82rem;
+    color: var(--text-secondary);
+}
+
+.ward-legend {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.85rem;
+    font-size: 0.8rem;
+    color: var(--text-secondary);
+    font-weight: 600;
+}
+
+.ward-legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+}
+
+.ward-compare-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+}
+
+.ward-row {
+    display: grid;
+    grid-template-columns: 74px minmax(0, 1fr) 118px;
+    align-items: center;
+    gap: 0.65rem;
+    padding: 0.32rem 0.45rem;
+    border-radius: var(--radius-md);
+    border: 1px solid transparent;
+    background: transparent;
+    width: 100%;
+    text-align: left;
+    cursor: pointer;
+    transition: background-color 0.16s ease, border-color 0.16s ease;
+}
+
+.ward-row:hover {
+    background-color: var(--bg-subtle);
+    border-color: var(--card-border);
+}
+
+.ward-row-label {
+    font-size: 0.86rem;
+    font-weight: 700;
+    color: var(--text-primary);
+    white-space: nowrap;
+}
+
+.ward-bar-track {
+    height: 12px;
+    background-color: var(--bg-subtle);
+    border: 1px solid var(--card-border);
+    border-radius: 9999px;
+    overflow: hidden;
+    display: flex;
+}
+
+.ward-bar-male {
+    height: 100%;
+    background-color: #0284c7;
+    transition: width 0.35s ease;
+}
+
+.ward-bar-female {
+    height: 100%;
+    background-color: #be185d;
+    transition: width 0.35s ease;
+}
+
+.ward-row-nums {
+    font-size: 0.84rem;
+    font-weight: 700;
+    color: var(--text-primary);
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.ward-row-nums span {
+    display: block;
+    font-size: 0.72rem;
+    font-weight: 500;
+    color: var(--text-secondary);
+}
+
+@media (max-width: 1024px) {
+    .insights-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+.ward-modal-content {
+    max-width: 620px;
+}
+
+.ward-modal-hint {
+    margin-left: auto;
+    font-size: 0.76rem;
+    color: var(--text-muted);
+    font-weight: 500;
+}
+
+@media (max-width: 520px) {
+    .ward-row {
+        grid-template-columns: 64px minmax(0, 1fr) 92px;
+        gap: 0.45rem;
+    }
+    .ward-modal-hint {
+        margin-left: 0;
+        width: 100%;
+    }
+    .new-voter-count {
+        font-size: 2rem;
+    }
+    .stat-value-compact {
+        font-size: 1.05rem;
+    }
+    .stat-sub {
+        font-size: 0.7rem;
+        white-space: normal;
     }
 }
 

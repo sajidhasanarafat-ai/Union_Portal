@@ -7,7 +7,7 @@
     <link rel="icon" type="image/png" href="/logo.png">
     <link rel="stylesheet" href="/tailwind.css">
     <link rel="preload" as="image" href="/hero-bg.jpg">
-    <link rel="stylesheet" href="/style.css?v=20261226b">
+    <link rel="stylesheet" href="/style.css?v=20261228a">
     <script src="/ui.js" defer></script>
     <style>
         /* Public Landing Navbar */
@@ -1017,6 +1017,169 @@
                 font-size: 0.8rem;
             }
         }
+
+        /* Official Leadership Roll Table (Panchayat, President & Chairmen) */
+        .honor-roll-section {
+            width: 85%;
+            max-width: none;
+            margin: 0 auto 4rem;
+            padding-top: 1rem;
+        }
+
+        .honor-roll-card {
+            background-color: var(--card-bg);
+            border: 1px solid var(--card-border);
+            border-radius: var(--radius-lg);
+            overflow: hidden;
+        }
+
+        .honor-roll-header {
+            padding: 1.75rem 2rem 1.4rem;
+            border-bottom: 1px solid var(--card-border);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            text-align: center;
+            gap: 0.35rem;
+            background: linear-gradient(180deg, var(--bg-subtle) 0%, var(--card-bg) 100%);
+        }
+
+        .honor-roll-emblem {
+            width: 48px;
+            height: 48px;
+            object-fit: contain;
+            margin-bottom: 0.25rem;
+        }
+
+        .honor-roll-union {
+            font-size: 0.88rem;
+            font-weight: 700;
+            color: var(--primary);
+            letter-spacing: 0.01em;
+        }
+
+        .honor-roll-header h2 {
+            font-size: 1.42rem;
+            font-weight: 800;
+            color: var(--text-primary);
+            margin: 0;
+            line-height: 1.35;
+        }
+
+        .honor-roll-loc {
+            font-size: 0.9rem;
+            color: var(--text-secondary);
+            margin: 0;
+        }
+
+        .honor-roll-table-wrap {
+            width: 100%;
+            overflow-x: auto;
+            -webkit-overflow-scrolling: touch;
+        }
+
+        .honor-roll-table {
+            width: 100%;
+            border-collapse: collapse;
+            min-width: 560px;
+            font-size: 0.95rem;
+        }
+
+        .honor-roll-table thead th {
+            background-color: #065f46;
+            color: #ffffff;
+            font-weight: 700;
+            padding: 0.85rem 1rem;
+            text-align: left;
+            font-size: 0.9rem;
+            white-space: nowrap;
+        }
+
+        [data-theme="dark"] .honor-roll-table thead th {
+            background-color: #0f766e;
+        }
+
+        .honor-roll-table thead th:first-child,
+        .honor-roll-table tbody td:first-child {
+            text-align: center;
+            width: 82px;
+        }
+
+        .honor-roll-table thead th:last-child,
+        .honor-roll-table tbody td:last-child {
+            text-align: center;
+            width: 165px;
+        }
+
+        .honor-roll-table tbody td {
+            padding: 0.82rem 1rem;
+            border-bottom: 1px solid var(--card-border);
+            color: var(--text-primary);
+            vertical-align: middle;
+        }
+
+        .honor-roll-table tbody tr:last-child td {
+            border-bottom: none;
+        }
+
+        .honor-roll-table tbody tr:nth-child(even) {
+            background-color: var(--bg-subtle);
+        }
+
+        .honor-roll-table tbody tr.is-current-row {
+            background-color: var(--primary-glow);
+        }
+
+        .honor-roll-table tbody tr.is-current-row td {
+            font-weight: 700;
+            color: var(--primary);
+        }
+
+        .honor-roll-sl {
+            font-weight: 700;
+            font-variant-numeric: tabular-nums;
+            color: var(--text-secondary);
+        }
+
+        .honor-roll-table tbody tr.is-current-row .honor-roll-sl {
+            color: var(--primary);
+        }
+
+        .honor-roll-tenure {
+            font-variant-numeric: tabular-nums;
+            white-space: nowrap;
+        }
+
+        .honor-roll-footer {
+            padding: 0.9rem 1.25rem;
+            text-align: center;
+            font-size: 0.86rem;
+            font-weight: 600;
+            color: var(--text-secondary);
+            background-color: var(--bg-subtle);
+            border-top: 1px solid var(--card-border);
+        }
+
+        @media (max-width: 768px) {
+            .honor-roll-section {
+                width: 92%;
+                margin-bottom: 2.75rem;
+            }
+            .honor-roll-header {
+                padding: 1.35rem 1rem 1.1rem;
+            }
+            .honor-roll-header h2 {
+                font-size: 1.15rem;
+            }
+            .honor-roll-table {
+                font-size: 0.86rem;
+                min-width: 480px;
+            }
+            .honor-roll-table thead th,
+            .honor-roll-table tbody td {
+                padding: 0.68rem 0.7rem;
+            }
+        }
     </style>
 </head>
 <body>
@@ -1156,14 +1319,14 @@
                                 </svg>
                             </div>
                             <div class="chairman-identity">
-                                <div class="chairman-name">মোঃ ইসমাইল হোসেন</div>
-                                <div class="chairman-title">চেয়ারম্যান, ১ নং অষ্টধার ইউনিয়ন পরিষদ</div>
+                                <div class="chairman-name">এমদাদুল হক আরমান</div>
+                                <div class="chairman-title">চেয়ারম্যান, ১নং অষ্টধার ইউনিয়ন পরিষদ (২০২১ থেকে চলমান)</div>
                             </div>
                         </div>
                         <div class="chairman-saying">
-                            <p class="chairman-text">"স্মার্ট ইউনিয়ন বিনির্মাণে ইউনিয়ন পরিষদের সকল নাগরিক ও ভোটারের তথ্য একীভূত এবং সম্পূর্ণ ডিজিটাল করার লক্ষ্যে এই তথ্য পোর্টাল চালু করা হয়েছে। এখানে প্রতিটি নাগরিক সহজেই ভোটার সিরিয়াল ও প্রয়োজনীয় তথ্য যাচাই করতে পারবেন।"</p>
+                            <p class="chairman-text">"স্মার্ট ও জনবান্ধব ১নং অষ্টধার ইউনিয়ন বিনির্মাণে সকল নাগরিক ও ভোটারের তথ্য একীভূত এবং ডিজিটাল করার লক্ষ্যে এই পোর্টাল চালু করা হয়েছে। এখানে প্রতিটি নাগরিক সহজেই প্রয়োজনীয় তথ্য যাচাই ও দ্রুত সেবা নিতে পারবেন।"</p>
                             <div class="chairman-meta-row">
-                                <div class="chairman-meta">ইউনিয়ন পরিষদ ডিজিটাল তথ্য সেবা কেন্দ্র</div>
+                                <div class="chairman-meta">১নং অষ্টধার ইউনিয়ন পরিষদ • ২০২১ থেকে চলমান</div>
                                 <button type="button" class="btn-card-more" aria-label="বিস্তারিত">বিস্তারিত →</button>
                             </div>
                         </div>
@@ -1180,14 +1343,14 @@
                                 </svg>
                             </div>
                             <div class="chairman-identity">
-                                <div class="chairman-name">ইউনিয়ন প্রশাসনিক কর্মকর্তা</div>
-                                <div class="chairman-title">সচিব, ১ নং অষ্টধার ইউনিয়ন পরিষদ</div>
+                                <div class="chairman-name">মোঃ তারেক হাসান মুক্তা</div>
+                                <div class="chairman-title">সাবেক চেয়ারম্যান, ১নং অষ্টধার ইউনিয়ন পরিষদ (২০১৬-২০২১)</div>
                             </div>
                         </div>
                         <div class="chairman-saying">
-                            <p class="chairman-text">"নাগরিক সেবা সহজ, স্বচ্ছ ও সময়সাশ্রয়ী করাই আমাদের মূল লক্ষ্য। অনলাইন ভোটার অনুসন্ধান ও ডিজিটাল রেজিস্ট্রি ব্যবস্থার মাধ্যমে ইউনিয়নের প্রতিটি পরিবার এখন দ্রুত সেবা পাচ্ছেন।"</p>
+                            <p class="chairman-text">"জনগণের আস্থা ও ভালোবাসাকে শক্তি করে আমরা সবসময় এলাকার উন্নয়ন, স্বচ্ছতা ও নাগরিক সেবাকে অগ্রাধিকার দিয়েছি। ১নং অষ্টধার ইউনিয়ন পরিষদের অগ্রযাত্রা আরও সমৃদ্ধ হোক—এই প্রত্যাশা রইল।"</p>
                             <div class="chairman-meta-row">
-                                <div class="chairman-meta">ইউনিয়ন পরিষদ সচিবালয়</div>
+                                <div class="chairman-meta">সাবেক চেয়ারম্যান • কার্যকাল ২০১৬-২০২১</div>
                                 <button type="button" class="btn-card-more" aria-label="বিস্তারিত">বিস্তারিত →</button>
                             </div>
                         </div>
@@ -1204,14 +1367,38 @@
                                 </svg>
                             </div>
                             <div class="chairman-identity">
-                                <div class="chairman-name">প্যানেল চেয়ারম্যান</div>
-                                <div class="chairman-title">সদস্য, ১ নং অষ্টধার ইউনিয়ন পরিষদ</div>
+                                <div class="chairman-name">মোঃ শফিকুল হক বাবলু</div>
+                                <div class="chairman-title">সাবেক চেয়ারম্যান, ১নং অষ্টধার ইউনিয়ন পরিষদ (২০১১-২০১৬)</div>
                             </div>
                         </div>
                         <div class="chairman-saying">
-                            <p class="chairman-text">"প্রযুক্তিনির্ভর এই উদ্যোগের ফলে এলাকার সাধারণ মানুষ ঘরে বসেই ভোটার নম্বর, ওয়ার্ড ও সিরিয়াল তথ্য জানতে পারছেন। আমাদের ইউনিয়নকে একটি আধুনিক ও স্বচ্ছ মডেল ইউনিয়ন হিসেবে গড়ে তুলতে সবার সহযোগিতা কাম্য।"</p>
+                            <p class="chairman-text">"একটি আধুনিক, শিক্ষিত ও শান্তিপূর্ণ ইউনিয়ন গড়ার স্বপ্ন নিয়ে আমরা জনসেবার ধারা অব্যাহত রেখেছিলাম। ডিজিটাল তথ্যসেবার এই উদ্যোগ এলাকার মানুষের সময় ও ভোগান্তি কমাবে বলে আমি বিশ্বাস করি।"</p>
                             <div class="chairman-meta-row">
-                                <div class="chairman-meta">ইউনিয়ন পরিষদ সচিবালয়</div>
+                                <div class="chairman-meta">সাবেক চেয়ারম্যান • কার্যকাল ২০১১-২০১৬</div>
+                                <button type="button" class="btn-card-more" aria-label="বিস্তারিত">বিস্তারিত →</button>
+                            </div>
+                        </div>
+                    </article>
+                </div>
+
+                <div class="carousel-slide">
+                    <article class="chairman-card">
+                        <div class="chairman-card-top">
+                            <div class="chairman-avatar-frame" aria-hidden="true">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" style="width: 38px; height: 38px;">
+                                    <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+                                    <circle cx="12" cy="7" r="4"></circle>
+                                </svg>
+                            </div>
+                            <div class="chairman-identity">
+                                <div class="chairman-name">মোঃ আঃ কাদের</div>
+                                <div class="chairman-title">সাবেক চেয়ারম্যান, ১নং অষ্টধার ইউনিয়ন পরিষদ (২০০৩-২০১১)</div>
+                            </div>
+                        </div>
+                        <div class="chairman-saying">
+                            <p class="chairman-text">"জনসেবাই ১নং অষ্টধার ইউনিয়ন পরিষদের চিরন্তন ঐতিহ্য। প্রজন্ম থেকে প্রজন্ম ধরে ইউনিয়নের উন্নয়ন ও মানুষের কল্যাণে সবাই মিলে ঐক্যবদ্ধভাবে কাজ করে যাবেন—এই শুভকামনা জানাই।"</p>
+                            <div class="chairman-meta-row">
+                                <div class="chairman-meta">সাবেক চেয়ারম্যান • কার্যকাল ২০০৩-২০১১</div>
                                 <button type="button" class="btn-card-more" aria-label="বিস্তারিত">বিস্তারিত →</button>
                             </div>
                         </div>
@@ -1220,6 +1407,105 @@
             </div>
         </div>
         <div class="carousel-dots" id="chairman-carousel-dots" aria-label="স্লাইড নির্দেশক"></div>
+    </section>
+
+    <!-- Official Elected Leaders Honor Roll Section -->
+    <section class="honor-roll-section" id="former-chairmen" aria-labelledby="honor-roll-title">
+        <div class="honor-roll-card">
+            <div class="honor-roll-header">
+                <img src="/logo.png" alt="১নং অষ্টধার ইউনিয়ন পরিষদ" class="honor-roll-emblem">
+                <div class="honor-roll-union">১নং অষ্টধার ইউনিয়ন পরিষদ</div>
+                <h2 id="honor-roll-title">নির্বাচিত সম্মানিত পঞ্চায়েত, প্রেসিডেন্ট ও চেয়ারম্যানগণের নামের তালিকা</h2>
+                <p class="honor-roll-loc">উপজেলা: সদর, জেলা: ময়মনসিংহ</p>
+            </div>
+            <div class="honor-roll-table-wrap">
+                <table class="honor-roll-table">
+                    <thead>
+                        <tr>
+                            <th>ক্রমিক নং</th>
+                            <th>নাম</th>
+                            <th>পদবি</th>
+                            <th>কার্যকাল</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td class="honor-roll-sl">০১</td>
+                            <td>মরহুম ছমির উদ্দিন সরকার</td>
+                            <td>পঞ্চায়েত</td>
+                            <td class="honor-roll-tenure">—</td>
+                        </tr>
+                        <tr>
+                            <td class="honor-roll-sl">০২</td>
+                            <td>স্বর্গীয় হৃদয় তরফদার</td>
+                            <td>পঞ্চায়েত</td>
+                            <td class="honor-roll-tenure">—</td>
+                        </tr>
+                        <tr>
+                            <td class="honor-roll-sl">০৩</td>
+                            <td>মরহুম মুন্সি আক্তার আলী</td>
+                            <td>প্রেসিডেন্ট ৪ বারের নির্বাচিত</td>
+                            <td class="honor-roll-tenure">—</td>
+                        </tr>
+                        <tr>
+                            <td class="honor-roll-sl">০৪</td>
+                            <td>মরহুম আইন উদ্দিন মাস্টার</td>
+                            <td>প্রেসিডেন্ট ও চেয়ারম্যান ২ বারের নির্বাচিত</td>
+                            <td class="honor-roll-tenure">—</td>
+                        </tr>
+                        <tr>
+                            <td class="honor-roll-sl">০৫</td>
+                            <td>মরহুম নূর আহাম্মদ সরকার</td>
+                            <td>চেয়ারম্যান</td>
+                            <td class="honor-roll-tenure">—</td>
+                        </tr>
+                        <tr>
+                            <td class="honor-roll-sl">০৬</td>
+                            <td>মরহুম আব্বাস আলী</td>
+                            <td>চেয়ারম্যান</td>
+                            <td class="honor-roll-tenure">—</td>
+                        </tr>
+                        <tr>
+                            <td class="honor-roll-sl">০৭</td>
+                            <td>মরহুম শামছুল হক মন্টু</td>
+                            <td>৩ বারের নির্বাচিত চেয়ারম্যান</td>
+                            <td class="honor-roll-tenure">—</td>
+                        </tr>
+                        <tr>
+                            <td class="honor-roll-sl">০৮</td>
+                            <td>মরহুম ওয়াজেদ আলী</td>
+                            <td>চেয়ারম্যান</td>
+                            <td class="honor-roll-tenure">—</td>
+                        </tr>
+                        <tr>
+                            <td class="honor-roll-sl">০৯</td>
+                            <td>মোঃ আঃ কাদের</td>
+                            <td>চেয়ারম্যান</td>
+                            <td class="honor-roll-tenure">২০০৩-২০১১</td>
+                        </tr>
+                        <tr>
+                            <td class="honor-roll-sl">১০</td>
+                            <td>মোঃ শফিকুল হক বাবলু</td>
+                            <td>চেয়ারম্যান</td>
+                            <td class="honor-roll-tenure">২০১১-২০১৬</td>
+                        </tr>
+                        <tr>
+                            <td class="honor-roll-sl">১১</td>
+                            <td>মোঃ তারেক হাসান মুক্তা</td>
+                            <td>চেয়ারম্যান</td>
+                            <td class="honor-roll-tenure">২০১৬-২০২১</td>
+                        </tr>
+                        <tr class="is-current-row">
+                            <td class="honor-roll-sl">১২</td>
+                            <td>এমদাদুল হক আরমান</td>
+                            <td>চেয়ারম্যান</td>
+                            <td class="honor-roll-tenure">২০২১ থেকে চলমান</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            <div class="honor-roll-footer">জনসেবা ঐতিহ্য, উন্নয়নে অগ্রযাত্রা — ১নং অষ্টধার ইউনিয়ন পরিষদ, ময়মনসিংহ</div>
+        </div>
     </section>
 
     <!-- Services Grid Section -->
@@ -1236,14 +1522,22 @@
                     </div>
                     <h3 class="service-title">নাগরিকত্ব সনদপত্র</h3>
                     <p class="service-desc">জাতীয় পরিচয়পত্র অথবা জন্ম নিবন্ধন ডাটার ভিত্তিতে স্থায়ী নাগরিক সনদপত্র প্রাপ্তি ও যাচাইয়ের সুবিধা।</p>
+                    <div style="margin-top:0.85rem; display:flex; flex-wrap:wrap; gap:0.75rem; align-items:center;">
+                        <a href="/services?apply=citizenship" style="font-size:0.88rem; font-weight:700; color:var(--primary); text-decoration:none;">আবেদন করুন →</a>
+                        <a href="/services?track=1" style="font-size:0.82rem; font-weight:600; color:var(--text-secondary); text-decoration:none;">যাচাই / ডাউনলোড</a>
+                    </div>
                 </div>
 
                 <div class="service-card">
                     <div class="service-icon">
                         <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
                     </div>
-                    <h3 class="service-title">জন্ম ও মৃত্যু নিবন্ধন</h3>
-                    <p class="service-desc">নতুন জন্ম ও মৃত্যুর তথ্য সংরক্ষণ, রেজিস্ট্রি যাচাই এবং ডিজিটাল প্রত্যয়নপত্র সংগ্রহ।</p>
+                    <h3 class="service-title">মৃত্যু নিবন্ধন</h3>
+                    <p class="service-desc">মৃত্যু নিবন্ধন সনদের জন্য অনলাইনে আবেদন, এনআইডি নম্বর সংযোজন, যাচাই এবং অনুমোদিত সনদ সংগ্রহ।</p>
+                    <div style="margin-top:0.85rem; display:flex; flex-wrap:wrap; gap:0.75rem; align-items:center;">
+                        <a href="/services?apply=birth_death" style="font-size:0.88rem; font-weight:700; color:var(--primary); text-decoration:none;">আবেদন করুন →</a>
+                        <a href="/services?track=1" style="font-size:0.82rem; font-weight:600; color:var(--text-secondary); text-decoration:none;">যাচাই / ডাউনলোড</a>
+                    </div>
                 </div>
 
                 <div class="service-card">

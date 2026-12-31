@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>পরিচয়পত্র/নাগরিকত্ব সনদ | ১নং অষ্টধার ইউনিয়ন পরিষদ</title>
+    <link rel="icon" type="image/png" href="/logo.png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+Bengali:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <script src="/cert-renderer.js?v=20261229a"></script>
+    <style>
+        * { box-sizing: border-box; }
+        html, body {
+            margin: 0;
+            padding: 0;
+            background: #e5e0ec;
+            color: #1e293b;
+            font-family: 'Noto Serif Bengali', Georgia, serif;
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
+        }
+        .toolbar {
+            position: sticky;
+            top: 0;
+            z-index: 20;
+            background: #220b34;
+            color: #f8fafc;
+            padding: 0.75rem 1.25rem;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.75rem;
+            box-shadow: 0 2px 12px rgba(34, 11, 52, 0.32);
+            border-bottom: 2px solid #c99a3e;
+        }
+        .toolbar-title { font-size: 0.96rem; font-weight: 700; }
+        .toolbar-actions { display: flex; gap: 0.6rem; flex-wrap: wrap; }
+        .tb-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.45rem;
+            padding: 0.5rem 1rem;
+            border-radius: 8px;
+            font-family: inherit;
+            font-size: 0.88rem;
+            font-weight: 600;
+            border: 1px solid rgba(255, 255, 255, 0.25);
+            background: rgba(255, 255, 255, 0.1);
+            color: #fff;
+            text-decoration: none;
+            cursor: pointer;
+        }
+        .tb-btn:hover:not(:disabled) { background: rgba(255, 255, 255, 0.2); }
+        .tb-btn:disabled { opacity: 0.48; cursor: not-allowed; }
+        .tb-btn-primary {
+            background: #c99a3e;
+            border-color: #c99a3e;
+            color: #1f0c2e;
+            font-weight: 700;
+        }
+        .tb-btn-primary:hover:not(:disabled) { background: #ddb158; }
+
+        .sheet-wrap {
+            padding: 1.35rem 1rem 2.5rem;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 1rem;
+        }
+        .cert-banner-note {
+            width: 100%;
+            max-width: 794px;
+            padding: 0.85rem 1.15rem;
+            border-radius: 10px;
+            font-size: 0.92rem;
+            font-weight: 600;
+            line-height: 1.55;
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 0.8rem;
+            flex-wrap: wrap;
+        }
+        .cert-banner-pending {
+            background: #fffbeb;
+            border: 1.5px solid #f59e0b;
+            color: #92400e;
+        }
+        .cert-banner-rejected {
+            background: #fef2f2;
+            border: 1.5px solid #ef4444;
+            color: #991b1b;
+        }
+        .cert-banner-approved {
+            background: #ecfdf5;
+            border: 1.5px solid #10b981;
+            color: #065f46;
+        }
+        .cert-sheet-holder {
+            width: 100%;
+            max-width: 794px;
+        }
+        .status-card {
+            max-width: 560px;
+            width: 100%;
+            background: #fff;
+            border-radius: 14px;
+            padding: 2rem 1.75rem;
+            text-align: center;
+            box-shadow: 0 10px 30px rgba(34, 11, 52, 0.1);
+        }
+        .status-card h2 { margin: 0 0 0.5rem; font-size: 1.25rem; color: #2d0d42; }
+        .status-card p { margin: 0 0 1.25rem; color: #475569; line-height: 1.6; }
+
+        @page {
+            size: A4 portrait;
+            margin: 0;
+        }
+        @media print {
+            html, body { background: #fff !important; margin: 0 !important; padding: 0 !important; }
+            .no-print { display: none !important; }
+            .sheet-wrap { padding: 0 !important; gap: 0 !important; }
+            .cert-sheet-holder { max-width: none !important; width: 210mm !important; }
+        }
+        @media (max-width: 640px) {
+            .sheet-wrap { padding: 0.75rem 0.5rem 2rem; }
+            .toolbar { padding: 0.65rem 0.85rem; }
+        }
+    </style>
+</head>
+<body>
+    <div class="toolbar no-print">
+        <div class="toolbar-title" id="toolbar-cert-title">অনলাইন সনদপত্র — ১নং অষ্টধার ইউনিয়ন পরিষদ</div>
+        <div class="toolbar-actions">
+            <a href="/services" class="tb-btn">← সেবাসমূহে ফিরুন</a>
+            <button type="button" class="tb-btn tb-btn-primary" id="btn-print" onclick="window.print()" disabled>প্রিন্ট / PDF ডাউনলোড করুন</button>
+        </div>
+    </div>
+
+    <div class="sheet-wrap" id="cert-root">
+        <div class="status-card">
+            <h2>সনদ লোড হচ্ছে...</h2>
+            <p>অনুগ্রহ করে কিছুক্ষণ অপেক্ষা করুন।</p>
+        </div>
+    </div>
+
+    <script>
+        const R = window.RoyalCertRenderer;
+        const { esc, renderCertificateHtml } = R;
+
+        function showState(title, msg, showLink = true) {
+            document.getElementById('cert-root').innerHTML = `
+                <div class="status-card">
+                    <h2>${esc(title)}</h2>
+                    <p>${esc(msg)}</p>
+                    ${showLink ? '<a href="/services" class="tb-btn tb-btn-primary" style="text-decoration:none; display:inline-flex;">সেবা পেজে ফিরে যান</a>' : ''}
+                </div>
+            `;
+        }
+
+        async function fetchPublicTemplate(certType) {
+            const ct = R.normalizeCertType(certType);
+            try {
+                const res = await fetch(`/api/certificate-template?type=${encodeURIComponent(ct)}`, { cache: 'no-store' });
+                if (!res.ok) return R.getDefaultTemplate(ct);
+                const data = await res.json();
+                return (data && data.template) ? data.template : R.getDefaultTemplate(ct);
+            } catch (e) {
+                return R.getDefaultTemplate(ct);
+            }
+        }
+
+        async function loadCertificate() {
+            const params = new URLSearchParams(window.location.search);
+            const code = (params.get('code') || '').trim();
+            const mobile = (params.get('mobile') || '').trim();
+            const btnPrint = document.getElementById('btn-print');
+
+            if (!code || !mobile) {
+                showState('তথ্য অসম্পূর্ণ', 'সনদ দেখতে ট্র্যাকিং কোড এবং মোবাইল নম্বর উভয়ই প্রয়োজন।');
+                return;
+            }
+
+            try {
+                const trackRes = await fetch(`/api/applications/track?code=${encodeURIComponent(code)}&mobile=${encodeURIComponent(mobile)}`, { cache: 'no-store' });
+                const data = await trackRes.json().catch(() => ({}));
+                if (!trackRes.ok || !data.application) {
+                    showState('সনদ পাওয়া যায়নি', data.error || 'প্রদত্ত ট্র্যাকিং কোড ও মোবাইল নম্বরে কোনো আবেদন পাওয়া যায়নি।');
+                    return;
+                }
+
+                const a = data.application;
+                const certType = R.normalizeCertType(a.certType);
+                const meta = R.getCertMeta(certType);
+                const subLbl = R.getSubtypeLabel(certType, a.certSubtype);
+                const displayLabel = subLbl || meta.label;
+                const isApproved = a.status === 'approved';
+                const isRejected = a.status === 'rejected';
+                const tpl = (isApproved && a.templateSnapshot) ? a.templateSnapshot : await fetchPublicTemplate(certType);
+                const tbTitle = document.getElementById('toolbar-cert-title');
+                if (tbTitle) tbTitle.textContent = `${displayLabel} — ১নং অষ্টধার ইউনিয়ন পরিষদ`;
+
+                let bannerHtml = '';
+                if (isApproved) {
+                    document.title = `${displayLabel} - ${a.applicantName}`;
+                    bannerHtml = `
+                        <div class="cert-banner-note cert-banner-approved no-print">
+                            <span>✓ এই ${esc(displayLabel)}টি অনুমোদিত। নিচে চেয়ারম্যানের নাম ও স্বাক্ষরসহ চূড়ান্ত সনদ প্রদর্শিত হচ্ছে — উপরের বাটন থেকে প্রিন্ট বা PDF হিসেবে সংরক্ষণ করুন।</span>
+                        </div>
+                    `;
+                    btnPrint.disabled = false;
+                } else if (isRejected) {
+                    document.title = `আবেদন প্রিভিউ (বাতিল) - ${a.applicantName}`;
+                    bannerHtml = `
+                        <div class="cert-banner-note cert-banner-rejected no-print">
+                            <span>✕ এই আবেদনটি বাতিল হয়েছে।${a.rejectReason ? ` কারণ: ${esc(a.rejectReason)}` : ''} নিচে কেবল খসড়া প্রিভিউ দেখানো হচ্ছে; চেয়ারম্যানের নাম ও স্বাক্ষর যুক্ত নয় এবং প্রিন্ট/PDF বন্ধ রাখা হয়েছে।</span>
+                        </div>
+                    `;
+                    btnPrint.disabled = true;
+                } else {
+                    document.title = `আবেদন প্রিভিউ (অপেক্ষমাণ) - ${a.applicantName}`;
+                    bannerHtml = `
+                        <div class="cert-banner-note cert-banner-pending no-print">
+                            <span>⏳ আপনার ${esc(displayLabel)} আবেদনটি অনুমোদনের অপেক্ষায় রয়েছে। নিচে আপনার তথ্যের প্রিভিউ দেখানো হচ্ছে — অনুমোদন সম্পন্ন হলে চেয়ারম্যানের নাম ও স্বাক্ষর যুক্ত হবে এবং প্রিন্ট/PDF ডাউনলোড সক্রিয় হবে।</span>
+                        </div>
+                    `;
+                    btnPrint.disabled = true;
+                }
+
+                const sheetHtml = renderCertificateHtml({
+                    application: isApproved ? a : {
+                        trackingCode: a.trackingCode,
+                        certType,
+                        certSubtype: a.certSubtype,
+                        extraFields: a.extraFields,
+                        applicantName: a.applicantName,
+                        fatherOrHusband: a.fatherOrHusband,
+                        motherName: a.motherName,
+                        village: a.village,
+                        holdingNo: a.holdingNo,
+                        ward: a.ward,
+                        postOffice: a.postOffice,
+                        dob: a.dob,
+                        nidOrBirthReg: a.nidOrBirthReg
+                    },
+                    certType,
+                    certSubtype: a.certSubtype,
+                    template: tpl,
+                    chairman: isApproved ? {
+                        chairmanName: a.chairmanName,
+                        chairmanQualification: a.chairmanQualification,
+                        chairmanTitle: a.chairmanTitle,
+                        chairmanUnionLine: a.chairmanUnionLine,
+                        chairmanMobile: a.chairmanMobile,
+                        chairmanEmail: a.chairmanEmail,
+                        signatureDataUrl: a.chairmanSignature
+                    } : {},
+                    showChairman: isApproved,
+                    showPendingNote: !isApproved,
+                    showLiveDate: !isApproved
+                });
+
+                document.getElementById('cert-root').innerHTML = `${bannerHtml}<div class="cert-sheet-holder">${sheetHtml}</div>`;
+            } catch (e) {
+                showState('সংযোগ সমস্যা', 'সনদের তথ্য লোড করতে সমস্যা হয়েছে। অনুগ্রহ করে আবার চেষ্টা করুন।');
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', loadCertificate);
+    </script>
+</body>
+</html>

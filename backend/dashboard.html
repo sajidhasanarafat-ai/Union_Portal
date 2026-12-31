@@ -6,9 +6,9 @@
     <title>ড্যাশবোর্ড | ইউনিয়ন পোর্টাল</title>
     <link rel="icon" type="image/png" href="/logo.png">
     <link rel="stylesheet" href="/tailwind.css">
-    <link rel="stylesheet" href="/style.css?v=20261226b">
+    <link rel="stylesheet" href="/style.css?v=20261228b">
     <script src="/ui.js" defer></script>
-    <script src="/app.js?v=20261227a" defer></script>
+    <script src="/app.js?v=20261228b" defer></script>
 </head>
 <body>
 
@@ -44,6 +44,10 @@
                     <a href="/scan" class="nav-item">
                         <svg viewBox="0 0 24 24"><path d="M3 7V5a2 2 0 0 1 2-2h2"></path><path d="M17 3h2a2 2 0 0 1 2 2v2"></path><path d="M21 17v2a2 2 0 0 1-2 2h-2"></path><path d="M7 21H5a2 2 0 0 1-2-2v-2"></path><line x1="7" y1="12" x2="17" y2="12"></line></svg>
                         স্ক্যান করুন
+                    </a>
+                    <a href="/applications" class="nav-item">
+                        <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
+                        আবেদনসমূহ
                     </a>
                     <a href="/profile" class="nav-item">
                         <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"></circle><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"></path></svg>
@@ -196,6 +200,28 @@
                         <span class="stat-value" id="stat-areas">০</span>
                     </div>
                 </div>
+
+                <div class="stat-card" style="--icon-color: #059669; --icon-bg: rgba(5, 150, 105, 0.12)" title="০১ মার্চ ২০২১ থেকে ১৮ বছর পূর্ণ হওয়া ভোটার (জন্ম: ০১ মার্চ ২০০৩ বা তার পর)">
+                    <div class="stat-icon">
+                        <svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="8.5" cy="7" r="4"></circle><line x1="20" y1="8" x2="20" y2="14"></line><line x1="23" y1="11" x2="17" y2="11"></line></svg>
+                    </div>
+                    <div class="stat-info">
+                        <span class="stat-label">নতুন ভোটার (২০২১+)</span>
+                        <span class="stat-value" id="new-voter-total">০</span>
+                        <span class="stat-sub" id="new-voter-sub">পুরুষ ০ • মহিলা ০ (০%)</span>
+                    </div>
+                </div>
+
+                <button type="button" class="stat-card stat-card-action" style="--icon-color: #4f46e5; --icon-bg: rgba(79, 70, 229, 0.12)" onclick="openWardCompareModal()" aria-haspopup="dialog" aria-controls="ward-compare-modal">
+                    <div class="stat-icon">
+                        <svg viewBox="0 0 24 24"><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line></svg>
+                    </div>
+                    <div class="stat-info">
+                        <span class="stat-label">ওয়ার্ড ভিত্তিক ভোটার তুলনা</span>
+                        <span class="stat-value stat-value-compact" id="ward-top-value">ওয়ার্ড ১–৯</span>
+                        <span class="stat-sub" id="ward-top-sub">বিস্তারিত তুলনা দেখতে ক্লিক করুন →</span>
+                    </div>
+                </button>
             </section>
 
             <!-- Charts / Demographics Analysis -->
@@ -720,6 +746,30 @@
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn-secondary" onclick="closeAllOccupationsModal()">বন্ধ করুন</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 4. Ward-wise Voter Comparison Modal -->
+    <div class="modal" id="ward-compare-modal">
+        <div class="modal-content ward-modal-content">
+            <div class="modal-header">
+                <div>
+                    <h3 class="modal-title">ওয়ার্ড ভিত্তিক ভোটার তুলনা</h3>
+                    <p class="occ-modal-subtitle" id="ward-compare-summary">ওয়ার্ড ১–৯ এর মোট ও পুরুষ/মহিলা অনুপাত</p>
+                </div>
+                <button type="button" class="modal-close" aria-label="বন্ধ করুন" onclick="closeWardCompareModal()">&times;</button>
+            </div>
+            <div class="modal-body occ-modal-body">
+                <div class="ward-legend" style="margin-bottom: 0.9rem;">
+                    <span class="ward-legend-item"><span class="legend-dot male-dot"></span>পুরুষ</span>
+                    <span class="ward-legend-item"><span class="legend-dot female-dot"></span>মহিলা</span>
+                    <span class="ward-modal-hint">যেকোনো ওয়ার্ডে ক্লিক করলে সেই ওয়ার্ডের তালিকা ফিল্টার হবে</span>
+                </div>
+                <div class="ward-compare-list" id="ward-compare-list"></div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn-secondary" onclick="closeWardCompareModal()">বন্ধ করুন</button>
             </div>
         </div>
     </div>

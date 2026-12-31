@@ -28,6 +28,12 @@ const publicFiles = [
     [path.join(frontendDir, 'tailwind.css'), path.join(distDir, 'tailwind.css')],
     [path.join(frontendDir, 'ui.js'), path.join(distDir, 'ui.js')],
     [path.join(frontendDir, 'app.js'), path.join(distDir, 'app.js')],
+    [path.join(frontendDir, 'cert-renderer.js'), path.join(distDir, 'cert-renderer.js')],
+    [path.join(frontendDir, 'cert-frame-bg.jpg'), path.join(distDir, 'cert-frame-bg.jpg')],
+    [path.join(frontendDir, 'cert-emblem-wings.png'), path.join(distDir, 'cert-emblem-wings.png')],
+    [path.join(frontendDir, 'cert-bd-seal.png'), path.join(distDir, 'cert-bd-seal.png')],
+    [path.join(frontendDir, 'cert-wing-left.png'), path.join(distDir, 'cert-wing-left.png')],
+    [path.join(frontendDir, 'cert-wing-right.png'), path.join(distDir, 'cert-wing-right.png')],
     [path.join(frontendDir, 'firebase-client.js'), path.join(distDir, 'firebase-client.js')],
     [path.join(frontendDir, 'logo.png'), path.join(distDir, 'logo.png')],
     [path.join(frontendDir, 'hero-bg.jpg'), path.join(distDir, 'hero-bg.jpg')],
@@ -35,6 +41,7 @@ const publicFiles = [
     [path.join(frontendDir, 'voters.html'), path.join(distDir, 'voters', 'index.html')],
     [path.join(frontendDir, 'voters.html'), path.join(distDir, 'voter-list', 'index.html')],
     [path.join(frontendDir, 'services.html'), path.join(distDir, 'services', 'index.html')],
+    [path.join(frontendDir, 'certificate.html'), path.join(distDir, 'certificate', 'index.html')],
     [path.join(frontendDir, 'login.html'), path.join(distDir, 'login', 'index.html')]
 ];
 
@@ -72,8 +79,10 @@ const protectedPages = {
     '/dashboard': fs.readFileSync(path.join(backendDir, 'dashboard.html'), 'utf8'),
     '/citizens': fs.readFileSync(path.join(backendDir, 'citizen_list.html'), 'utf8'),
     '/scan': fs.readFileSync(path.join(backendDir, 'scan.html'), 'utf8'),
+    '/applications': fs.readFileSync(path.join(backendDir, 'applications.html'), 'utf8'),
     '/admin': fs.readFileSync(path.join(backendDir, 'admin_profile.html'), 'utf8'),
     '/settings': fs.readFileSync(path.join(backendDir, 'settings.html'), 'utf8'),
+    '/cert-settings': fs.readFileSync(path.join(backendDir, 'cert_settings.html'), 'utf8'),
     '/profile': fs.readFileSync(path.join(frontendDir, 'profile.html'), 'utf8')
 };
 

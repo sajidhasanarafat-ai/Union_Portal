@@ -6,8 +6,9 @@
     <title>ডিজিটাল সেবাসমূহ | ১ নং অষ্টধার ইউনিয়ন পরিষদ</title>
     <link rel="icon" type="image/png" href="/logo.png">
     <link rel="stylesheet" href="/tailwind.css">
-    <link rel="stylesheet" href="/style.css">
+    <link rel="stylesheet" href="/style.css?v=20261228d">
     <script src="/ui.js" defer></script>
+    <script src="/cert-renderer.js?v=20261229a"></script>
     <style>
         .public-nav-wrap {
             position: sticky;
@@ -381,6 +382,97 @@
                 padding-bottom: 5.75rem;
             }
         }
+
+        /* Citizenship Apply Modal + Live Royal Certificate Preview */
+        .cert-apply-dialog {
+            max-width: 1120px !important;
+            width: 96vw !important;
+            max-height: 92vh !important;
+            max-height: 92svh !important;
+            max-height: 92dvh !important;
+        }
+        #cert-apply-form,
+        #cert-track-modal form {
+            display: flex;
+            flex-direction: column;
+            flex: 1 1 auto;
+            min-height: 0;
+            overflow: hidden;
+        }
+        #cert-apply-body {
+            flex: 1 1 auto;
+            min-height: 0;
+            overflow-y: auto;
+            -webkit-overflow-scrolling: touch;
+        }
+        #cert-apply-footer {
+            flex-shrink: 0;
+        }
+        #cert-apply-success {
+            overflow-y: auto;
+            min-height: 0;
+        }
+        .cert-mobile-tabs {
+            display: none;
+            gap: 0.4rem;
+            padding: 0.3rem;
+            background: var(--bg-subtle);
+            border: 1px solid var(--card-border);
+            border-radius: 10px;
+            margin-bottom: 0.9rem;
+        }
+        .cert-mobile-tab {
+            flex: 1;
+            border: none;
+            background: transparent;
+            color: var(--text-secondary);
+            font-family: inherit;
+            font-size: 0.88rem;
+            font-weight: 700;
+            padding: 0.5rem 0.75rem;
+            border-radius: 7px;
+            cursor: pointer;
+        }
+        .cert-mobile-tab.active {
+            background: var(--card-bg);
+            color: var(--primary);
+            box-shadow: 0 1px 3px rgba(15, 23, 42, 0.1);
+        }
+        .cert-apply-split {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+            gap: 1.25rem;
+            align-items: start;
+        }
+        .cert-preview-pane {
+            background: #ece7f2;
+            border: 1px solid #d7cce3;
+            border-radius: 12px;
+            padding: 0.85rem;
+        }
+        .cert-preview-note {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.5rem;
+            flex-wrap: wrap;
+            font-size: 0.8rem;
+            font-weight: 700;
+            color: #4b2366;
+            margin-bottom: 0.65rem;
+        }
+        .cert-preview-note span:last-child {
+            font-size: 0.74rem;
+            font-weight: 600;
+            color: #7e5f23;
+        }
+        @media (max-width: 940px) {
+            .cert-mobile-tabs { display: flex; }
+            .cert-apply-split { grid-template-columns: 1fr; }
+            .cert-apply-split[data-pane="form"] .cert-preview-pane { display: none; }
+            .cert-apply-split[data-pane="preview"] .cert-form-pane { display: none; }
+            .cert-preview-pane { position: static; padding: 0.55rem; }
+        }
     </style>
 </head>
 <body>
@@ -469,10 +561,13 @@
                     <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>
                 </div>
                 <h2 class="service-page-title">নাগরিকত্ব সনদপত্র</h2>
-                <p class="service-page-desc">জাতীয় পরিচয়পত্র অথবা জন্ম নিবন্ধনের তথ্যের ভিত্তিতে স্থায়ী নাগরিকত্ব সনদপত্র প্রাপ্তি ও যাচাইয়ের ডিজিটাল সুবিধা।</p>
-                <div class="service-page-meta">
-                    <span>পরিষদ কার্যালয়</span>
-                    <a href="/#contact" class="service-page-link">যোগাযোগ →</a>
+                <p class="service-page-desc">জাতীয় পরিচয়পত্র অথবা জন্ম নিবন্ধনের তথ্যের ভিত্তিতে অনলাইনে নাগরিকত্ব সনদের আবেদন করুন এবং অনুমোদনের পর সরাসরি ডাউনলোড ও প্রিন্ট করুন।</p>
+                <div class="service-page-meta" style="flex-wrap:wrap; gap:0.6rem;">
+                    <span>অনলাইনে সচল</span>
+                    <div style="display:flex; gap:0.65rem; flex-wrap:wrap;">
+                        <button type="button" class="service-page-link" style="background:none; border:none; padding:0; cursor:pointer; font-family:inherit;" onclick="openCertApplyModal('citizenship')">আবেদন করুন →</button>
+                        <button type="button" class="service-page-link" style="background:none; border:none; padding:0; cursor:pointer; font-family:inherit; color:var(--text-secondary);" onclick="openCertTrackModal()">যাচাই / ডাউনলোড</button>
+                    </div>
                 </div>
             </article>
 
@@ -480,11 +575,14 @@
                 <div class="service-page-icon">
                     <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
                 </div>
-                <h2 class="service-page-title">জন্ম ও মৃত্যু নিবন্ধন</h2>
-                <p class="service-page-desc">নতুন জন্ম ও মৃত্যুর তথ্য সংরক্ষণ, রেজিস্ট্রি যাচাই এবং প্রয়োজনীয় প্রত্যয়নপত্র সংগ্রহের সহায়তা।</p>
-                <div class="service-page-meta">
-                    <span>শনি – বৃহস্পতি</span>
-                    <a href="/#contact" class="service-page-link">বিস্তারিত →</a>
+                <h2 class="service-page-title">মৃত্যু নিবন্ধন</h2>
+                <p class="service-page-desc">মৃত্যু নিবন্ধন সনদের জন্য এনআইডি নম্বরসহ অনলাইনে আবেদন করুন, খসড়া প্রিভিউ দেখুন এবং অনুমোদনের পর ডাউনলোড ও প্রিন্ট করুন।</p>
+                <div class="service-page-meta" style="flex-wrap:wrap; gap:0.6rem;">
+                    <span>অনলাইনে সচল</span>
+                    <div style="display:flex; gap:0.65rem; flex-wrap:wrap;">
+                        <button type="button" class="service-page-link" style="background:none; border:none; padding:0; cursor:pointer; font-family:inherit;" onclick="openCertApplyModal('birth_death')">আবেদন করুন →</button>
+                        <button type="button" class="service-page-link" style="background:none; border:none; padding:0; cursor:pointer; font-family:inherit; color:var(--text-secondary);" onclick="openCertTrackModal()">যাচাই / ডাউনলোড</button>
+                    </div>
                 </div>
             </article>
 
@@ -541,10 +639,13 @@
                     <svg viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path></svg>
                 </div>
                 <h2 class="service-page-title">ওয়ারিশিয়ান ও চারিত্রিক সনদ</h2>
-                <p class="service-page-desc">জমি-জমা, উত্তরাধিকার ও চাকরি সংক্রান্ত প্রয়োজনীয় ওয়ারিশিয়ান ও চারিত্রিক সনদপত্রের তথ্য ও আবেদন সহায়তা।</p>
-                <div class="service-page-meta">
-                    <span>পরিষদ কার্যালয়</span>
-                    <a href="/#contact" class="service-page-link">যোগাযোগ →</a>
+                <p class="service-page-desc">জমি-জমা, উত্তরাধিকার ও চাকরি সংক্রান্ত প্রয়োজনীয় ওয়ারিশিয়ান ও চারিত্রিক সনদের জন্য অনলাইনে আবেদন করুন ও অনুমোদনের পর ডাউনলোড করুন।</p>
+                <div class="service-page-meta" style="flex-wrap:wrap; gap:0.6rem;">
+                    <span>অনলাইনে সচল</span>
+                    <div style="display:flex; gap:0.65rem; flex-wrap:wrap;">
+                        <button type="button" class="service-page-link" style="background:none; border:none; padding:0; cursor:pointer; font-family:inherit;" onclick="openCertApplyModal('warish_character')">আবেদন করুন →</button>
+                        <button type="button" class="service-page-link" style="background:none; border:none; padding:0; cursor:pointer; font-family:inherit; color:var(--text-secondary);" onclick="openCertTrackModal()">যাচাই / ডাউনলোড</button>
+                    </div>
                 </div>
             </article>
 
@@ -606,6 +707,487 @@
             <p>&copy; ২০২৬ ১ নং অষ্টধার ইউনিয়ন পোর্টাল — <span style="font-family: var(--font-english); font-weight: 600;">Arafa Sajid</span></p>
         </div>
     </footer>
+
+    <!-- Citizenship Certificate Apply Modal -->
+    <div class="modal" id="cert-apply-modal">
+        <div class="modal-content cert-apply-dialog">
+            <div class="modal-header">
+                <div>
+                    <h3 class="modal-title" id="cert-apply-modal-title">নাগরিকত্ব সনদপত্রের আবেদন ও লাইভ প্রিভিউ</h3>
+                    <p style="margin:0.2rem 0 0; font-size:0.82rem; color:var(--text-secondary);">তথ্য লিখলেই পাশে আপনার সনদের খসড়া প্রিভিউ দেখতে পাবেন। অনুমোদনের পর চেয়ারম্যানের নাম ও স্বাক্ষর যুক্ত হবে।</p>
+                </div>
+                <button type="button" class="modal-close" aria-label="বন্ধ করুন" onclick="closeCertModal('cert-apply-modal')">&times;</button>
+            </div>
+            <form id="cert-apply-form" onsubmit="submitCertApplication(event)">
+                <div class="modal-body" id="cert-apply-body">
+                    <div class="cert-mobile-tabs" role="tablist" aria-label="ফরম ও প্রিভিউ">
+                        <button type="button" class="cert-mobile-tab active" data-tab="form" onclick="switchApplyTab('form')">আবেদন ফরম</button>
+                        <button type="button" class="cert-mobile-tab" data-tab="preview" onclick="switchApplyTab('preview')">লাইভ প্রিভিউ</button>
+                    </div>
+                    <div class="cert-apply-split" id="cert-apply-split" data-pane="form">
+                        <div class="cert-form-pane">
+                            <div class="form-grid">
+                                <div class="form-group full-width" id="ca-subtype-group" style="display:none;">
+                                    <label class="form-label" for="ca-subtype" id="ca-subtype-label">সনদের ধরন *</label>
+                                    <select id="ca-subtype" class="form-control" onchange="onSubtypeChange()"></select>
+                                </div>
+                                <div class="form-group full-width">
+                                    <label class="form-label" for="ca-name">আবেদনকারীর পূর্ণ নাম (বাংলায়) *</label>
+                                    <input type="text" id="ca-name" class="form-control" required maxlength="120" placeholder="যেমন: মোঃ রফিকুল ইসলাম">
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label" for="ca-father">পিতা / স্বামীর নাম *</label>
+                                    <input type="text" id="ca-father" class="form-control" required maxlength="120" placeholder="পিতা বা স্বামীর নাম">
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label" for="ca-mother">মাতার নাম *</label>
+                                    <input type="text" id="ca-mother" class="form-control" required maxlength="120" placeholder="মাতার নাম">
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label" for="ca-village">গ্রাম *</label>
+                                    <input type="text" id="ca-village" class="form-control" required maxlength="120" placeholder="গ্রামের নাম">
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label" for="ca-holding">হোল্ডিং নং (যদি থাকে)</label>
+                                    <input type="text" id="ca-holding" class="form-control" maxlength="60" placeholder="যেমন: ১২৪">
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label" for="ca-ward">ওয়ার্ড নং *</label>
+                                    <select id="ca-ward" class="form-control" required>
+                                        <option value="">ওয়ার্ড নির্বাচন করুন</option>
+                                        <option value="১">ওয়ার্ড নং ১</option>
+                                        <option value="২">ওয়ার্ড নং ২</option>
+                                        <option value="৩">ওয়ার্ড নং ৩</option>
+                                        <option value="৪">ওয়ার্ড নং ৪</option>
+                                        <option value="৫">ওয়ার্ড নং ৫</option>
+                                        <option value="৬">ওয়ার্ড নং ৬</option>
+                                        <option value="৭">ওয়ার্ড নং ৭</option>
+                                        <option value="৮">ওয়ার্ড নং ৮</option>
+                                        <option value="৯">ওয়ার্ড নং ৯</option>
+                                    </select>
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label" for="ca-post">ডাকঘর *</label>
+                                    <input type="text" id="ca-post" class="form-control" required maxlength="120" placeholder="যেমন: অষ্টধার বাজার - ২২০৫">
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label" for="ca-mobile">মোবাইল নম্বর *</label>
+                                    <input type="tel" id="ca-mobile" class="form-control" required maxlength="20" placeholder="017XXXXXXXX">
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label" for="ca-nid">এনআইডি / জন্ম নিবন্ধন নম্বর</label>
+                                    <input type="text" id="ca-nid" class="form-control" maxlength="40" placeholder="ঐচ্ছিক">
+                                </div>
+                                <div class="form-group full-width">
+                                    <label class="form-label" for="ca-dob">জন্ম তারিখ (ঐচ্ছিক)</label>
+                                    <input type="date" id="ca-dob" class="form-control">
+                                </div>
+                                <div class="form-group" id="ca-bd-date-group" style="display:none;">
+                                    <label class="form-label" for="ca-event-date" id="ca-event-date-label">মৃত্যুর তারিখ *</label>
+                                    <input type="date" id="ca-event-date" class="form-control">
+                                </div>
+                                <div class="form-group" id="ca-bd-reg-group" style="display:none;">
+                                    <label class="form-label" for="ca-reg-no">মৃত্যু নিবন্ধন নম্বর (যদি থাকে)</label>
+                                    <input type="text" id="ca-reg-no" class="form-control" maxlength="80" placeholder="১৭ ডিজিটের নিবন্ধন নং">
+                                </div>
+                                <div class="form-group" id="ca-bd-sex-group" style="display:none;">
+                                    <label class="form-label" for="ca-sex">লিঙ্গ (Sex)</label>
+                                    <select id="ca-sex" class="form-control">
+                                        <option value="">নির্বাচন করুন</option>
+                                        <option value="Male">Male (পুরুষ)</option>
+                                        <option value="Female">Female (মহিলা)</option>
+                                        <option value="Other">Other (অন্যান্য)</option>
+                                    </select>
+                                </div>
+                                <div class="form-group" id="ca-bd-nid-group" style="display:none;">
+                                    <label class="form-label" for="ca-death-nid">এনআইডি নম্বর (NID Number)</label>
+                                    <input type="text" id="ca-death-nid" class="form-control" maxlength="40" placeholder="মৃত ব্যক্তির এনআইডি নং">
+                                </div>
+                                <div class="form-group" id="ca-bd-name-en-group" style="display:none;">
+                                    <label class="form-label" for="ca-name-en">মৃত ব্যক্তির নাম (ইংরেজিতে)</label>
+                                    <input type="text" id="ca-name-en" class="form-control" maxlength="140" placeholder="e.g. Samsun Nahar">
+                                </div>
+                                <div class="form-group" id="ca-bd-mother-en-group" style="display:none;">
+                                    <label class="form-label" for="ca-mother-en">মাতার নাম (ইংরেজিতে)</label>
+                                    <input type="text" id="ca-mother-en" class="form-control" maxlength="140" placeholder="Mother's Name (English)">
+                                </div>
+                                <div class="form-group" id="ca-bd-father-en-group" style="display:none;">
+                                    <label class="form-label" for="ca-father-en">পিতার নাম (ইংরেজিতে)</label>
+                                    <input type="text" id="ca-father-en" class="form-control" maxlength="140" placeholder="Father's Name (English)">
+                                </div>
+                                <div class="form-group" id="ca-bd-spouse-group" style="display:none;">
+                                    <label class="form-label" for="ca-spouse">স্বামী/স্ত্রীর নাম (বাংলা)</label>
+                                    <input type="text" id="ca-spouse" class="form-control" maxlength="140" placeholder="যদি প্রযোজ্য হয়">
+                                </div>
+                                <div class="form-group" id="ca-bd-spouse-en-group" style="display:none;">
+                                    <label class="form-label" for="ca-spouse-en">স্বামী/স্ত্রীর নাম (ইংরেজি)</label>
+                                    <input type="text" id="ca-spouse-en" class="form-control" maxlength="140" placeholder="Spouse Name (English)">
+                                </div>
+                                <div class="form-group" id="ca-bd-place-group" style="display:none;">
+                                    <label class="form-label" for="ca-place-death">মৃত্যু স্থান (বাংলা)</label>
+                                    <input type="text" id="ca-place-death" class="form-control" maxlength="180" placeholder="যেমন: সদর, ময়মনসিংহ, বাংলাদেশ">
+                                </div>
+                                <div class="form-group" id="ca-bd-place-en-group" style="display:none;">
+                                    <label class="form-label" for="ca-place-death-en">Place Of Death (English)</label>
+                                    <input type="text" id="ca-place-death-en" class="form-control" maxlength="180" placeholder="e.g. Sadar, Mymensingh, Bangladesh">
+                                </div>
+                                <div class="form-group" id="ca-bd-cause-group" style="display:none;">
+                                    <label class="form-label" for="ca-cause-death">মৃত্যুর কারণ (বাংলা)</label>
+                                    <input type="text" id="ca-cause-death" class="form-control" maxlength="200" placeholder="যেমন: বার্ধক্যজনিত / কিডনি রোগ">
+                                </div>
+                                <div class="form-group" id="ca-bd-cause-en-group" style="display:none;">
+                                    <label class="form-label" for="ca-cause-death-en">Cause Of Death (English)</label>
+                                    <input type="text" id="ca-cause-death-en" class="form-control" maxlength="200" placeholder="e.g. Natural / Kidney Disease">
+                                </div>
+                                <div class="form-group full-width" id="ca-warish-deceased-group" style="display:none;">
+                                    <label class="form-label" for="ca-deceased-name">মৃত ব্যক্তির নাম</label>
+                                    <input type="text" id="ca-deceased-name" class="form-control" maxlength="140" placeholder="যেমন: মরহুম মোঃ আব্দুর রহমান">
+                                </div>
+                                <div class="form-group full-width" id="ca-warish-heirs-group" style="display:none;">
+                                    <label class="form-label" for="ca-heirs-text">ওয়ারিশগণের তালিকা (প্রতি লাইনে একজন নাম ও সম্পর্ক)</label>
+                                    <textarea id="ca-heirs-text" class="form-control" rows="4" maxlength="1500" placeholder="যেমন:&#10;মোছাঃ রাহেলা খাতুন (স্ত্রী)&#10;মোঃ রফিকুল ইসলাম (পুত্র)"></textarea>
+                                </div>
+                            </div>
+                            <div id="cert-apply-error" style="display:none; margin-top:0.85rem; padding:0.7rem 0.9rem; border-radius:8px; background:rgba(220,38,38,0.1); color:#b91c1c; font-size:0.86rem; font-weight:600;"></div>
+                        </div>
+                        <div class="cert-preview-pane">
+                            <div class="cert-preview-note">
+                                <span>লাইভ খসড়া প্রিভিউ</span>
+                                <span>অনুমোদনের পর চেয়ারম্যানের নাম ও স্বাক্ষর যুক্ত হবে</span>
+                            </div>
+                            <div id="cert-live-preview"></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer" id="cert-apply-footer">
+                    <button type="button" class="btn-secondary" onclick="closeCertModal('cert-apply-modal')">বাতিল</button>
+                    <button type="submit" class="btn-primary" id="btn-ca-submit">আবেদন জমা দিন</button>
+                </div>
+            </form>
+            <div id="cert-apply-success" style="display:none; padding:1.5rem; text-align:center;">
+                <div style="width:52px; height:52px; border-radius:50%; background:rgba(5,150,105,0.14); color:#047857; display:flex; align-items:center; justify-content:center; margin:0 auto 0.85rem; font-size:1.5rem; font-weight:700;">✓</div>
+                <h4 style="margin:0 0 0.4rem; font-size:1.15rem;">আপনার আবেদন সফলভাবে জমা হয়েছে!</h4>
+                <p style="margin:0 0 1rem; color:var(--text-secondary); font-size:0.9rem;">নিচের ট্র্যাকিং কোডটি সংরক্ষণ করুন। মোবাইল নম্বরের সাথে এটি দিয়ে আবেদন যাচাই ও অনুমোদিত সনদ ডাউনলোড করতে পারবেন।</p>
+                <div style="background:var(--bg-subtle); border:1.5px dashed var(--primary); border-radius:10px; padding:0.9rem; margin-bottom:1rem;">
+                    <div style="font-size:0.78rem; color:var(--text-secondary);">আপনার ট্র্যাকিং কোড</div>
+                    <div id="ca-tracking-code" style="font-size:1.5rem; font-weight:800; color:var(--primary); font-family:var(--font-english); letter-spacing:0.05em;">—</div>
+                </div>
+                <div style="display:flex; gap:0.6rem; justify-content:center; flex-wrap:wrap;">
+                    <button type="button" class="btn-secondary" onclick="copyTrackingCode()">কোড কপি করুন</button>
+                    <a id="ca-preview-link" href="/certificate" class="btn-secondary" style="text-decoration:none; display:inline-flex; align-items:center;">আবেদনের প্রিভিউ দেখুন</a>
+                    <button type="button" class="btn-primary" onclick="openTrackFromSuccess()">আবেদন যাচাই করুন</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Citizenship Certificate Track & Download Modal -->
+    <div class="modal" id="cert-track-modal">
+        <div class="modal-content" style="max-width: 500px;">
+            <div class="modal-header">
+                <div>
+                    <h3 class="modal-title">আবেদন যাচাই ও সনদ ডাউনলোড</h3>
+                    <p style="margin:0.2rem 0 0; font-size:0.82rem; color:var(--text-secondary);">ট্র্যাকিং কোড এবং আবেদনে ব্যবহৃত মোবাইল নম্বর দিন।</p>
+                </div>
+                <button type="button" class="modal-close" aria-label="বন্ধ করুন" onclick="closeCertModal('cert-track-modal')">&times;</button>
+            </div>
+            <form onsubmit="submitCertTrack(event)">
+                <div class="modal-body">
+                    <div class="form-group" style="margin-bottom:0.85rem;">
+                        <label class="form-label" for="ct-code">ট্র্যাকিং কোড *</label>
+                        <input type="text" id="ct-code" class="form-control" required placeholder="যেমন: CS-2026-AB12C" style="font-family:var(--font-english); text-transform:uppercase;">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="ct-mobile">মোবাইল নম্বর *</label>
+                        <input type="tel" id="ct-mobile" class="form-control" required placeholder="017XXXXXXXX">
+                    </div>
+                    <div id="cert-track-result" style="display:none; margin-top:1rem;"></div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn-secondary" onclick="closeCertModal('cert-track-modal')">বন্ধ করুন</button>
+                    <button type="submit" class="btn-primary" id="btn-ct-submit">যাচাই করুন</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        const R = window.RoyalCertRenderer;
+        let lastCreatedTracking = { code: '', mobile: '' };
+        let currentCertType = 'citizenship';
+        const templateCache = {};
+
+        function escHtml(str) {
+            return String(str ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+        function openCertModal(id) {
+            const m = document.getElementById(id);
+            if (m) m.classList.add('show');
+        }
+        function closeCertModal(id) {
+            const m = document.getElementById(id);
+            if (m) m.classList.remove('show');
+        }
+        function switchApplyTab(tab) {
+            const split = document.getElementById('cert-apply-split');
+            if (split) split.setAttribute('data-pane', tab);
+            document.querySelectorAll('.cert-mobile-tab').forEach(btn => {
+                btn.classList.toggle('active', btn.dataset.tab === tab);
+            });
+            if (tab === 'preview') updateLiveCertPreview();
+        }
+        function syncDynamicCertFields() {
+            const meta = R.getCertMeta(currentCertType);
+            const subGroup = document.getElementById('ca-subtype-group');
+            const subVal = (document.getElementById('ca-subtype')?.value || '');
+            const isBD = currentCertType === 'birth_death';
+            const isWarish = currentCertType === 'warish_character' && subVal === 'warish';
+
+            if (subGroup) subGroup.style.display = meta.subtypes.length ? '' : 'none';
+            const bdIds = [
+                'ca-bd-date-group', 'ca-bd-reg-group', 'ca-bd-sex-group', 'ca-bd-nid-group',
+                'ca-bd-name-en-group', 'ca-bd-mother-en-group', 'ca-bd-father-en-group',
+                'ca-bd-spouse-group', 'ca-bd-spouse-en-group', 'ca-bd-place-group',
+                'ca-bd-place-en-group', 'ca-bd-cause-group', 'ca-bd-cause-en-group'
+            ];
+            bdIds.forEach((id) => {
+                const el = document.getElementById(id);
+                if (el) el.style.display = isBD ? '' : 'none';
+            });
+            const eventDateEl = document.getElementById('ca-event-date');
+            if (eventDateEl) eventDateEl.required = isBD;
+            if (isBD) {
+                document.getElementById('ca-event-date-label').textContent = 'মৃত্যুর তারিখ *';
+            }
+            const nameLbl = document.querySelector('label[for="ca-name"]');
+            if (nameLbl) nameLbl.textContent = isBD ? 'মৃত ব্যক্তির পূর্ণ নাম (বাংলায়) *' : 'আবেদনকারীর পূর্ণ নাম (বাংলায়) *';
+            const nidGroup = document.getElementById('ca-nid')?.closest('.form-group');
+            if (nidGroup) nidGroup.style.display = isBD ? 'none' : '';
+            document.getElementById('ca-warish-deceased-group').style.display = isWarish ? '' : 'none';
+            document.getElementById('ca-warish-heirs-group').style.display = isWarish ? '' : 'none';
+        }
+        function onSubtypeChange() {
+            syncDynamicCertFields();
+            updateLiveCertPreview();
+        }
+        function getCurrentFormValues() {
+            const subVal = document.getElementById('ca-subtype')?.value || '';
+            const isBD = currentCertType === 'birth_death';
+            const deathNid = (document.getElementById('ca-death-nid')?.value || '').trim();
+            const genericNid = (document.getElementById('ca-nid')?.value || '').trim();
+            return {
+                certType: currentCertType,
+                certSubtype: R.normalizeCertSubtype(currentCertType, subVal),
+                applicantName: (document.getElementById('ca-name')?.value || '').trim(),
+                fatherOrHusband: (document.getElementById('ca-father')?.value || '').trim(),
+                motherName: (document.getElementById('ca-mother')?.value || '').trim(),
+                village: (document.getElementById('ca-village')?.value || '').trim(),
+                holdingNo: (document.getElementById('ca-holding')?.value || '').trim(),
+                ward: document.getElementById('ca-ward')?.value || '',
+                postOffice: (document.getElementById('ca-post')?.value || '').trim(),
+                dob: (document.getElementById('ca-dob')?.value || '').trim(),
+                nidOrBirthReg: isBD ? deathNid : genericNid,
+                extraFields: {
+                    eventDate: (document.getElementById('ca-event-date')?.value || '').trim(),
+                    regNo: (document.getElementById('ca-reg-no')?.value || '').trim(),
+                    nidNo: deathNid,
+                    sex: (document.getElementById('ca-sex')?.value || '').trim(),
+                    nameEn: (document.getElementById('ca-name-en')?.value || '').trim(),
+                    motherNameEn: (document.getElementById('ca-mother-en')?.value || '').trim(),
+                    fatherNameEn: (document.getElementById('ca-father-en')?.value || '').trim(),
+                    spouseName: (document.getElementById('ca-spouse')?.value || '').trim(),
+                    spouseNameEn: (document.getElementById('ca-spouse-en')?.value || '').trim(),
+                    placeOfDeath: (document.getElementById('ca-place-death')?.value || '').trim(),
+                    placeOfDeathEn: (document.getElementById('ca-place-death-en')?.value || '').trim(),
+                    causeOfDeath: (document.getElementById('ca-cause-death')?.value || '').trim(),
+                    causeOfDeathEn: (document.getElementById('ca-cause-death-en')?.value || '').trim(),
+                    deceasedName: (document.getElementById('ca-deceased-name')?.value || '').trim(),
+                    heirsText: (document.getElementById('ca-heirs-text')?.value || '').trim()
+                }
+            };
+        }
+        function updateLiveCertPreview() {
+            const box = document.getElementById('cert-live-preview');
+            if (!box || !R) return;
+            const tpl = templateCache[currentCertType] || R.getDefaultTemplate(currentCertType);
+            const vals = getCurrentFormValues();
+            box.innerHTML = R.renderCertificateHtml({
+                application: vals,
+                certType: currentCertType,
+                certSubtype: vals.certSubtype,
+                template: tpl,
+                showChairman: false,
+                compact: true,
+                showPendingNote: true,
+                showLiveDate: true
+            });
+        }
+        async function loadPublicCertTemplate(certType) {
+            const key = R.normalizeCertType(certType);
+            if (templateCache[key]) return;
+            try {
+                const res = await fetch(`/api/certificate-template?type=${encodeURIComponent(key)}`, { cache: 'no-store' });
+                if (res.ok) {
+                    const data = await res.json();
+                    if (data && data.templates && typeof data.templates === 'object') {
+                        Object.keys(data.templates).forEach((k) => { templateCache[k] = data.templates[k]; });
+                    } else if (data && data.template) {
+                        templateCache[key] = data.template;
+                    }
+                    if (key === currentCertType) updateLiveCertPreview();
+                }
+            } catch (e) {}
+        }
+        function openCertApplyModal(certType = 'citizenship') {
+            currentCertType = R.normalizeCertType(certType);
+            const meta = R.getCertMeta(currentCertType);
+            const form = document.getElementById('cert-apply-form');
+            const ok = document.getElementById('cert-apply-success');
+            const err = document.getElementById('cert-apply-error');
+            const titleEl = document.getElementById('cert-apply-modal-title');
+            if (titleEl) titleEl.textContent = meta.applyTitle;
+            if (form) { form.reset(); form.style.display = 'flex'; }
+            const subSelect = document.getElementById('ca-subtype');
+            if (subSelect) {
+                subSelect.innerHTML = meta.subtypes.map(st => `<option value="${st.value}">${escHtml(st.label)}</option>`).join('');
+            }
+            if (ok) ok.style.display = 'none';
+            if (err) { err.style.display = 'none'; err.textContent = ''; }
+            syncDynamicCertFields();
+            switchApplyTab('form');
+            updateLiveCertPreview();
+            loadPublicCertTemplate(currentCertType);
+            openCertModal('cert-apply-modal');
+        }
+        function openCertTrackModal(code = '', mobile = '') {
+            const resBox = document.getElementById('cert-track-result');
+            if (resBox) { resBox.style.display = 'none'; resBox.innerHTML = ''; }
+            if (code) document.getElementById('ct-code').value = code;
+            if (mobile) document.getElementById('ct-mobile').value = mobile;
+            openCertModal('cert-track-modal');
+        }
+        function openTrackFromSuccess() {
+            closeCertModal('cert-apply-modal');
+            openCertTrackModal(lastCreatedTracking.code, lastCreatedTracking.mobile);
+        }
+        function copyTrackingCode() {
+            if (!lastCreatedTracking.code) return;
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(lastCreatedTracking.code).catch(() => {});
+            }
+        }
+        async function submitCertApplication(ev) {
+            ev.preventDefault();
+            const btn = document.getElementById('btn-ca-submit');
+            const err = document.getElementById('cert-apply-error');
+            err.style.display = 'none';
+            btn.disabled = true;
+            btn.textContent = 'জমা হচ্ছে...';
+            try {
+                const vals = getCurrentFormValues();
+                const payload = {
+                    ...vals,
+                    mobile: document.getElementById('ca-mobile').value.trim()
+                };
+                const res = await fetch('/api/applications/apply', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok) throw new Error(data.error || 'আবেদন জমা দেওয়া যায়নি।');
+                lastCreatedTracking = { code: data.trackingCode || '', mobile: payload.mobile };
+                document.getElementById('ca-tracking-code').textContent = data.trackingCode || '—';
+                const prevLink = document.getElementById('ca-preview-link');
+                if (prevLink) {
+                    prevLink.href = `/certificate?code=${encodeURIComponent(data.trackingCode || '')}&mobile=${encodeURIComponent(payload.mobile)}`;
+                }
+                document.getElementById('cert-apply-form').style.display = 'none';
+                document.getElementById('cert-apply-success').style.display = 'block';
+            } catch (e) {
+                err.textContent = e.message || 'সংযোগ সমস্যা হয়েছে। আবার চেষ্টা করুন।';
+                err.style.display = 'block';
+            } finally {
+                btn.disabled = false;
+                btn.textContent = 'আবেদন জমা দিন';
+            }
+        }
+        async function submitCertTrack(ev) {
+            ev.preventDefault();
+            const btn = document.getElementById('btn-ct-submit');
+            const box = document.getElementById('cert-track-result');
+            const code = document.getElementById('ct-code').value.trim().toUpperCase();
+            const mobile = document.getElementById('ct-mobile').value.trim();
+            btn.disabled = true;
+            box.style.display = 'none';
+            try {
+                const res = await fetch(`/api/applications/track?code=${encodeURIComponent(code)}&mobile=${encodeURIComponent(mobile)}`, { cache: 'no-store' });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok || !data.application) {
+                    box.innerHTML = `<div style="padding:0.85rem; border-radius:10px; background:rgba(220,38,38,0.1); color:#b91c1c; font-size:0.88rem; font-weight:600;">${escHtml(data.error || 'কোনো আবেদন পাওয়া যায়নি।')}</div>`;
+                    box.style.display = 'block';
+                    return;
+                }
+                const a = data.application;
+                const certMeta = R.getCertMeta(a.certType);
+                const subLbl = R.getSubtypeLabel(a.certType, a.certSubtype);
+                const certUrl = `/certificate?code=${encodeURIComponent(a.trackingCode)}&mobile=${encodeURIComponent(mobile)}`;
+                if (a.status === 'approved') {
+                    box.innerHTML = `
+                        <div style="padding:1rem; border-radius:10px; background:rgba(5,150,105,0.1); border:1px solid rgba(5,150,105,0.28);">
+                            <div style="font-weight:700; color:#047857; margin-bottom:0.25rem;">✓ আপনার ${escHtml(subLbl || certMeta.label)} অনুমোদিত হয়েছে</div>
+                            <div style="font-size:0.86rem; color:var(--text-primary); margin-bottom:0.75rem;">
+                                আবেদনকারী: <strong>${escHtml(a.applicantName)}</strong>${a.serialNo ? ` • ক্রমিক: <strong>${escHtml(a.serialNo)}</strong>` : ''}
+                            </div>
+                            <a href="${certUrl}" class="btn-primary" style="text-decoration:none; display:inline-flex;">সনদ দেখুন ও প্রিন্ট / PDF ডাউনলোড করুন</a>
+                        </div>
+                    `;
+                } else if (a.status === 'rejected') {
+                    box.innerHTML = `
+                        <div style="padding:1rem; border-radius:10px; background:rgba(220,38,38,0.1); border:1px solid rgba(220,38,38,0.28);">
+                            <div style="font-weight:700; color:#b91c1c; margin-bottom:0.25rem;">আবেদনটি বাতিল হয়েছে</div>
+                            <div style="font-size:0.86rem; color:var(--text-primary);">${escHtml(a.rejectReason || 'বিস্তারিত জানতে ইউনিয়ন পরিষদ কার্যালয়ে যোগাযোগ করুন।')}</div>
+                        </div>
+                    `;
+                } else {
+                    box.innerHTML = `
+                        <div style="padding:1rem; border-radius:10px; background:rgba(217,119,6,0.12); border:1px solid rgba(217,119,6,0.3);">
+                            <div style="font-weight:700; color:#b45309; margin-bottom:0.25rem;">⏳ আপনার ${escHtml(subLbl || certMeta.label)} অনুমোদনের অপেক্ষায় রয়েছে</div>
+                            <div style="font-size:0.86rem; color:var(--text-primary); margin-bottom:0.7rem;">আবেদনকারী: <strong>${escHtml(a.applicantName)}</strong>। অনুমোদন সম্পন্ন হলে চেয়ারম্যানের নাম ও স্বাক্ষরসহ সনদ ডাউনলোড করতে পারবেন।</div>
+                            <a href="${certUrl}" class="btn-secondary" style="text-decoration:none; display:inline-flex;">খসড়া প্রিভিউ দেখুন →</a>
+                        </div>
+                    `;
+                }
+                box.style.display = 'block';
+            } catch (e) {
+                box.innerHTML = '<div style="padding:0.85rem; border-radius:10px; background:rgba(220,38,38,0.1); color:#b91c1c; font-size:0.88rem; font-weight:600;">সংযোগ সমস্যা হয়েছে। আবার চেষ্টা করুন।</div>';
+                box.style.display = 'block';
+            } finally {
+                btn.disabled = false;
+            }
+        }
+        document.addEventListener('DOMContentLoaded', () => {
+            document.querySelectorAll('.modal').forEach(m => {
+                m.addEventListener('click', (e) => { if (e.target === m) m.classList.remove('show'); });
+            });
+            ['ca-name', 'ca-father', 'ca-mother', 'ca-village', 'ca-holding', 'ca-ward', 'ca-post', 'ca-dob', 'ca-nid', 'ca-event-date', 'ca-reg-no', 'ca-death-nid', 'ca-sex', 'ca-name-en', 'ca-mother-en', 'ca-father-en', 'ca-spouse', 'ca-spouse-en', 'ca-place-death', 'ca-place-death-en', 'ca-cause-death', 'ca-cause-death-en', 'ca-deceased-name', 'ca-heirs-text'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) {
+                    el.addEventListener('input', updateLiveCertPreview);
+                    el.addEventListener('change', updateLiveCertPreview);
+                }
+            });
+            const p = new URLSearchParams(window.location.search);
+            const applyParam = p.get('apply');
+            if (applyParam === 'citizenship' || applyParam === 'birth_death' || applyParam === 'warish_character') openCertApplyModal(applyParam);
+            else if (p.get('track') === '1') openCertTrackModal();
+        });
+    </script>
 
 </body>
 </html>
