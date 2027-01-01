@@ -1942,6 +1942,57 @@ export default {
 
         // Site Settings (Public cached GET, Admin-only POST)
         if (normalizedPath === '/api/site-settings') {
+            const DEFAULT_HONOR_ROLL_W = {
+                enabled: true,
+                unionTitle: '১নং অষ্টধার ইউনিয়ন পরিষদ',
+                title: 'নির্বাচিত সম্মানিত পঞ্চায়েত, প্রেসিডেন্ট ও চেয়ারম্যানগণের নামের তালিকা',
+                location: 'উপজেলা: সদর, জেলা: ময়মনসিংহ',
+                footer: 'জনসেবা ঐতিহ্য, উন্নয়নে অগ্রযাত্রা — ১নং অষ্টধার ইউনিয়ন পরিষদ, ময়মনসিংহ',
+                rows: [
+                    { sl: '০১', name: 'মরহুম ছমির উদ্দিন সরকার', designation: 'পঞ্চায়েত', tenure: '—', current: false },
+                    { sl: '০২', name: 'স্বর্গীয় হৃদয় তরফদার', designation: 'পঞ্চায়েত', tenure: '—', current: false },
+                    { sl: '০৩', name: 'মরহুম মুন্সি আক্তার আলী', designation: 'প্রেসিডেন্ট ৪ বারের নির্বাচিত', tenure: '—', current: false },
+                    { sl: '০৪', name: 'মরহুম আইন উদ্দিন মাস্টার', designation: 'প্রেসিডেন্ট ও চেয়ারম্যান ২ বারের নির্বাচিত', tenure: '—', current: false },
+                    { sl: '০৫', name: 'মরহুম নূর আহাম্মদ সরকার', designation: 'চেয়ারম্যান', tenure: '—', current: false },
+                    { sl: '০৬', name: 'মরহুম আব্বাস আলী', designation: 'চেয়ারম্যান', tenure: '—', current: false },
+                    { sl: '০৭', name: 'মরহুম শামছুল হক মন্টু', designation: '৩ বারের নির্বাচিত চেয়ারম্যান', tenure: '—', current: false },
+                    { sl: '০৮', name: 'মরহুম ওয়াজেদ আলী', designation: 'চেয়ারম্যান', tenure: '—', current: false },
+                    { sl: '০৯', name: 'মোঃ আঃ কাদের', designation: 'চেয়ারম্যান', tenure: '২০০৩-২০১১', current: false },
+                    { sl: '১০', name: 'মোঃ শফিকুল হক বাবলু', designation: 'চেয়ারম্যান', tenure: '২০১১-২০১৬', current: false },
+                    { sl: '১১', name: 'মোঃ তারেক হাসান মুক্তা', designation: 'চেয়ারম্যান', tenure: '২০১৬-২০২১', current: false },
+                    { sl: '১২', name: 'এমদাদুল হক আরমান', designation: 'চেয়ারম্যান', tenure: '২০২১ থেকে চলমান', current: true }
+                ]
+            };
+            const toBnSlW = (num) => {
+                const m = { '0': '০', '1': '১', '2': '২', '3': '৩', '4': '৪', '5': '৫', '6': '৬', '7': '৭', '8': '৮', '9': '৯' };
+                return String(num).replace(/[0-9]/g, (d) => m[d] || d);
+            };
+            const sanitizeHonorRollW = (input) => {
+                const src = input && typeof input === 'object' ? input : {};
+                const cs = (v, def, max) => (v !== undefined && v !== null ? String(v).trim().slice(0, max) || def : def);
+                let rows = DEFAULT_HONOR_ROLL_W.rows.map((r) => ({ ...r }));
+                if (Array.isArray(src.rows)) {
+                    rows = src.rows.slice(0, 60).map((r, idx) => {
+                        const row = r && typeof r === 'object' ? r : {};
+                        const fallbackSl = toBnSlW(String(idx + 1).padStart(2, '0'));
+                        return {
+                            sl: String(row.sl ?? fallbackSl).trim().slice(0, 12) || fallbackSl,
+                            name: String(row.name || '').trim().slice(0, 140),
+                            designation: String(row.designation || '').trim().slice(0, 160),
+                            tenure: String(row.tenure || '').trim().slice(0, 80) || '—',
+                            current: Boolean(row.current)
+                        };
+                    }).filter((r) => r.name.length > 0);
+                }
+                return {
+                    enabled: src.enabled !== false,
+                    unionTitle: cs(src.unionTitle, DEFAULT_HONOR_ROLL_W.unionTitle, 140),
+                    title: cs(src.title, DEFAULT_HONOR_ROLL_W.title, 220),
+                    location: cs(src.location, DEFAULT_HONOR_ROLL_W.location, 160),
+                    footer: cs(src.footer, DEFAULT_HONOR_ROLL_W.footer, 220),
+                    rows
+                };
+            };
             const ensureSiteSettingsTable = async (sql) => {
                 await sql`
                     CREATE TABLE IF NOT EXISTS site_settings (
@@ -1969,7 +2020,8 @@ export default {
                         ? rows[0].setting_value
                         : {};
                     const resp = jsonResponse(request, {
-                        leadershipSectionEnabled: val.leadershipSectionEnabled !== false
+                        leadershipSectionEnabled: val.leadershipSectionEnabled !== false,
+                        honorRoll: sanitizeHonorRollW(val.honorRoll)
                     }, 200, {
                         'Cache-Control': 'public, max-age=30, s-maxage=120'
                     });
@@ -1985,12 +2037,29 @@ export default {
                 if (!isSameOriginRequest(request)) return jsonResponse(request, { error: 'অবৈধ রিকোয়েস্ট উৎস (Invalid Origin)' }, 403);
                 try {
                     const payload = await request.json();
-                    if (!payload || typeof payload.leadershipSectionEnabled !== 'boolean') {
-                        return jsonResponse(request, { error: 'সঠিক অন/অফ মান প্রদান করুন।' }, 400);
+                    const hasLeadership = payload && typeof payload.leadershipSectionEnabled === 'boolean';
+                    const hasHonorRoll = payload && payload.honorRoll && typeof payload.honorRoll === 'object';
+                    if (!hasLeadership && !hasHonorRoll) {
+                        return jsonResponse(request, { error: 'সঠিক সেটিংস তথ্য প্রদান করুন।' }, 400);
                     }
-                    const next = { leadershipSectionEnabled: payload.leadershipSectionEnabled };
                     const sql = getSql(env);
                     await ensureSiteSettingsTable(sql);
+                    const existingRows = await sql`
+                        SELECT setting_value FROM site_settings
+                        WHERE setting_key = 'portal'
+                        LIMIT 1
+                    `;
+                    const cur = existingRows[0] && existingRows[0].setting_value && typeof existingRows[0].setting_value === 'object'
+                        ? existingRows[0].setting_value
+                        : {};
+                    const next = {
+                        leadershipSectionEnabled: hasLeadership
+                            ? payload.leadershipSectionEnabled
+                            : (cur.leadershipSectionEnabled !== false),
+                        honorRoll: hasHonorRoll
+                            ? sanitizeHonorRollW(payload.honorRoll)
+                            : sanitizeHonorRollW(cur.honorRoll)
+                    };
                     await sql`
                         INSERT INTO site_settings (setting_key, setting_value, updated_at)
                         VALUES ('portal', ${JSON.stringify(next)}::jsonb, NOW())

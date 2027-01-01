@@ -1162,22 +1162,67 @@
 
         @media (max-width: 768px) {
             .honor-roll-section {
-                width: 92%;
-                margin-bottom: 2.75rem;
+                width: 94%;
+                margin-bottom: 2.5rem;
             }
             .honor-roll-header {
-                padding: 1.35rem 1rem 1.1rem;
+                padding: 1.2rem 0.9rem 1rem;
             }
             .honor-roll-header h2 {
-                font-size: 1.15rem;
+                font-size: 1.08rem;
+                line-height: 1.4;
+            }
+            .honor-roll-loc {
+                font-size: 0.82rem;
+            }
+            .honor-roll-table-wrap {
+                overflow-x: hidden;
             }
             .honor-roll-table {
-                font-size: 0.86rem;
-                min-width: 480px;
+                font-size: 0.8rem;
+                min-width: 0;
+                width: 100%;
+                table-layout: fixed;
             }
             .honor-roll-table thead th,
             .honor-roll-table tbody td {
-                padding: 0.68rem 0.7rem;
+                padding: 0.6rem 0.48rem;
+                line-height: 1.38;
+                word-wrap: break-word;
+                overflow-wrap: break-word;
+                white-space: normal;
+            }
+            /* Hide ক্রমিক নং column on mobile so Name, Designation & Tenure fit cleanly */
+            .honor-roll-table thead th:first-child,
+            .honor-roll-table tbody td:first-child {
+                display: none;
+            }
+            .honor-roll-table thead th:nth-child(2),
+            .honor-roll-table tbody td:nth-child(2) {
+                width: 41%;
+                text-align: left;
+                padding-left: 0.65rem;
+            }
+            .honor-roll-table thead th:nth-child(3),
+            .honor-roll-table tbody td:nth-child(3) {
+                width: 32%;
+                text-align: left;
+            }
+            .honor-roll-table thead th:last-child,
+            .honor-roll-table tbody td:last-child {
+                width: 27%;
+                text-align: center;
+                padding-right: 0.55rem;
+                white-space: normal;
+            }
+            .honor-roll-tenure {
+                white-space: normal;
+                font-size: 0.76rem;
+            }
+            .honor-roll-footer {
+                font-size: 0.78rem;
+                padding: 0.75rem 0.85rem;
+                line-height: 1.45;
             }
         }
     </style>
@@ -1414,9 +1459,9 @@
         <div class="honor-roll-card">
             <div class="honor-roll-header">
                 <img src="/logo.png" alt="১নং অষ্টধার ইউনিয়ন পরিষদ" class="honor-roll-emblem">
-                <div class="honor-roll-union">১নং অষ্টধার ইউনিয়ন পরিষদ</div>
+                <div class="honor-roll-union" id="honor-roll-union">১নং অষ্টধার ইউনিয়ন পরিষদ</div>
                 <h2 id="honor-roll-title">নির্বাচিত সম্মানিত পঞ্চায়েত, প্রেসিডেন্ট ও চেয়ারম্যানগণের নামের তালিকা</h2>
-                <p class="honor-roll-loc">উপজেলা: সদর, জেলা: ময়মনসিংহ</p>
+                <p class="honor-roll-loc" id="honor-roll-loc">উপজেলা: সদর, জেলা: ময়মনসিংহ</p>
             </div>
             <div class="honor-roll-table-wrap">
                 <table class="honor-roll-table">
@@ -1428,7 +1473,7 @@
                             <th>কার্যকাল</th>
                         </tr>
                     </thead>
-                    <tbody>
+                    <tbody id="honor-roll-tbody">
                         <tr>
                             <td class="honor-roll-sl">০১</td>
                             <td>মরহুম ছমির উদ্দিন সরকার</td>
@@ -1504,7 +1549,7 @@
                     </tbody>
                 </table>
             </div>
-            <div class="honor-roll-footer">জনসেবা ঐতিহ্য, উন্নয়নে অগ্রযাত্রা — ১নং অষ্টধার ইউনিয়ন পরিষদ, ময়মনসিংহ</div>
+            <div class="honor-roll-footer" id="honor-roll-footer">জনসেবা ঐতিহ্য, উন্নয়নে অগ্রযাত্রা — ১নং অষ্টধার ইউনিয়ন পরিষদ, ময়মনসিংহ</div>
         </div>
     </section>
 
@@ -1668,6 +1713,35 @@
             if (legacyThemeBtn) legacyThemeBtn.addEventListener("click", toggleTheme);
         });
 
+        function applyHonorRollSettings(hr) {
+            const section = document.getElementById("former-chairmen");
+            if (!hr || typeof hr !== "object") return;
+            if (hr.enabled === false) {
+                if (section) section.style.display = "none";
+                return;
+            }
+            if (section) section.style.display = "";
+            const unionEl = document.getElementById("honor-roll-union");
+            const titleEl = document.getElementById("honor-roll-title");
+            const locEl = document.getElementById("honor-roll-loc");
+            const footEl = document.getElementById("honor-roll-footer");
+            const tbodyEl = document.getElementById("honor-roll-tbody");
+            if (unionEl && hr.unionTitle) unionEl.textContent = hr.unionTitle;
+            if (titleEl && hr.title) titleEl.textContent = hr.title;
+            if (locEl && hr.location) locEl.textContent = hr.location;
+            if (footEl && hr.footer) footEl.textContent = hr.footer;
+            if (tbodyEl && Array.isArray(hr.rows) && hr.rows.length > 0) {
+                tbodyEl.innerHTML = hr.rows.map((r) => `
+                    <tr${r.current ? ' class="is-current-row"' : ''}>
+                        <td class="honor-roll-sl">${escHtml(r.sl || "")}</td>
+                        <td>${escHtml(r.name || "")}</td>
+                        <td>${escHtml(r.designation || "")}</td>
+                        <td class="honor-roll-tenure">${escHtml(r.tenure || "—")}</td>
+                    </tr>
+                `).join("");
+            }
+        }
+
         async function syncSiteSettingsAndLeadership() {
             const chairmanSection = document.getElementById("chairman");
             let enabled = true;
@@ -1677,6 +1751,9 @@
                     const data = await res.json();
                     enabled = !(data && data.leadershipSectionEnabled === false);
                     try { sessionStorage.setItem("union_leadership_enabled", String(enabled)); } catch (e) {}
+                    if (data && data.honorRoll) {
+                        applyHonorRollSettings(data.honorRoll);
+                    }
                 }
             } catch (e) {
                 // default to enabled on transient error

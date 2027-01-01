@@ -1524,7 +1524,11 @@ const server = http.createServer((req, res) => {
             return;
         }
         readSiteSettingsFile((err, settings) => {
-            sendJson(res, 200, settings || { leadershipSectionEnabled: true }, { 'Cache-Control': 'public, max-age=30, stale-while-revalidate=60' });
+            const val = settings && typeof settings === 'object' ? settings : {};
+            sendJson(res, 200, {
+                leadershipSectionEnabled: val.leadershipSectionEnabled !== false,
+                honorRoll: db.sanitizeHonorRoll(val.honorRoll)
+            }, { 'Cache-Control': 'public, max-age=30, stale-while-revalidate=60' });
         });
         return;
     }
@@ -1540,23 +1544,38 @@ const server = http.createServer((req, res) => {
         }
         (async () => {
             try {
-                const payload = await readJsonBody(req, 64 * 1024);
-                if (!payload || typeof payload.leadershipSectionEnabled !== 'boolean') {
-                    sendJson(res, 400, { error: 'সঠিক অন/অফ মান প্রদান করুন।' });
+                const payload = await readJsonBody(req, 128 * 1024);
+                const hasLeadership = payload && typeof payload.leadershipSectionEnabled === 'boolean';
+                const hasHonorRoll = payload && payload.honorRoll && typeof payload.honorRoll === 'object';
+                if (!hasLeadership && !hasHonorRoll) {
+                    sendJson(res, 400, { error: 'সঠিক সেটিংস তথ্য প্রদান করুন।' });
                     return;
                 }
-                const next = { leadershipSectionEnabled: payload.leadershipSectionEnabled };
+                const patch = {};
+                if (hasLeadership) patch.leadershipSectionEnabled = payload.leadershipSectionEnabled;
+                if (hasHonorRoll) patch.honorRoll = db.sanitizeHonorRoll(payload.honorRoll);
                 if (db.isDatabaseEnabled()) {
-                    const updated = await db.updateSiteSettings(next);
+                    const updated = await db.updateSiteSettings(patch);
                     sendJson(res, 200, { success: true, settings: updated });
                     return;
                 }
-                writeSiteSettingsFile(next, (wErr) => {
-                    if (wErr) {
-                        sendJson(res, 500, { error: 'সেটিংস সংরক্ষণ করা যায়নি।' });
-                        return;
-                    }
-                    sendJson(res, 200, { success: true, settings: next });
+                readSiteSettingsFile((rErr, existing) => {
+                    const cur = existing && typeof existing === 'object' ? existing : {};
+                    const next = {
+                        leadershipSectionEnabled: hasLeadership
+                            ? patch.leadershipSectionEnabled
+                            : (cur.leadershipSectionEnabled !== false),
+                        honorRoll: hasHonorRoll
+                            ? patch.honorRoll
+                            : db.sanitizeHonorRoll(cur.honorRoll)
+                    };
+                    writeSiteSettingsFile(next, (wErr) => {
+                        if (wErr) {
+                            sendJson(res, 500, { error: 'সেটিংস সংরক্ষণ করা যায়নি।' });
+                            return;
+                        }
+                        sendJson(res, 200, { success: true, settings: next });
+                    });
                 });
             } catch (err) {
                 if (err && err.message === 'Payload too large') {

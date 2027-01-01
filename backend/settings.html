@@ -388,6 +388,121 @@
                 justify-content: center;
             }
         }
+        /* Honor Roll Editor */
+        .hr-editor-card {
+            margin-top: 1.5rem;
+        }
+        .hr-editor-header {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.75rem;
+            margin-bottom: 1rem;
+        }
+        .hr-editor-header h3 {
+            margin: 0;
+            font-size: 1.12rem;
+            font-weight: 700;
+            color: var(--text-primary);
+        }
+        .hr-editor-header p {
+            margin: 0.2rem 0 0;
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+        }
+        .hr-meta-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 0.85rem;
+            margin-bottom: 1.15rem;
+        }
+        .hr-rows-wrap {
+            display: flex;
+            flex-direction: column;
+            gap: 0.65rem;
+        }
+        .hr-row-item {
+            display: grid;
+            grid-template-columns: 74px minmax(0, 1.3fr) minmax(0, 1.1fr) minmax(0, 0.95fr) auto auto;
+            gap: 0.55rem;
+            align-items: center;
+            padding: 0.65rem;
+            border: 1px solid var(--card-border);
+            border-radius: var(--radius-md);
+            background-color: var(--bg-subtle);
+        }
+        .hr-row-item.is-current-edit {
+            border-color: var(--primary);
+            background-color: rgba(15, 118, 110, 0.08);
+        }
+        .hr-current-chk {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.35rem;
+            font-size: 0.8rem;
+            font-weight: 600;
+            color: var(--text-secondary);
+            white-space: nowrap;
+            cursor: pointer;
+            user-select: none;
+        }
+        .hr-current-chk input {
+            accent-color: var(--primary);
+            width: 15px;
+            height: 15px;
+            cursor: pointer;
+        }
+        .hr-row-btns {
+            display: inline-flex;
+            gap: 0.3rem;
+            align-items: center;
+        }
+        .hr-icon-btn {
+            border: 1px solid var(--card-border);
+            background: var(--card-bg);
+            color: var(--text-secondary);
+            border-radius: 7px;
+            padding: 0.34rem 0.52rem;
+            font-size: 0.8rem;
+            font-weight: 700;
+            cursor: pointer;
+            line-height: 1;
+        }
+        .hr-icon-btn:hover:not(:disabled) {
+            border-color: var(--primary);
+            color: var(--primary);
+        }
+        .hr-icon-btn:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+        }
+        .hr-icon-btn.hr-del-btn:hover {
+            border-color: #dc2626;
+            color: #dc2626;
+        }
+        .hr-editor-footer {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.75rem;
+            margin-top: 1.15rem;
+            padding-top: 1rem;
+            border-top: 1px solid var(--card-border);
+        }
+        @media (max-width: 960px) {
+            .hr-meta-grid {
+                grid-template-columns: 1fr;
+            }
+            .hr-row-item {
+                grid-template-columns: 1fr 1fr;
+            }
+            .hr-row-item .hr-sl-input { grid-column: span 1; }
+            .hr-row-item .hr-name-input { grid-column: span 2; }
+            .hr-row-item .hr-desig-input { grid-column: span 1; }
+            .hr-row-item .hr-tenure-input { grid-column: span 1; }
+        }
     </style>
 </head>
 <body>
@@ -631,6 +746,53 @@
                     </div>
                 </section>
             </div>
+
+            <!-- Honor Roll (Panchayat, President & Chairmen List) Editor -->
+            <section class="card hr-editor-card" aria-labelledby="hr-editor-title">
+                <div class="hr-editor-header">
+                    <div>
+                        <h3 id="hr-editor-title">নির্বাচিত সম্মানিত পঞ্চায়েত, প্রেসিডেন্ট ও চেয়ারম্যানগণের তালিকা</h3>
+                        <p>হোমপেজের চেয়ারম্যান তালিকাটির শিরোনাম, নাম, পদবি, কার্যকাল এবং চলমান রো এখান থেকে সম্পাদনা করুন।</p>
+                    </div>
+                    <label class="hr-current-chk" style="font-size:0.88rem;">
+                        <input type="checkbox" id="hr-enabled" checked>
+                        <span>হোমপেজে প্রদর্শন চালু রাখুন</span>
+                    </label>
+                </div>
+
+                <div class="hr-meta-grid">
+                    <div class="form-group">
+                        <label class="form-label" for="hr-union-title">উপরের ইউনিয়ন নাম</label>
+                        <input type="text" id="hr-union-title" class="form-control" maxlength="140" placeholder="১নং অষ্টধার ইউনিয়ন পরিষদ">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="hr-location">উপজেলা ও জেলা লাইন</label>
+                        <input type="text" id="hr-location" class="form-control" maxlength="160" placeholder="উপজেলা: সদর, জেলা: ময়মনসিংহ">
+                    </div>
+                    <div class="form-group" style="grid-column: 1 / -1;">
+                        <label class="form-label" for="hr-title">মূল শিরোনাম</label>
+                        <input type="text" id="hr-title" class="form-control" maxlength="220" placeholder="নির্বাচিত সম্মানিত পঞ্চায়েত, প্রেসিডেন্ট ও চেয়ারম্যানগণের নামের তালিকা">
+                    </div>
+                    <div class="form-group" style="grid-column: 1 / -1;">
+                        <label class="form-label" for="hr-footer">নিচের ফুটার লেখা</label>
+                        <input type="text" id="hr-footer" class="form-control" maxlength="220" placeholder="জনসেবা ঐতিহ্য, উন্নয়নে অগ্রযাত্রা — ১নং অষ্টধার ইউনিয়ন পরিষদ, ময়মনসিংহ">
+                    </div>
+                </div>
+
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem; margin-bottom:0.65rem;">
+                    <span style="font-size:0.86rem; font-weight:700; color:var(--text-secondary);">তালিকার সারি (<span id="hr-count-bn">০</span>) — মোবাইলে ক্রমিক নং লুকিয়ে নাম, পদবি ও কার্যকাল সুন্দরভাবে দেখাবে</span>
+                    <button type="button" class="btn-secondary btn-small" onclick="addHonorRollRow()">+ নতুন সারি যোগ করুন</button>
+                </div>
+
+                <div class="hr-rows-wrap" id="hr-rows-container">
+                    <div style="text-align:center; padding:1.2rem; color:var(--text-muted);">লোড হচ্ছে...</div>
+                </div>
+
+                <div class="hr-editor-footer">
+                    <button type="button" class="btn-secondary btn-small" onclick="resetHonorRollDefaults()">ডিফল্ট তালিকা লোড করুন</button>
+                    <button type="button" class="btn-primary" id="btn-save-honor-roll" onclick="saveHonorRollSettings()">তালিকা সংরক্ষণ করুন</button>
+                </div>
+            </section>
         </main>
     </div>
 
@@ -958,15 +1120,175 @@
             if (offLabel) offLabel.classList.toggle('is-selected-off', !enabled);
         }
 
+        const DEFAULT_HONOR_ROLL_UI = {
+            enabled: true,
+            unionTitle: '১নং অষ্টধার ইউনিয়ন পরিষদ',
+            title: 'নির্বাচিত সম্মানিত পঞ্চায়েত, প্রেসিডেন্ট ও চেয়ারম্যানগণের নামের তালিকা',
+            location: 'উপজেলা: সদর, জেলা: ময়মনসিংহ',
+            footer: 'জনসেবা ঐতিহ্য, উন্নয়নে অগ্রযাত্রা — ১নং অষ্টধার ইউনিয়ন পরিষদ, ময়মনসিংহ',
+            rows: [
+                { sl: '০১', name: 'মরহুম ছমির উদ্দিন সরকার', designation: 'পঞ্চায়েত', tenure: '—', current: false },
+                { sl: '০২', name: 'স্বর্গীয় হৃদয় তরফদার', designation: 'পঞ্চায়েত', tenure: '—', current: false },
+                { sl: '০৩', name: 'মরহুম মুন্সি আক্তার আলী', designation: 'প্রেসিডেন্ট ৪ বারের নির্বাচিত', tenure: '—', current: false },
+                { sl: '০৪', name: 'মরহুম আইন উদ্দিন মাস্টার', designation: 'প্রেসিডেন্ট ও চেয়ারম্যান ২ বারের নির্বাচিত', tenure: '—', current: false },
+                { sl: '০৫', name: 'মরহুম নূর আহাম্মদ সরকার', designation: 'চেয়ারম্যান', tenure: '—', current: false },
+                { sl: '০৬', name: 'মরহুম আব্বাস আলী', designation: 'চেয়ারম্যান', tenure: '—', current: false },
+                { sl: '০৭', name: 'মরহুম শামছুল হক মন্টু', designation: '৩ বারের নির্বাচিত চেয়ারম্যান', tenure: '—', current: false },
+                { sl: '০৮', name: 'মরহুম ওয়াজেদ আলী', designation: 'চেয়ারম্যান', tenure: '—', current: false },
+                { sl: '০৯', name: 'মোঃ আঃ কাদের', designation: 'চেয়ারম্যান', tenure: '২০০৩-২০১১', current: false },
+                { sl: '১০', name: 'মোঃ শফিকুল হক বাবলু', designation: 'চেয়ারম্যান', tenure: '২০১১-২০১৬', current: false },
+                { sl: '১১', name: 'মোঃ তারেক হাসান মুক্তা', designation: 'চেয়ারম্যান', tenure: '২০১৬-২০২১', current: false },
+                { sl: '১২', name: 'এমদাদুল হক আরমান', designation: 'চেয়ারম্যান', tenure: '২০২১ থেকে চলমান', current: true }
+            ]
+        };
+        let honorRollRows = [];
+
+        function cloneDefaultHonorRoll() {
+            return {
+                ...DEFAULT_HONOR_ROLL_UI,
+                rows: DEFAULT_HONOR_ROLL_UI.rows.map(r => ({ ...r }))
+            };
+        }
+
+        function fillHonorRollUI(hr) {
+            const data = hr && typeof hr === 'object' ? hr : cloneDefaultHonorRoll();
+            const en = document.getElementById('hr-enabled');
+            if (en) en.checked = data.enabled !== false;
+            document.getElementById('hr-union-title').value = data.unionTitle || DEFAULT_HONOR_ROLL_UI.unionTitle;
+            document.getElementById('hr-title').value = data.title || DEFAULT_HONOR_ROLL_UI.title;
+            document.getElementById('hr-location').value = data.location || DEFAULT_HONOR_ROLL_UI.location;
+            document.getElementById('hr-footer').value = data.footer || DEFAULT_HONOR_ROLL_UI.footer;
+            honorRollRows = Array.isArray(data.rows) ? data.rows.map(r => ({
+                sl: r.sl || '',
+                name: r.name || '',
+                designation: r.designation || '',
+                tenure: r.tenure || '',
+                current: Boolean(r.current)
+            })) : cloneDefaultHonorRoll().rows;
+            renderHonorRollRows();
+        }
+
+        function renderHonorRollRows() {
+            const wrap = document.getElementById('hr-rows-container');
+            const countEl = document.getElementById('hr-count-bn');
+            if (countEl) countEl.textContent = toBanglaNums(honorRollRows.length);
+            if (!wrap) return;
+            if (honorRollRows.length === 0) {
+                wrap.innerHTML = `<div style="text-align:center; padding:1.25rem; color:var(--text-muted);">কোনো সারি নেই। "+ নতুন সারি যোগ করুন" বাটনে ক্লিক করুন।</div>`;
+                return;
+            }
+            wrap.innerHTML = honorRollRows.map((row, idx) => `
+                <div class="hr-row-item${row.current ? ' is-current-edit' : ''}">
+                    <input type="text" class="form-control hr-sl-input" value="${escHtml(row.sl)}" placeholder="ক্রম" maxlength="12" aria-label="ক্রমিক নং" oninput="updateHonorRollField(${idx}, 'sl', this.value)">
+                    <input type="text" class="form-control hr-name-input" value="${escHtml(row.name)}" placeholder="নাম *" maxlength="140" aria-label="নাম" oninput="updateHonorRollField(${idx}, 'name', this.value)">
+                    <input type="text" class="form-control hr-desig-input" value="${escHtml(row.designation)}" placeholder="পদবি" maxlength="160" aria-label="পদবি" oninput="updateHonorRollField(${idx}, 'designation', this.value)">
+                    <input type="text" class="form-control hr-tenure-input" value="${escHtml(row.tenure)}" placeholder="কার্যকাল (যেমন: ২০২১ থেকে চলমান)" maxlength="80" aria-label="কার্যকাল" oninput="updateHonorRollField(${idx}, 'tenure', this.value)">
+                    <label class="hr-current-chk" title="চলমান চেয়ারম্যান হিসেবে হাইলাইট করুন">
+                        <input type="checkbox" ${row.current ? 'checked' : ''} onchange="updateHonorRollField(${idx}, 'current', this.checked)">
+                        <span>চলমান</span>
+                    </label>
+                    <div class="hr-row-btns">
+                        <button type="button" class="hr-icon-btn" onclick="moveHonorRollRow(${idx}, -1)" ${idx === 0 ? 'disabled' : ''} title="উপরে নিন" aria-label="উপরে নিন">↑</button>
+                        <button type="button" class="hr-icon-btn" onclick="moveHonorRollRow(${idx}, 1)" ${idx === honorRollRows.length - 1 ? 'disabled' : ''} title="নিচে নিন" aria-label="নিচে নিন">↓</button>
+                        <button type="button" class="hr-icon-btn hr-del-btn" onclick="removeHonorRollRow(${idx})" title="মুছুন" aria-label="মুছুন">✕</button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function updateHonorRollField(idx, field, val) {
+            if (!honorRollRows[idx]) return;
+            honorRollRows[idx][field] = val;
+            if (field === 'current') renderHonorRollRows();
+        }
+
+        function addHonorRollRow() {
+            const nextSl = toBanglaNums(String(honorRollRows.length + 1).padStart(2, '0'));
+            honorRollRows.push({ sl: nextSl, name: '', designation: 'চেয়ারম্যান', tenure: '—', current: false });
+            renderHonorRollRows();
+        }
+
+        function moveHonorRollRow(idx, dir) {
+            const target = idx + dir;
+            if (target < 0 || target >= honorRollRows.length) return;
+            const tmp = honorRollRows[idx];
+            honorRollRows[idx] = honorRollRows[target];
+            honorRollRows[target] = tmp;
+            renderHonorRollRows();
+        }
+
+        function removeHonorRollRow(idx) {
+            honorRollRows.splice(idx, 1);
+            renderHonorRollRows();
+        }
+
+        function resetHonorRollDefaults() {
+            fillHonorRollUI(cloneDefaultHonorRoll());
+            showToast('ডিফল্ট তালিকা লোড হয়েছে। স্থায়ী করতে সংরক্ষণ করুন।');
+        }
+
+        async function saveHonorRollSettings() {
+            const btn = document.getElementById('btn-save-honor-roll');
+            const cleanRows = honorRollRows
+                .map((r, i) => ({
+                    sl: String(r.sl || toBanglaNums(String(i + 1).padStart(2, '0'))).trim(),
+                    name: String(r.name || '').trim(),
+                    designation: String(r.designation || '').trim(),
+                    tenure: String(r.tenure || '').trim() || '—',
+                    current: Boolean(r.current)
+                }))
+                .filter(r => r.name.length > 0);
+            if (cleanRows.length === 0) {
+                showToast('অন্তত একজন ব্যক্তির নাম লিখুন।', true);
+                return;
+            }
+            const honorRoll = {
+                enabled: Boolean(document.getElementById('hr-enabled').checked),
+                unionTitle: document.getElementById('hr-union-title').value.trim(),
+                title: document.getElementById('hr-title').value.trim(),
+                location: document.getElementById('hr-location').value.trim(),
+                footer: document.getElementById('hr-footer').value.trim(),
+                rows: cleanRows
+            };
+            if (btn) btn.disabled = true;
+            try {
+                const res = await fetch('/api/site-settings', {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ honorRoll })
+                });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok) {
+                    showToast(data.error || 'তালিকা সংরক্ষণ করা যায়নি।', true);
+                    return;
+                }
+                if (data.settings && data.settings.honorRoll) {
+                    fillHonorRollUI(data.settings.honorRoll);
+                }
+                showToast('সম্মানিত পঞ্চায়েত, প্রেসিডেন্ট ও চেয়ারম্যানগণের তালিকা সফলভাবে সংরক্ষিত হয়েছে।');
+            } catch (e) {
+                showToast('সার্ভারের সাথে সংযোগ ব্যর্থ হয়েছে।', true);
+            } finally {
+                if (btn) btn.disabled = false;
+            }
+        }
+
         async function loadSiteSettings() {
             try {
                 const res = await fetch('/api/site-settings', { credentials: 'same-origin', cache: 'no-store' });
-                if (!res.ok) return;
+                if (!res.ok) {
+                    fillHonorRollUI(cloneDefaultHonorRoll());
+                    return;
+                }
                 const data = await res.json();
                 const enabled = !(data && data.leadershipSectionEnabled === false);
                 applyLeadershipVisibilityUI(enabled);
+                fillHonorRollUI(data && data.honorRoll ? data.honorRoll : cloneDefaultHonorRoll());
                 try { sessionStorage.setItem('union_leadership_enabled', String(enabled)); } catch (e) {}
-            } catch (e) {}
+            } catch (e) {
+                fillHonorRollUI(cloneDefaultHonorRoll());
+            }
         }
 
         async function handleLeadershipVisibilityChange(enabled) {
